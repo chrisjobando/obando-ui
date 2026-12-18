@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.svelte-kit/
+*.tgz
+guide.html
+test-results/
+playwright-report/
