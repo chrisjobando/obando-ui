@@ -59,7 +59,8 @@ test('mobile examples, status changes, copy fallback and deep links', async ({ p
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
   await page.goto(url + '#TextField');
-  const explore = page.getByLabel('Explore');
+  const explore = page.getByRole('navigation', { name: 'Component index' })
+    .getByRole('combobox', { name: 'Explore' });
   await page.getByRole('button', { name: 'Check name' }).click();
   await expect(page.getByRole('alert')).toHaveText('Enter a name.');
   await page.getByRole('button', { name: 'Copy code' }).click();
@@ -101,6 +102,9 @@ test('mobile examples, status changes, copy fallback and deep links', async ({ p
   }
   await page.getByLabel('Name', {exact:true}).fill('Sketch');
   await expect(page.locator('.swatch strong')).toHaveText('Sketch');
-  await page.getByRole('button',{name:'Dark mode'}).click();
+  const theme = page.getByRole('button', { name: 'Dark mode' });
+  await expect(theme).toHaveAttribute('aria-pressed', 'true');
+  await theme.click();
+  await expect(theme).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('html')).toHaveAttribute('data-theme','light');
 });

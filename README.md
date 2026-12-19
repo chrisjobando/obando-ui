@@ -73,6 +73,30 @@ Keep the interactive surface stationary. The decorative layer moves up to 6px ho
 
 For plain HTML, call `const layer = parallax(element)` on the mounted `.ob-dots` element and call `layer.destroy()` on teardown. Omit the action to keep the dots static. The 4% surface dither is a separate, stationary texture.
 
+## Run the pull request checks
+
+Use Node 24, the pnpm version pinned in `package.json` and `tar`. From the repository root:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm check:pack
+pnpm check:types
+pnpm build:guide
+pnpm exec playwright install --only-shell chromium
+pnpm test:guide
+pnpm test:visual # Windows only
+```
+
+`check:pack` builds `dist` through `prepack`, creates `obando-ui.tgz` and checks the files inside it. To check an existing archive without rebuilding, run `pnpm verify:pack path/to/archive.tgz` from the same checkout. The remaining checks reuse `dist`, so start with `check:pack` after changing the library.
+
+`test:guide` runs the offline interaction tests and axe scans of every example on light desktop and dark mobile, including the open action menu, dialog and drawer. On Linux, add `--with-deps` to the Playwright install command to install system dependencies.
+
+Run `test:visual` **on Windows** with Playwright's bundled Chromium, as in CI. It compares each example (overlays open) with checked-in light and dark screenshots at desktop and mobile widths. For an intentional change, run `pnpm test:visual --update-snapshots=changed`, review the changed PNGs under `reference/examples.spec.ts-snapshots`, then rerun without the update flag. Don't generate baselines on another OS.
+
+To review a pull request without building locally, open its **Library CI** run in GitHub Actions. Under **Artifacts**, download **obando-ui-guide**, unzip it and open `guide.html` in a browser. The guide runs offline. The Chromium suite checks all 12 component examples in that same file.
+
+For browser failures, unzip the **playwright-report** artifact and run `pnpm exec playwright show-report path/to/extracted-folder`. Open the failing test for the axe rule and affected element or the expected, actual and diff images.
+
 ## Build and hand off
 
-Use Node 24 and pnpm 10.33.1 from this folder. Run `pnpm install --frozen-lockfile`, `pnpm check`, `pnpm build`, then `pnpm pack --out obando-ui-0.2.0.tgz`. Packing also rebuilds `dist`. The starter is the integration fixture: copy the tarball into its `vendor` folder, install, build and run its tests. Bump the package version, archive name, starter dependency and lockfile together for changes. No registry publication is required.
+Run the pull request checks above, then rename the verified `obando-ui.tgz` to `obando-ui-0.2.0.tgz`. The starter is the integration fixture: copy the tarball into its `vendor` folder, install, build and run its tests. Bump the package version, archive name, starter dependency and lockfile together for changes. No registry publication is required.

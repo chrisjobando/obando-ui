@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readdirSync } from 'node:fs';
+import { posix } from 'node:path';
+import ts from 'typescript';
+
+const archive = process.argv[2];
+assert(archive, 'Usage: node scripts/check-pack.mjs <archive.tgz>');
+
+function read(path) {
+  const data = execFileSync('tar', ['-xOzf', archive, `package/${path}`]);
+  assert(data.length, `Empty file: ${path}`);
+  return data;
+}
+
+const manifest = JSON.parse(read('package.json').toString());
+assert.equal(manifest.name, '@chrisjobando/obando-ui');
+assert.equal(manifest.type, 'module');
+assert.deepEqual(manifest.exports, {
+  './style.css': './dist/style.css',
+  './parallax': { types: './dist/parallax.d.ts', default: './dist/parallax.js' },
+  './svelte': { types: './dist/index.d.ts', svelte: './dist/index.js', default: './dist/index.js' },
+  './package.json': './package.json'
+});
+
+const components = readdirSync('src/lib').filter(file => file.endsWith('.svelte'));
+assert(components.length, 'Expected Svelte components in src/lib');
+const expected = { parallax: ['parallax', './parallax.js'] };
+for (const file of components) {
+  read(`dist/${file}`);
+  read(`dist/${file}.d.ts`);
+  expected[posix.basename(file, '.svelte')] = ['default', `./${file}`];
+}
+for (const file of ['dist/index.js', 'dist/index.d.ts']) {
+  const source = ts.createSourceFile(file, read(file).toString(), ts.ScriptTarget.Latest);
+  const exports = {};
+  for (const statement of source.statements) {
+    if (!ts.isExportDeclaration(statement) || statement.isTypeOnly || !statement.exportClause ||
+        !ts.isNamedExports(statement.exportClause) || !statement.moduleSpecifier) continue;
+    for (const { name, propertyName, isTypeOnly } of statement.exportClause.elements) {
+      if (isTypeOnly) continue;
+      exports[name.text] = [propertyName?.text ?? name.text, statement.moduleSpecifier.text];
+    }
+  }
+  assert.deepEqual(exports, expected, `Unexpected re-exports in ${file}`);
+}
+for (const file of ['dist/parallax.js', 'dist/parallax.d.ts']) {
+  assert.match(read(file).toString(), /export (?:declare )?function parallax\(/);
+}
+
+const notices = read('FONT-LICENSES.txt').toString();
+const css = read('dist/style.css').toString();
+const assets = new Set();
+for (const [, url] of css.matchAll(/url\(\s*['"]?([^'")]+?)['"]?\s*\)/gi)) {
+  if (url.startsWith('data:') || url.startsWith('#')) continue;
+  assert(!url.startsWith('/'), `Expected a relative CSS URL: ${url}`);
+  const path = posix.join('dist', url.split(/[?#]/)[0]);
+  const data = read(path);
+  if (path.endsWith('.woff2')) {
+    assert.equal(data.toString('ascii', 0, 4), 'wOF2', `Invalid WOFF2 header: ${path}`);
+  }
+  assets.add(path);
+}
+for (const [font, name] of [['outfit', 'Outfit'], ['ibm-plex-sans', 'IBM Plex Sans']]) {
+  assert(assets.has(`dist/${font}.woff2`), `Missing CSS reference to ${font}.woff2`);
+  assert(notices.includes(name), `Missing font notice for ${name}`);
+}
+
+console.log(`Verified ${archive}: ${components.length} components and declarations, public entries, CSS, fonts and notices.`);

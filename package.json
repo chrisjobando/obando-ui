@@ -21,14 +21,21 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "check": "svelte-package && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
-    "build": "svelte-package && node reference/build.mjs",
-    "test": "pnpm build && playwright test reference/guide.spec.ts",
+    "check": "svelte-package && pnpm check:types",
+    "check:types": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "check:pack": "pnpm pack --out obando-ui.tgz && pnpm verify:pack obando-ui.tgz",
+    "verify:pack": "node scripts/check-pack.mjs",
+    "build": "svelte-package && pnpm build:guide",
+    "build:guide": "node reference/build.mjs",
+    "test": "pnpm build && pnpm test:guide",
+    "test:guide": "playwright test reference --grep-invert @visual",
+    "test:visual": "playwright test reference --grep @visual",
     "prepack": "svelte-package"
   },
   "peerDependencies": { "svelte": "^5.57.1" },
   "peerDependenciesMeta": { "svelte": { "optional": true } },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@playwright/test": "^1.66.1",
     "@sveltejs/package": "^3.0.3",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",

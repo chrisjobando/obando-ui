@@ -80,13 +80,13 @@
   </div>
   <nav aria-label="Reference sections">
     <a href="#Foundations" aria-current={name === 'Foundations' ? 'page' : undefined}>Foundations</a>
-    <button class="quiet" onclick={changeTheme} aria-label="Dark mode" aria-pressed={dark}>
+    <button class="quiet" onclick={changeTheme} aria-pressed={dark}>
       {#if dark}
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z"/></svg>
       {:else}
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg>
       {/if}
-      {dark ? 'Dark' : 'Light'}
+      Dark mode
     </button>
   </nav>
 </header>
@@ -109,8 +109,9 @@
       <button class="quiet" onclick={() => query = ''}>Clear search</button>
     {/if}
   </nav>
-  <label class="mobile-index">Explore
-    <select class="ob-control" value={name} onchange={(e) => location.hash = e.currentTarget.value}>
+  <nav class="mobile-index" aria-label="Component index">
+    <label for="explore">Explore</label>
+    <select id="explore" class="ob-control" value={name} onchange={(e) => location.hash = e.currentTarget.value}>
       <option>Foundations</option>
       {#each groups as group (group)}
         <optgroup label={group}>
@@ -120,7 +121,7 @@
         </optgroup>
       {/each}
     </select>
-  </label>
+  </nav>
   <main tabindex="-1" bind:this={main}>
     {#if current}
       {@const Example = current.demo}

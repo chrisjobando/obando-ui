@@ -1,0 +1,49 @@
+name: Library CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: library-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    # Match the platform of the checked-in Chromium screenshots.
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
+
+      # The prepack hook builds dist for all subsequent checks.
+      - run: pnpm check:pack
+      - run: pnpm check:types
+      - run: pnpm build:guide
+      - uses: actions/upload-artifact@v7
+        with:
+          name: obando-ui-guide
+          path: guide.html
+          if-no-files-found: error
+      - run: pnpm exec playwright install --only-shell chromium
+      - name: Check guide interactions, accessibility and screenshots
+        run: pnpm exec playwright test reference --workers=2 --update-snapshots=none --reporter="list,html"
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          if-no-files-found: ignore
