@@ -67,6 +67,10 @@ for (const file of components) {
           await page.emulateMedia({ colorScheme });
           await visit(page, name);
           const target = trigger ? await openOverlay(page, name, trigger) : page.locator('.play');
+          // Keep unrelated page content out of the dialog's rounded corners.
+          if (name === 'Dialog') {
+            await page.addStyleTag({ content: '.ob-dialog::backdrop { background: var(--ob-bg); }' });
+          }
           await expect(target).toHaveScreenshot(`${name}-${size}-${colorScheme}.png`, {
             animations: 'disabled', caret: 'hide', maxDiffPixels: 0
           });

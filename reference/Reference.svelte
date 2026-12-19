@@ -3,6 +3,8 @@
   import { parallax } from '@chrisjobando/obando-ui/parallax';
   import { catalog } from './catalog';
   import Foundations from './Foundations.svelte';
+  import Patterns from './navigation/Patterns.svelte';
+  import navigationSource from './navigation/Navigation.svelte?raw';
   import { version } from '../package.json';
 
   const groups = [...new Set(catalog.map(item => item.group))];
@@ -16,18 +18,22 @@
   let codeBlock = $state<HTMLElement>();
   let main: HTMLElement;
 
-  function pageName() {
-    const hash = location.hash.slice(1);
+  function pageName(hash: string) {
+    if (hash.split('/')[0] === 'Navigation') return 'Navigation';
     return hash === 'Foundations' || catalog.some(item => item.name === hash) ? hash : 'Button';
   }
-  let name = $state(pageName());
+  let hash = $state(location.hash.slice(1));
+  let name = $derived(pageName(hash));
   let current = $derived(catalog.find(item => item.name === name));
+  let exampleSource = $derived(name === 'Navigation' ? navigationSource.trim() : current?.source);
   let matches = $derived(catalog.filter(item =>
     `${item.name} ${item.group}`.toLowerCase().includes(query.trim().toLowerCase())
   ));
 
   function navigate() {
-    name = pageName();
+    const previous = name;
+    hash = location.hash.slice(1);
+    if (name === 'Navigation' && previous === name) return;
     feedback = '';
     main.focus({ preventScroll: true });
     window.scrollTo(0, 0);
@@ -47,15 +53,15 @@
     };
   });
   async function copy() {
-    if (!current) return;
-    const source = current.source;
+    const source = exampleSource;
+    if (!source) return;
     clearTimeout(timer);
     try {
       await navigator.clipboard.writeText(source);
-      if (source !== current?.source) return;
+      if (source !== exampleSource) return;
       feedback = 'Copied';
     } catch {
-      if (source !== current?.source) return;
+      if (source !== exampleSource) return;
       const selection = window.getSelection();
       if (selection && codeBlock) {
         selection.selectAllChildren(codeBlock);
@@ -80,6 +86,7 @@
   </div>
   <nav aria-label="Reference sections">
     <a href="#Foundations" aria-current={name === 'Foundations' ? 'page' : undefined}>Foundations</a>
+    <a href="#Navigation" aria-current={name === 'Navigation' ? 'page' : undefined}>Navigation</a>
     <button class="quiet" onclick={changeTheme} aria-pressed={dark}>
       {#if dark}
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z"/></svg>
@@ -113,6 +120,7 @@
     <label for="explore">Explore</label>
     <select id="explore" class="ob-control" value={name} onchange={(e) => location.hash = e.currentTarget.value}>
       <option>Foundations</option>
+      <option value="Navigation">Navigation patterns</option>
       {#each groups as group (group)}
         <optgroup label={group}>
           {#each catalog.filter(item => item.group === group) as item (item.name)}
@@ -144,6 +152,12 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1m4 0h.1m4 0h.1m4 0h.1M6 12h.1m4 0h.1m4 0h.1m4 0h.1M8 15h8"/></svg>
         <p><strong>Keyboard</strong> {current.keyboard}</p>
       </div>
+    {:else if name === 'Navigation'}
+      <Patterns {hash} />
+    {:else}
+      <Foundations />
+    {/if}
+    {#if exampleSource}
       <section class="source" aria-label="Svelte example">
         <div class="strip"><h2>{name}.svelte</h2>
           <button class="quiet" onclick={copy}>
@@ -152,11 +166,9 @@
           </button>
         </div>
         <div class="feedback" role="status">{feedback}</div>
-        <pre><code bind:this={codeBlock}>{current.source}</code></pre>
+        <pre><code bind:this={codeBlock}>{exampleSource}</code></pre>
       </section>
       <p class="installation">Import once in your app layout: <code>{cssImport}</code></p>
-    {:else}
-      <Foundations />
     {/if}
   </main>
 </div>
