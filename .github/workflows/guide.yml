@@ -1,0 +1,74 @@
+name: Component reference
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: component-reference
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      github.repository == 'chrisjobando/obando-ui' &&
+      github.ref == 'refs/heads/main' &&
+      !github.event.repository.private && !github.event.repository.fork &&
+      github.event.repository.has_pages && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      artifact: guide-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.15.0'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1; packageManager pins pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: pnpm test:guide
+      - name: Stage only the self-contained guide
+        run: |
+          test -s guide.html
+          mkdir "$RUNNER_TEMP/site"
+          cp guide.html "$RUNNER_TEMP/site/index.html"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          name: guide-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Require current upstream main and an existing public Actions site
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api "$repo" | jq -e '.id == 1502628988 and .visibility == "public" and .fork == false'
+          [[ "$(gh api "$repo/commits/heads/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          gh api "$repo/pages" | jq -e '.public == true and .build_type == "workflow"'
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: ${{ needs.build.outputs.artifact }}

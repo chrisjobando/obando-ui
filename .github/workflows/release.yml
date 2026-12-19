@@ -1,0 +1,102 @@
+name: Package release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: >-
+      github.repository == 'chrisjobando/obando-ui' &&
+      github.event.repository.visibility == 'public' && !github.event.repository.fork &&
+      github.event.created && !github.event.deleted && !github.event.forced
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      artifact: release-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a stable tag on the default branch's first-parent history
+        shell: bash
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          git rev-list --first-parent "refs/remotes/origin/$DEFAULT_BRANCH" | grep -Fx "$GITHUB_SHA"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.15.0'
+          package-manager-cache: false
+      - name: Validate version and generate changelog
+        run: |
+          mkdir "$RUNNER_TEMP/release"
+          node scripts/release-notes.mjs "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release/CHANGELOG.md"
+          node --test scripts/release-notes.test.mjs
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1; packageManager pins pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Pack and verify the release archive
+        shell: bash
+        run: |
+          archive="obando-ui-${GITHUB_REF_NAME#v}.tgz"
+          pnpm pack --out "$RUNNER_TEMP/release/$archive"
+          pnpm verify:pack "$RUNNER_TEMP/release/$archive"
+          cd "$RUNNER_TEMP/release"
+          tar -xOzf "$archive" package/package.json |
+            jq -e --arg version "${GITHUB_REF_NAME#v}" '.version == $version and .private == true'
+          sha256sum "$archive" > "$archive.sha256"
+      - run: pnpm check:types
+      - run: pnpm build:guide
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: pnpm test:guide
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.package.outputs.artifact }}
+      - name: Create an upstream release without replacing existing assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          archive="obando-ui-${tag#v}.tgz"
+          test -s CHANGELOG.md
+          sha256sum --check "$archive.sha256"
+          gh api "repos/$GH_REPO" | jq -e '.id == 1502628988 and .visibility == "public" and .fork == false'
+          [[ "$(gh api "repos/$GH_REPO/commits/tags/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
+          releases=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | [.tag_name, .draft] | @tsv')
+          if grep -Fxq "$tag"$'\ttrue' <<< "$releases"; then
+            echo "::error::A draft for $tag already exists. Inspect it before retrying."
+            exit 1
+          fi
+          if grep -Fxq "$tag"$'\tfalse' <<< "$releases"; then
+            echo "::notice::$tag is already released. No changes made."
+            exit 0
+          fi
+          gh release create "$tag" --verify-tag --title "Obando UI $tag" \
+            --notes-file CHANGELOG.md "$archive" "$archive.sha256" CHANGELOG.md
