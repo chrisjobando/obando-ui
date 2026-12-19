@@ -1,11 +1,12 @@
 {
   "name": "@chrisjobando/obando-ui",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Standalone CSS and optional Svelte 5 components for Obando UI",
   "packageManager": "pnpm@10.33.1",
-  "files": ["dist", "FONT-LICENSES.txt"],
+  "files": ["dist", "LICENSE", "FONT-LICENSES.txt"],
   "sideEffects": ["**/*.css"],
   "exports": {
     "./style.css": "./dist/style.css",

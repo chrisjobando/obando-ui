@@ -1,22 +1,68 @@
 # Obando UI
 
-A private, local-first design system. The CSS works on its own. The optional Svelte 5 entry provides typed components without requiring SvelteKit, a theme provider, Tailwind or a remote font service.
+Standalone CSS and 12 optional, typed Svelte 5 components for forms, actions, overlays and feedback. The stylesheet includes light and dark themes, responsive layouts and two locally hosted fonts. You don't need SvelteKit, Tailwind or a theme provider.
 
-## Install the archive
+**[Open the interactive guide](https://chrisjobando.github.io/obando-ui/)** · [Companion app: project-starter](https://github.com/chrisjobando/project-starter) · [Contributing](CONTRIBUTING.md)
 
-Copy the versioned tarball from the starter's `vendor` directory into your app's `vendor` directory. From the app root:
+[![Obando UI in dark mode: the Button example after one click, with keyboard guidance and the Svelte source.](docs/guide.png)](https://chrisjobando.github.io/obando-ui/#Button)
+
+Try **Add one**, then **Reset**. **Copy code** gives you the same [Svelte example](reference/examples/Button.svelte) the guide runs. Open [Foundations](https://chrisjobando.github.io/obando-ui/#Foundations) to try a complete form and compare themes, or [Navigation](https://chrisjobando.github.io/obando-ui/#Navigation) to try ten menu patterns.
+
+## Build from source
+
+Use Node.js 24 and pnpm 10.33.1. Clone the repository or [download the source ZIP](https://github.com/chrisjobando/obando-ui/archive/refs/heads/main.zip) and open the extracted folder instead of running the first two commands.
 
 ```sh
-pnpm add ./vendor/obando-ui-0.2.0.tgz
+git clone https://github.com/chrisjobando/obando-ui.git
+cd obando-ui
+pnpm install --frozen-lockfile
+pnpm build
 ```
 
-Import `@chrisjobando/obando-ui/style.css` once in your root layout or CSS-aware build entry. In plain HTML, serve `dist/style.css` beside its two WOFF2 files, link the stylesheet and keep the font notices.
+Open `guide.html` in a browser. It works offline without a development server. The library files are in `dist/`.
 
-## Interactive reference
+## Use Obando UI in an app
 
-Open `guide.html` in the extracted kit, or run `pnpm install --frozen-lockfile` and `pnpm build` from a source checkout to generate it. This single file works offline. Use the component index or mobile selector, try the live example, then copy the corresponding Svelte source. **Reset** restores the current example. **Foundations** has the combined form, theme guidance and font licenses.
+### Plain HTML
 
-Each `reference/examples/*.svelte` file is both compiled and displayed verbatim. The guide imports the package's built public entry points; it is not included in the runtime tarball. Run `pnpm exec playwright install chromium` once and `pnpm test` for the reference checks, or use installed Edge with `$env:PLAYWRIGHT_CHANNEL = 'msedge'` in PowerShell.
+Copy `style.css`, `ibm-plex-sans.woff2` and `outfit.woff2` from `dist/` into a directory your site serves at `/obando-ui/`. Include [LICENSE](LICENSE) and [FONT-LICENSES.txt](FONT-LICENSES.txt) from the repository root alongside them. The font URLs are relative to the stylesheet.
+
+```html
+<link rel="stylesheet" href="/obando-ui/style.css">
+
+<section class="ob-surface ob-stack">
+  <h2 class="ob-title">New project</h2>
+  <div class="ob-cluster">
+    <button type="button" class="ob-button"><span>Create project</span></button>
+    <button type="button" class="ob-button" data-variant="secondary"><span>Cancel</span></button>
+  </div>
+</section>
+```
+
+### Local package archive
+
+Obando UI isn't published to npm. [Download and verify a release archive](docs/releasing.md#verify-and-install-the-archive) or run these commands in the **library** checkout after installing dependencies. Use the version from [package.json](package.json) (shown for `0.2.1`):
+
+```sh
+pnpm pack --out obando-ui-0.2.1.tgz
+pnpm verify:pack obando-ui-0.2.1.tgz
+```
+
+Packing rebuilds `dist/` but doesn't include `guide.html`. If you already have the `.tgz` from [project-starter](https://github.com/chrisjobando/project-starter/tree/main/vendor), skip packing. Copy the archive into your **app's** `vendor/` directory and run this from the app root:
+
+```sh
+pnpm add ./vendor/obando-ui-0.2.1.tgz
+```
+
+Keep the archive with the app so other checkouts can install it. Import the stylesheet once in your root layout or bundler entry:
+
+```js
+import '@chrisjobando/obando-ui/style.css';
+```
+
+### Svelte 5
+
+With Svelte `^5.57.1` and the stylesheet loaded, import components from `@chrisjobando/obando-ui/svelte`. The dialog below opens with **Edit name** and closes with **Escape** or **Close**.
 
 ```svelte
 <script lang="ts">
@@ -79,6 +125,7 @@ Use Node 24, the pnpm version pinned in `package.json` and `tar`. From the repos
 
 ```sh
 pnpm install --frozen-lockfile
+node --test scripts/release-notes.test.mjs
 pnpm check:pack
 pnpm check:types
 pnpm build:guide
@@ -89,7 +136,7 @@ pnpm test:visual # Windows only
 
 `check:pack` builds `dist` through `prepack`, creates `obando-ui.tgz` and checks the files inside it. To check an existing archive without rebuilding, run `pnpm verify:pack path/to/archive.tgz` from the same checkout. The remaining checks reuse `dist`, so start with `check:pack` after changing the library.
 
-`test:guide` runs the offline interaction tests and axe scans of every example on light desktop and dark mobile, including the open action menu, dialog and drawer. On Linux, add `--with-deps` to the Playwright install command to install system dependencies.
+`test:guide` runs the offline component and navigation interaction tests and axe scans of all 12 component examples on light desktop and dark mobile, including the open action menu, dialog and drawer. On Linux, add `--with-deps` to the Playwright install command to install system dependencies.
 
 Run `test:visual` **on Windows** with Playwright's bundled Chromium, as in CI. It compares each example (overlays open) with checked-in light and dark screenshots at desktop and mobile widths. For an intentional change, run `pnpm test:visual --update-snapshots=changed`, review the changed PNGs under `reference/examples.spec.ts-snapshots`, then rerun without the update flag. Don't generate baselines on another OS.
 
@@ -97,6 +144,12 @@ To review a pull request without building locally, open its **Library CI** run i
 
 For browser failures, unzip the **playwright-report** artifact and run `pnpm exec playwright show-report path/to/extracted-folder`. Open the failing test for the axe rule and affected element or the expected, actual and diff images.
 
-## Build and hand off
+## Contributing
 
-Run the pull request checks above, then rename the verified `obando-ui.tgz` to `obando-ui-0.2.0.tgz`. The starter is the integration fixture: copy the tarball into its `vendor` folder, install, build and run its tests. Bump the package version, archive name, starter dependency and lockfile together for changes. No registry publication is required.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the guide source, local checks and how to report a problem. When updating the companion app, keep the package version, archive filename, starter dependency and lockfile in sync.
+
+Maintainers: [release the archive and host the guide](docs/releasing.md).
+
+## License
+
+The original code and documentation are [MIT licensed](LICENSE). IBM Plex Sans and Outfit are licensed separately under the [SIL Open Font License 1.1](FONT-LICENSES.txt). Keep both font notices and their license terms when redistributing the fonts.

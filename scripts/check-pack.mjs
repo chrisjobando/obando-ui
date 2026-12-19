@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { posix } from 'node:path';
 import ts from 'typescript';
 
@@ -15,7 +15,10 @@ function read(path) {
 
 const manifest = JSON.parse(read('package.json').toString());
 assert.equal(manifest.name, '@chrisjobando/obando-ui');
+assert.equal(manifest.version, JSON.parse(readFileSync('package.json', 'utf8')).version);
 assert.equal(manifest.type, 'module');
+assert.equal(manifest.license, 'MIT');
+assert(read('LICENSE').equals(readFileSync('LICENSE')), 'Packed LICENSE differs from the repository');
 assert.deepEqual(manifest.exports, {
   './style.css': './dist/style.css',
   './parallax': { types: './dist/parallax.d.ts', default: './dist/parallax.js' },

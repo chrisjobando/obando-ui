@@ -17,7 +17,7 @@ const css = output.find(item => item.fileName.endsWith('.css'))?.source;
 if (!js || !css || output.length !== 2 || !css.includes('base64,')) {
   throw new Error('Expected a single script and stylesheet with embedded fonts.');
 }
-const license = await readFile('node_modules/svelte/LICENSE.md', 'utf8');
+const licenses = await Promise.all(['LICENSE', 'node_modules/svelte/LICENSE.md'].map(path => readFile(path, 'utf8')));
 await writeFile('guide.html', `<!doctype html>
 <html lang="en">
 <head>
@@ -29,7 +29,7 @@ await writeFile('guide.html', `<!doctype html>
 <body>
 <div id="app"></div>
 <noscript>Enable JavaScript to try the Svelte components.</noscript>
-<!-- ${license.replaceAll('--', '- -')} -->
+<!-- ${licenses.join('\n').replaceAll('--', '- -')} -->
 <script>${js.replace(/<\/script/gi, '<\\/script')}</script>
 </body>
 </html>`);
