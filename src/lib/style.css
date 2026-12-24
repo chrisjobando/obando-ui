@@ -483,6 +483,7 @@ select.ob-control { cursor: pointer; }
   &:disabled { opacity: .6; cursor: not-allowed; }
   &:enabled:hover:not([aria-selected=true]) { background: color-mix(in srgb, var(--ob-accent) 14%, transparent); }
   &[aria-selected=true] { background: var(--ob-accent); color: var(--ob-on-accent); font-weight: 700; }
+  & .ob-badged-label { font-weight: 500; }
   &:focus-visible { outline: 2px solid var(--ob-focus); outline-offset: 1px; }
   & > span[aria-hidden=true] { display: none; }
 }
@@ -593,7 +594,16 @@ select.ob-control { cursor: pointer; }
   :is(.ob-button,.ob-row) > span { translate: none !important; }
 }
 @media (forced-colors: active) {
-  .ob-row[aria-pressed=true] { border: 2px solid Highlight; }
+  .ob-row[aria-pressed=true]::after {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    border: 2px solid Highlight;
+    border-radius: inherit;
+    forced-color-adjust: none;
+    pointer-events: none;
+  }
+  .ob-row[aria-pressed]:focus-visible { outline-style: dashed; }
   .ob-tabs [aria-selected=true] { outline: 2px solid Highlight; outline-offset: -3px; }
   .ob-meter-track { border: 1px solid CanvasText; }
   .ob-meter-fill { background: Highlight; forced-color-adjust: none; }
@@ -715,9 +725,82 @@ select.ob-control { cursor: pointer; }
   font-weight: 700;
 }
 .ob-collapse { margin-top: auto; order: 1; }
+.ob-nav-label { min-width: 0; }
+.ob-side[data-collapsed=false] .ob-vertical > :has(> .ob-badge) {
+  gap: var(--ob-space-2);
+  padding-inline: var(--ob-space-2);
+}
+.ob-badged-label, .ob-badge-anchor {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  gap: var(--ob-space-2);
+  min-width: 0;
+  max-width: 100%;
+}
+.ob-badge-anchor { position: relative; }
+.ob-bottom .ob-badge-anchor { order: -1; }
+.ob-badge {
+  box-sizing: border-box;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ob-focus);
+  color: var(--ob-surface);
+  font: 650 .75rem/1 var(--ob-body);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.ob-badge[data-kind=count] { width: 2.25em; height: 2.25em; }
+.ob-badge[data-kind=dot] { width: .625rem; height: .625rem; }
+.ob-badge[data-kind=label] {
+  display: inline-block;
+  max-width: 100%;
+  padding: .375em .75em;
+  border-radius: 1em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ob-badge-anchor > .ob-badge {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  translate: 60% -35%;
+  outline: 2px solid var(--ob-surface);
+  pointer-events: none;
+}
+.ob-badge-anchor:dir(rtl) > .ob-badge { translate: -60% -35%; }
+.ob-badge-anchor > .ob-badge[data-kind=label] { max-width: none; }
+.ob-badge-anchor > .ob-badge[data-kind=count],
+.ob-side[data-collapsed=true] .ob-badge[data-kind=count] { font-size: .6875rem; }
+.ob-vertical > :is(a,button) > .ob-badge { margin-inline-start: auto; }
 .ob-side[data-collapsed=true] { width: 61px; }
 .ob-side[data-collapsed=true] :is(a,button) { justify-content: center; padding-inline: 0; }
-.ob-side[data-collapsed=true] span { display: none; }
+.ob-side[data-collapsed=true] :is(.ob-nav-label,.ob-collapse span) { display: none; }
+.ob-side[data-collapsed=true] .ob-vertical > :is(a,button):has(> .ob-badge) {
+  position: relative;
+  overflow: visible;
+}
+.ob-side[data-collapsed=true] .ob-badge {
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-end: -4px;
+  outline: 2px solid var(--ob-surface);
+  pointer-events: none;
+}
+.ob-side[data-collapsed=true] .ob-badge:not([data-kind=count]) {
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  width: .625rem;
+  height: .625rem;
+  padding: 0;
+  font-size: 0;
+}
 .ob-nav-trigger { gap: var(--ob-space-2); color: var(--ob-text); }
 .ob-drawer-layer {
   position: absolute;
@@ -775,6 +858,8 @@ select.ob-control { cursor: pointer; }
 }
 @media (forced-colors: active) {
   :is(.ob-vertical,.ob-bottom,.ob-links) :is(a,button)[aria-current] { outline: 2px solid Highlight; outline-offset: -3px; }
+  .ob-badge[data-kind] { outline: 1px solid currentColor; outline-offset: -1px; }
+  .ob-badge[data-kind=dot] { background: Highlight; forced-color-adjust: none; }
 }
 
 :is(.ob-links,.ob-bottom,.ob-vertical,.ob-track) { min-width: 0; }

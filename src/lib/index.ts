@@ -1,4 +1,6 @@
 export { default as Button } from './Button.svelte';
+export { default as Badge } from './Badge.svelte';
+export type { BadgeValue } from './badge.js';
 export { default as FeedbackCaption } from './FeedbackCaption.svelte';
 export { default as Checkbox } from './Checkbox.svelte';
 export { default as RadioGroup } from './RadioGroup.svelte';

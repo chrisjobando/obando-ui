@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
   import { Button, Switch, TextField } from '@chrisjobando/obando-ui/svelte';
   import { refinedHybrid, selectionMotion } from '@chrisjobando/obando-ui/refined';
   import logo from '../brand/glasses.svg';
@@ -24,18 +25,52 @@
   let name = $state(pageName());
   let current = $derived(catalog.find(item => item.name === name));
   let exampleSource = $derived(current?.source);
+  const expanded = new SvelteSet<string>();
+  let term = $derived(query.trim().toLowerCase());
   let matches = $derived(catalog.filter(item =>
-    `${item.name} ${item.group}`.toLowerCase().includes(query.trim().toLowerCase())
+    `${item.name} ${item.group}`.toLowerCase().includes(term)
   ));
 
+  function toggleGroup(group: string) {
+    if (expanded.has(group)) expanded.delete(group);
+    else expanded.add(group);
+  }
+  async function revealCurrent() {
+    if (!current) return;
+    expanded.add(current.group);
+    await tick();
+
+    // Keep the document and keyboard focus in place while revealing the link.
+    const list = document.getElementById(`${uid}-groups`);
+    const link = list?.querySelector('a[aria-current="page"]');
+    if (!list || !link || !list.clientHeight) return;
+    const top = list.getBoundingClientRect().top + list.clientTop;
+    const bottom = top + list.clientHeight;
+    const bounds = link.getBoundingClientRect();
+    if (bounds.top < top) list.scrollTop -= Math.ceil(top - bounds.top);
+    else if (bounds.bottom > bottom) list.scrollTop += Math.ceil(bounds.bottom - bottom);
+  }
   function navigate() {
     name = pageName();
+    if (current && !matches.includes(current)) query = '';
+    void revealCurrent();
     feedback = '';
     document.getElementById(`${uid}-main`)?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
+  async function updateSearch(value: string) {
+    const wasSearching = !!term;
+    query = value;
+    if (!term) {
+      if (wasSearching) void revealCurrent();
+      return;
+    }
+    await tick();
+    const list = document.getElementById(`${uid}-groups`);
+    if (list) list.scrollTop = 0;
+  }
   async function clearSearch() {
-    query = '';
+    updateSearch('');
     await tick();
     document.getElementById(`${uid}-search`)?.focus();
   }
@@ -44,6 +79,7 @@
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   }
   onMount(() => {
+    void revealCurrent();
     const follow = () => {
       if (!document.documentElement.dataset.theme) dark = system.matches;
     };
@@ -91,23 +127,40 @@
 
 <div class="book">
   <nav class="index ob-refined" aria-label="Component index" use:refinedHybrid>
-    <div class="index-title">Components <span>{catalog.length}</span></div>
-    <TextField id="{uid}-search" type="search" label="Find a component" bind:value={query} />
-    {#each groups as group (group)}
-      {@const items = matches.filter(item => item.group === group)}
-      {#if items.length}
-        <h2>{group}</h2>
-        {#each items as item (item.name)}
-          <a href="#{item.name}" aria-current={name === item.name ? 'page' : undefined}>{item.name}</a>
-        {/each}
+    <div class="index-search">
+      <div class="index-title">Components <span>{catalog.length}</span></div>
+      <TextField id="{uid}-search" type="search" label="Find a component" bind:value={() => query, updateSearch} />
+    </div>
+    <div class="index-groups" id="{uid}-groups">
+      {#each groups as group, index (group)}
+        {@const items = matches.filter(item => item.group === group)}
+        {@const linksId = `${uid}-links-${index}`}
+        {@const open = !!term || expanded.has(group)}
+        {#if items.length}
+          <div class="index-group">
+            <h2>
+              <button type="button" class="index-toggle" aria-expanded={open}
+                aria-controls={linksId} disabled={!!term} onclick={() => toggleGroup(group)}>
+                {group}
+                <span class="index-count">{items.length}</span>
+                <span class="ob-chevron" aria-hidden="true"></span>
+              </button>
+            </h2>
+            <div class="index-links" id={linksId} hidden={!open}>
+              {#each items as item (item.name)}
+                <a href="#{item.name}" aria-current={name === item.name ? 'page' : undefined}>{item.name}</a>
+              {/each}
+            </div>
+          </div>
+        {/if}
+      {/each}
+      {#if !matches.length}
+        <div class="ob-stack">
+          <p role="status">No matches.</p>
+          <Button variant="secondary" onclick={clearSearch}>Clear search</Button>
+        </div>
       {/if}
-    {/each}
-    {#if !matches.length}
-      <div class="ob-stack">
-        <p role="status">No matches.</p>
-        <Button variant="secondary" onclick={clearSearch}>Clear search</Button>
-      </div>
-    {/if}
+    </div>
   </nav>
   <nav class="mobile-index ob-refined" aria-label="Component index" use:refinedHybrid>
     <label for="explore">Explore</label>

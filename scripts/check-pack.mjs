@@ -36,6 +36,7 @@ for (const file of ['brand/glasses.svg', 'brand/glasses-light.svg', 'brand/glass
   'dist/refined.css', 'dist/refined.js', 'dist/refined.d.ts', 'dist/interactions.js', 'dist/interactions.d.ts',
   'dist/momentum.js', 'dist/momentum.d.ts', 'dist/reorder.js', 'dist/reorder.d.ts',
   'dist/navigation.js', 'dist/navigation.d.ts', 'dist/action-menu.js', 'dist/action-menu.d.ts',
+  'dist/badge.js', 'dist/badge.d.ts',
   'dist/internal/Disclosure.svelte', 'dist/internal/Disclosure.svelte.d.ts']) {
   assert(read(file).equals(readFileSync(file)), `Packed ${file} differs from the build`);
 }
