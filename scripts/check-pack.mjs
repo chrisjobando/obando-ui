@@ -23,6 +23,7 @@ assert.deepEqual(manifest.exports, {
   './brand/glasses.svg': './brand/glasses.svg',
   './brand/glasses-light.svg': './brand/glasses-light.svg',
   './brand/glasses-dark.svg': './brand/glasses-dark.svg',
+  './honeycomb.svg': './dist/honeycomb.svg',
   './style.css': './dist/style.css',
   './refined.css': './dist/refined.css',
   './refined': { types: './dist/refined.d.ts', default: './dist/refined.js' },
@@ -31,7 +32,7 @@ assert.deepEqual(manifest.exports, {
   './package.json': './package.json'
 });
 
-for (const file of ['brand/glasses.svg', 'brand/glasses-light.svg', 'brand/glasses-dark.svg',
+for (const file of ['brand/glasses.svg', 'brand/glasses-light.svg', 'brand/glasses-dark.svg', 'dist/honeycomb.svg',
   'dist/refined.css', 'dist/refined.js', 'dist/refined.d.ts', 'dist/interactions.js', 'dist/interactions.d.ts',
   'dist/momentum.js', 'dist/momentum.d.ts', 'dist/reorder.js', 'dist/reorder.d.ts',
   'dist/navigation.js', 'dist/navigation.d.ts', 'dist/action-menu.js', 'dist/action-menu.d.ts',

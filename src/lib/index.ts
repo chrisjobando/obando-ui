@@ -23,6 +23,7 @@ export { default as Select } from './Select.svelte';
 export { default as SelectableRow } from './SelectableRow.svelte';
 export { default as ActionMenu } from './ActionMenu.svelte';
 export { default as Dropdown } from './Dropdown.svelte';
+export { default as Preview, type PreviewMode } from './Preview.svelte';
 export { default as Dialog } from './Dialog.svelte';
 export { default as Drawer } from './Drawer.svelte';
 export { default as Notice } from './Notice.svelte';

@@ -4,11 +4,13 @@
   import Button from '../Button.svelte';
   import { trackActionMenu } from '../action-menu.js';
 
-  let { label, open = $bindable(false), disabled, chevron, actionMenu = false, children }: {
+  let { label, open = $bindable(false), disabled, trigger, chevron, variant, actionMenu = false, children }: {
     label: string;
     open?: boolean;
     disabled: boolean;
+    trigger?: Snippet;
     chevron: boolean;
+    variant?: 'primary' | 'secondary';
     actionMenu?: boolean;
     children: Snippet<[close: () => void]>;
   } = $props();
@@ -64,8 +66,10 @@
 <!-- A bound Dropdown can start open with focus outside the disclosure. -->
 <svelte:window onpointerdown={outside} onfocusin={outside} onkeydown={actionMenu ? undefined : escape} />
 <div class="ob-actions">
-  <Button aria-expanded={expanded} aria-controls={uid} {disabled} onclick={toggle}>
-    {label}{#if chevron}<span class="ob-chevron" aria-hidden="true"></span>{/if}
+  <Button aria-label={trigger ? label : undefined} aria-expanded={expanded} aria-controls={uid}
+    {variant} {disabled} onclick={toggle}>
+    {#if trigger}{@render trigger()}{:else}{label}{/if}
+    {#if chevron}<span class="ob-chevron" aria-hidden="true"></span>{/if}
   </Button>
   <div class={actionMenu ? 'ob-menu' : 'ob-dropdown'} id={uid} role="group" aria-label={label}
     inert={!expanded} {@attach watch}>

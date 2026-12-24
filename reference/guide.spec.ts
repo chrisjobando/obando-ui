@@ -279,6 +279,150 @@ test('the packaged feedback caption follows the button state and resets without 
   await expect(submit).toBeEnabled();
 });
 
+test('SideNav commands work in collapsed mode without navigating the browser', async ({ page }) => {
+  await page.goto(url + '#SideNav');
+  await page.getByRole('checkbox', { name: 'Use commands' }).check();
+  const nav = page.getByRole('navigation', { name: 'Reading Room' });
+  await expect(nav.getByRole('link')).toHaveCount(0);
+  await expect(nav.getByRole('button', { name: 'Activity' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+  const reading = nav.getByRole('button', { name: 'Reading list' });
+  await reading.press('Space');
+  await expect(reading).toHaveAttribute('aria-current', 'page');
+  await expect(nav.locator('[aria-current]')).toHaveCount(1);
+  await expect(page).toHaveURL(url + '#SideNav');
+  await expect.poll(() => nav.evaluate(el => getComputedStyle(el, '::before').content)).not.toBe('none');
+});
+
+test('custom account triggers support native links and Escape focus return', async ({ page }) => {
+  await page.goto(url + '#Dropdown');
+  const account = page.getByRole('button', { name: 'Account' });
+  await account.press('Enter');
+  await page.keyboard.press('Tab');
+  const link = page.getByRole('link', { name: 'Loan and renewal policies' });
+  await expect(link).toBeFocused();
+  await link.press('Escape');
+  await expect(account).toBeFocused();
+  await account.click();
+  await link.click();
+  await expect(page).toHaveURL(url + '#Accordion');
+  const summary = page.getByRole('button', { name: 'Can I renew a loan? Check for holds', exact: true });
+  await expect(summary).toContainText('Check for holds');
+  await summary.press('Space');
+  await expect(summary).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('Dialog exposes native return values and Drawer can veto Escape before closing', async ({ page }) => {
+  await page.goto(url + '#Dialog');
+  const review = page.getByRole('button', { name: 'Review draft' });
+  await review.click();
+  const dialog = page.getByRole('dialog');
+  await dialog.evaluate(async (node: HTMLDialogElement) => {
+    const closed = new Promise(resolve => node.addEventListener('close', resolve, { once: true }));
+    node.close();
+    node.showModal();
+    await closed;
+  });
+  await expect(dialog).toBeVisible();
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect(page.locator('.example [role=status]')).toHaveText('Approved');
+  await expect(review).toBeFocused();
+  await page.goto(url + '#Drawer');
+  const details = page.getByRole('button', { name: 'View details' });
+  await details.click();
+  await page.getByRole('checkbox', { name: 'Keep open on Escape' }).check();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to files' }).click();
+  await expect(page.locator('.example [role=status]')).toHaveText('Details closed');
+  await expect(details).toBeFocused();
+});
+
+test('segmented radios keep native selection and align the moving copy with the icons', async ({ page }) => {
+  await page.goto(url + '#RadioGroup');
+  const theme = page.getByRole('group', { name: 'Theme preference' });
+  const system = theme.getByRole('radio', { name: 'System' });
+  const dark = theme.getByRole('radio', { name: 'Dark' });
+  await expect(theme.getByRole('radio')).toHaveCount(3);
+  await expect(system).toBeChecked();
+  await system.press('ArrowLeft');
+  await expect(dark).toBeFocused();
+  await expect(dark).toBeChecked();
+  await expect(system).not.toBeChecked();
+  const icons = await theme.locator('svg').evaluateAll(nodes => nodes.map(el => {
+    const rect = el.getBoundingClientRect();
+    return [rect.x, rect.y, rect.width, rect.height];
+  }));
+  expect(icons).toHaveLength(6);
+  expect(icons.slice(3)).toEqual(icons.slice(0, 3));
+  const ink = theme.locator('.ob-segment-ink');
+  await expect(ink).toHaveCSS('transition-duration', '0.31s, 0.25s, 0.1s');
+  await page.emulateMedia({ forcedColors: 'active' });
+  await expect(ink).toBeHidden();
+  await expect(theme.locator('label:has(:checked)')).toHaveCSS('border-top-width', '2px');
+  await page.getByRole('radio', { name: 'Indigo' }).check();
+  await expect(dark).toBeChecked();
+});
+
+test('Preview responds to container width and keeps its labels stationary during travel', async ({ page }) => {
+  await page.goto(url + '#Preview');
+  const preview = page.locator('.ob-preview');
+  const group = preview.getByRole('group', { name: 'View mode' });
+  const mobile = group.getByRole('button', { name: 'Mobile' });
+  const desktop = group.getByRole('button', { name: 'Desktop' });
+  const size = preview.getByRole('status', { name: 'Preview size' });
+  await expect(desktop).toHaveAttribute('aria-pressed', 'true');
+  for (const width of [640, 639, 390, 384, 383]) {
+    await preview.evaluate((el, width) => { el.style.width = `${width}px`; }, width);
+    const bar = (await preview.boundingBox())!;
+    const buttons = (await group.boundingBox())!;
+    expect(bar.height).toBe(52);
+    expect(buttons.width).toBe(width < 384 ? 154 : 298);
+    expect(buttons.x - bar.x).toBeCloseTo((width - buttons.width) / 2);
+    expect((await size.boundingBox())!.width > 1).toBe(width >= 640);
+    expect(await mobile.locator('.ob-preview-label').isVisible()).toBe(width >= 384);
+  }
+  await preview.evaluate(el => el.style.removeProperty('width'));
+  const before = await mobile.boundingBox();
+  const ink = group.locator('.ob-segment-ink');
+  await mobile.hover();
+  await expect(ink).toHaveCSS('--ob-lean', '-6px');
+  await expect(desktop).toHaveAttribute('aria-pressed', 'true');
+  await desktop.press('ArrowRight');
+  await expect(mobile).toBeFocused();
+  await expect(mobile).toHaveAttribute('aria-pressed', 'true');
+  await expect(size).toHaveText('390 × 844');
+  expect(await mobile.boundingBox()).toEqual(before);
+  await mobile.press('Control+ArrowRight');
+  await expect(mobile).toHaveAttribute('aria-pressed', 'true');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mobile.press('ArrowRight');
+  await expect(size).toHaveText('768 × 1024');
+  await expect(ink).toBeHidden();
+  await expect(group.getByRole('button', { pressed: true })).toHaveAccessibleName('Tablet');
+});
+
+test('honeycomb accepts the packaged same-origin tile without data image permission', async ({ page }) => {
+  const violations: string[] = [];
+  page.on('console', message => { if (message.type() === 'error') violations.push(message.text()); });
+  await page.route('https://preview.test/**', route => {
+    if (route.request().url().endsWith('/honeycomb.svg')) {
+      return route.fulfill({ path: resolve('dist', 'honeycomb.svg'), contentType: 'image/svg+xml' });
+    }
+    return route.fulfill({
+      contentType: 'text/html',
+      headers: { 'Content-Security-Policy': "img-src 'self'" },
+      body: `<style>${readFileSync(resolve('dist', 'refined.css'), 'utf8')}</style>
+        <body class="ob-refined ob-honeycomb" style="--ob-honeycomb-image:url('/honeycomb.svg')"></body>`
+    });
+  });
+  const tile = page.waitForResponse('https://preview.test/honeycomb.svg');
+  await page.goto('https://preview.test/');
+  expect((await tile).ok()).toBe(true);
+  await expect(page.locator('body')).toHaveCSS('background-image', 'url("https://preview.test/honeycomb.svg")');
+  expect(violations).toEqual([]);
+});
+
 test('Dropdown leaves controls interactive and dismisses without stealing outside focus', async ({ page }) => {
   await page.goto(url + '#Dropdown');
   const trigger = page.getByRole('button', { name: 'Filters', exact: true });
