@@ -88,7 +88,7 @@ jobs:
           test -s CHANGELOG.md
           sha256sum --check "$archive.sha256"
           gh api "repos/$GH_REPO" | jq -e '.id == 1502628988 and .visibility == "public" and .fork == false'
-          [[ "$(gh api "repos/$GH_REPO/commits/tags/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
+          [[ "$(gh api "repos/$GH_REPO/commits/refs/tags/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
           releases=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | [.tag_name, .draft] | @tsv')
           if grep -Fxq "$tag"$'\ttrue' <<< "$releases"; then
             echo "::error::A draft for $tag already exists. Inspect it before retrying."
