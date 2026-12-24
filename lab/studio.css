@@ -15,8 +15,6 @@
 .interaction-grid { padding-bottom: 24px; }
 .studio-column {
   --pad: clamp(14px, 1.15vw, 18px);
-  --thumb-size: 20px;
-  --track: color-mix(in srgb, var(--ob-muted) 27%, var(--ob-surface));
   padding: var(--pad);
   background: var(--ob-surface);
 }
@@ -30,9 +28,6 @@
   --row-pull: .35;
   --ob-edge: var(--lab-edge);
   --lab-recess: var(--ob-recess);
-}
-.lab-preview[data-direction="refined"] .study-range {
-  --lab-recess: inset 0 1px var(--lab-edge), inset 0 2px 3px rgb(12 16 35 / 15%);
 }
 .lab-preview[data-direction="refined"] .ob-row { --control-lift: 1px; }
 .lab-preview[data-direction="refined"] .ob-choice input { --lab-recess: var(--ob-choice-inset); }
@@ -152,7 +147,7 @@
   box-shadow: var(--lab-recess);
 }
 .study-form { display: grid; gap: 12px; }
-.study-form .ob-radios legend, .study-range label { font-size: 12px; font-weight: 600; }
+.study-form .ob-radios legend, .study-form .ob-slider-heading { font-size: 12px; font-weight: 600; }
 .study-form .ob-radios legend { margin-bottom: 0; }
 .study-form .ob-cluster { gap: 0 18px; }
 .study-form .ob-row { padding: 12px; min-height: 66px; font-size: 14px; }
@@ -237,45 +232,6 @@
     :is(.studio,[data-direction="refined"]) select.ob-control::picker(select) { transition: none; }
   }
 }
-.study-range label { display: flex; align-items: center; justify-content: space-between; }
-.study-range output { font-variant-numeric: tabular-nums; color: var(--ob-focus); }
-.study-range input {
-  appearance: none;
-  width: 100%;
-  min-width: 0;
-  height: 44px;
-  display: block;
-  margin: 0;
-  background: transparent;
-  cursor: grab;
-  --thumb-depth: 0 var(--control-rest) var(--lab-edge);
-  --bar: linear-gradient(to right, var(--ob-focus) var(--volume), var(--track) var(--volume));
-}
-.study-range input::-webkit-slider-runnable-track { height: 6px; border-radius: 6px; background: var(--bar); }
-.study-range input::-moz-range-track { height: 6px; border-radius: 6px; background: var(--bar); }
-.study-range input::-webkit-slider-thumb {
-  appearance: none;
-  margin-top: calc((6px - var(--thumb-size)) / 2);
-  width: var(--thumb-size);
-  height: var(--thumb-size);
-  border-radius: 50%;
-  border: 1px solid var(--lab-edge);
-  background: var(--ob-accent);
-  box-shadow: var(--thumb-depth);
-  transform: translateY(var(--thumb-y, 0)) scale(var(--thumb-scale, 1));
-  transition: transform var(--ob-press), box-shadow var(--ob-press);
-}
-.study-range input::-moz-range-thumb {
-  width: var(--thumb-size);
-  height: var(--thumb-size);
-  border-radius: 50%;
-  border: 1px solid var(--lab-edge);
-  background: var(--ob-accent);
-  box-shadow: var(--thumb-depth);
-  transform: translateY(var(--thumb-y, 0)) scale(var(--thumb-scale, 1));
-  transition: transform var(--ob-press), box-shadow var(--ob-press);
-}
-.study-range input:active { cursor: grabbing; --thumb-depth: var(--lab-recess); }
 .study-actions { padding-top: 14px; border-top: 1px solid var(--lab-stroke); }
 .study-actions .lab-text-button { margin-inline-start: auto; }
 .study-actions .study-icon { width: 44px; padding: 0; }
@@ -290,7 +246,6 @@
   [data-tab-style]:not([data-tab-style="keys"]) .study-tabs .lab-tab:hover:not(:active,[aria-selected="true"],[aria-pressed="true"]) {
     background-color: color-mix(in srgb, var(--ob-accent) 14%, transparent);
   }
-  .study-range input:hover:not(:active) { --thumb-depth: 0 var(--control-lift) var(--lab-edge); }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .lab-preview[data-direction] .ob-row:enabled:not([aria-pressed="true"],:active) {
@@ -314,14 +269,9 @@
     translate: 0 var(--small-lift);
     box-shadow: 0 2px 2px rgb(12 16 35 / 22%);
   }
-  .study-range input:hover:not(:active) { --thumb-y: var(--small-lift); }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .study-range input:active { --thumb-scale: .9; }
 }
 @media (forced-colors: active) {
   [data-tab-style="segment"] .study-tab-ink { display: none; }
-  .study-range input { appearance: auto; }
   .study-tabs :is([aria-selected="true"],[aria-pressed="true"]) { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 @media (max-width: 720px) {

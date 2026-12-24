@@ -5,8 +5,6 @@
   import logo from '../brand/glasses.svg';
   import { catalog } from './catalog';
   import Foundations from './Foundations.svelte';
-  import Patterns from './navigation/Patterns.svelte';
-  import navigationSource from './navigation/Navigation.svelte?raw';
   import { version } from '../package.json';
 
   const uid = $props.id();
@@ -19,22 +17,19 @@
   let feedback = $state('');
   let timer: ReturnType<typeof setTimeout>;
 
-  function pageName(hash: string) {
-    if (hash.split('/')[0] === 'Navigation') return 'Navigation';
+  function pageName() {
+    const hash = location.hash.slice(1);
     return hash === 'Foundations' || catalog.some(item => item.name === hash) ? hash : 'Button';
   }
-  let hash = $state(location.hash.slice(1));
-  let name = $derived(pageName(hash));
+  let name = $state(pageName());
   let current = $derived(catalog.find(item => item.name === name));
-  let exampleSource = $derived(name === 'Navigation' ? navigationSource.trim() : current?.source);
+  let exampleSource = $derived(current?.source);
   let matches = $derived(catalog.filter(item =>
     `${item.name} ${item.group}`.toLowerCase().includes(query.trim().toLowerCase())
   ));
 
   function navigate() {
-    const previous = name;
-    hash = location.hash.slice(1);
-    if (name === 'Navigation' && previous === name) return;
+    name = pageName();
     feedback = '';
     document.getElementById(`${uid}-main`)?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
@@ -88,8 +83,8 @@
     Obando UI <small>v{version}</small>
   </div>
   <nav class="ob-cluster" aria-label="Reference sections">
+    <a href="#Button" aria-current={current ? 'page' : undefined}>Components</a>
     <a href="#Foundations" aria-current={name === 'Foundations' ? 'page' : undefined}>Foundations</a>
-    <a href="#Navigation" aria-current={name === 'Navigation' ? 'page' : undefined}>Navigation</a>
     <Switch label="Dark mode" bind:checked={() => dark, changeTheme} />
   </nav>
 </header>
@@ -119,7 +114,6 @@
     <select id="explore" class="ob-control" value={name} {@attach selectionMotion}
       onchange={(e) => location.hash = e.currentTarget.value}>
       <option>Foundations</option>
-      <option value="Navigation">Navigation patterns</option>
       {#each groups as group (group)}
         <optgroup label={group}>
           {#each catalog.filter(item => item.group === group) as item (item.name)}
@@ -153,8 +147,6 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1m4 0h.1m4 0h.1m4 0h.1M6 12h.1m4 0h.1m4 0h.1m4 0h.1M8 15h8"/></svg>
         <p><strong>Keyboard</strong> {current.keyboard}</p>
       </div>
-    {:else if name === 'Navigation'}
-      <Patterns {hash} />
     {:else}
       <Foundations />
     {/if}
@@ -176,14 +168,12 @@
     <div class="installation">
       <p><strong>Base setup.</strong> Add this once to your layout script:
         <code>import '@chrisjobando/obando-ui/style.css';</code></p>
-      {#if name !== 'Navigation'}
-        <p><strong>Match the previews (optional).</strong> In your layout script, add this import after
-          <code>style.css</code>: <code>import '@chrisjobando/obando-ui/refined.css';</code></p>
-        <p>Wrap the example in
-          <code>&lt;div class="ob-refined ob-honeycomb" use:refinedHybrid&gt;…&lt;/div&gt;</code>.
-          Omit <code>ob-honeycomb</code> to skip the grid. Import the action in the wrapper’s component script:</p>
-        <code>import {'{ refinedHybrid }'} from '@chrisjobando/obando-ui/refined';</code>
-      {/if}
+      <p><strong>Match the previews (optional).</strong> In your layout script, add this import after
+        <code>style.css</code>: <code>import '@chrisjobando/obando-ui/refined.css';</code></p>
+      <p>Wrap the example in
+        <code>&lt;div class="ob-refined ob-honeycomb" use:refinedHybrid&gt;…&lt;/div&gt;</code>.
+        Omit <code>ob-honeycomb</code> to skip the grid. Import the action in the wrapper’s component script:</p>
+      <code>import {'{ refinedHybrid }'} from '@chrisjobando/obando-ui/refined';</code>
     </div>
   </main>
 </div>

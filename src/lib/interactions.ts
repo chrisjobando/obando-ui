@@ -97,7 +97,29 @@ export function magneticPress(host: HTMLElement, enabled = true) {
   };
 }
 
-/** Decorative hover cue. The native input always owns focus and selection. */
+// Let the browser wrap the text, including trailing spaces and empty final lines.
+function textareaEnd(field: HTMLTextAreaElement, style: CSSStyleDeclaration, width: number) {
+  const mirror = document.createElement('div');
+  const marker = document.createElement('span');
+  mirror.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;contain:strict;padding:0;border:0';
+  Object.assign(mirror.style, {
+    width: `${width}px`, font: style.font, lineHeight: style.lineHeight,
+    letterSpacing: style.letterSpacing, wordSpacing: style.wordSpacing, tabSize: style.tabSize,
+    direction: style.direction, textAlign: style.textAlign, textTransform: style.textTransform,
+    whiteSpace: style.whiteSpace, overflowWrap: style.overflowWrap, wordBreak: style.wordBreak
+  });
+  marker.style.cssText = 'display:inline-block;width:0;height:1lh;vertical-align:top';
+  mirror.append(field.value, marker);
+  document.body.append(mirror);
+  const x = marker.offsetLeft;
+  const lineTop = marker.offsetTop - field.scrollTop + parseFloat(style.paddingTop);
+  const lineHeight = marker.offsetHeight;
+  mirror.remove();
+  if (lineTop < 0 || lineTop + lineHeight > field.clientHeight) return;
+  return { x: style.direction === 'rtl' ? width - x : x, y: lineTop + lineHeight / 2 };
+}
+
+/** Decorative hover cue. The native field always owns focus and selection. */
 export function caretReveal(host: HTMLElement, enabled = true) {
   const fine = window.matchMedia('(hover: hover) and (pointer: fine)');
   const caret = document.createElement('span');
@@ -109,22 +131,36 @@ export function caretReveal(host: HTMLElement, enabled = true) {
   function reveal(event: PointerEvent) {
     const input = event.target;
     if (!enabled || !fine.matches || event.pointerType === 'touch' ||
-        !(input instanceof HTMLInputElement) || !input.value || input.scrollLeft ||
-        !input.matches('.ob-field > input.ob-control:enabled:not(:focus,:read-only,[aria-invalid=true])') ||
-        !['text', 'search', 'email', 'url', 'tel'].includes(input.type)) return;
+        !(input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement) || input.scrollLeft ||
+        !input.matches('.ob-field > .ob-control:enabled:not(:focus,:read-only,[aria-invalid=true])') ||
+        (input instanceof HTMLInputElement && !['text', 'search', 'email', 'url', 'tel'].includes(input.type))) return;
 
-    // Measure once on entry, without putting a copy of the field value in the DOM.
-    metrics ??= document.createElement('canvas').getContext('2d');
-    if (!metrics) return;
     const style = getComputedStyle(input);
-    metrics.font = style.font;
     const start = parseFloat(style.borderInlineStartWidth) + parseFloat(style.paddingInlineStart);
-    const end = parseFloat(style.borderInlineEndWidth) + parseFloat(style.paddingInlineEnd);
-    const x = start + metrics.measureText(input.value).width;
-    const clearButton = input.type === 'search' ? parseFloat(style.fontSize) : 0;
-    if (x + 2 + clearButton > input.offsetWidth - end) return;
+    const endPadding = parseFloat(style.paddingInlineEnd);
+    // Textarea clientWidth excludes its scrollbar; native inputs can exclude padding too.
+    const width = input instanceof HTMLTextAreaElement
+      ? input.clientWidth - parseFloat(style.paddingInlineStart) - endPadding
+      : input.offsetWidth - start - endPadding - parseFloat(style.borderInlineEndWidth);
+    let x = 0;
+    caret.style.top = '';
+    if (input instanceof HTMLTextAreaElement) {
+      const end = textareaEnd(input, style, width);
+      if (!end) return;
+      caret.style.top = `${input.clientTop + end.y}px`;
+      x = end.x;
+    } else if (input.value) {
+      metrics ??= document.createElement('canvas').getContext('2d');
+      if (!metrics) return;
+      metrics.font = style.font;
+      metrics.letterSpacing = style.letterSpacing === 'normal' ? '0px' : style.letterSpacing;
+      x = metrics.measureText(input.value).width;
+    }
+    const clearButton = input.type === 'search' && input.value ? parseFloat(style.fontSize) : 0;
+    if (x < 0 || x + 2 + clearButton > width) return;
     caret.style.fontSize = style.fontSize;
-    caret.style.insetInlineStart = `${x}px`;
+    caret.style.direction = style.direction;
+    caret.style.insetInlineStart = `${start + x}px`;
     input.after(caret);
   }
 
@@ -134,6 +170,10 @@ export function caretReveal(host: HTMLElement, enabled = true) {
   host.addEventListener('pointerout', clear, options);
   host.addEventListener('pointercancel', clear, options);
   host.addEventListener('focusin', clear, options);
+  host.addEventListener('scroll', event => {
+    if (event.target === caret.previousElementSibling) clear();
+  }, { ...options, capture: true });
+  window.addEventListener('resize', clear, options);
   fine.addEventListener('change', clear, options);
   return {
     update(next: boolean) { enabled = next; if (!next) clear(); },

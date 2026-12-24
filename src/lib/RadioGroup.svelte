@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { HTMLFieldsetAttributes } from 'svelte/elements';
+  import { radioMotion } from './momentum.js';
 
   type Props = Omit<HTMLFieldsetAttributes, 'children' | 'name'> & {
     label: string;
@@ -16,7 +17,7 @@
 
 <fieldset {...attrs} {form} class={['ob-radios', classes]} data-invalid={!!error}>
   <legend>{label}</legend>
-  <div class="ob-cluster">
+  <div class="ob-cluster" use:radioMotion={value}>
     {#each options as option (option.value)}
       <label class="ob-choice">
         <input type="radio" {name} {form} {required} disabled={option.disabled}

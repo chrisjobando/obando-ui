@@ -1,10 +1,12 @@
 import { caretReveal, magneticPress, trackFieldFocus } from './interactions.js';
+import { attraction } from './momentum.js';
 
 export { caretReveal, magneticPress, selectionMotion, trackFieldFocus, valueMotion } from './interactions.js';
 
 /** Enhance a mounted .ob-refined region. The optional .ob-honeycomb scrolls at 25%. */
 export function refinedHybrid(host: HTMLElement) {
   const press = magneticPress(host, true);
+  const choices = attraction(host);
   const focus = trackFieldFocus(host, true);
   const caret = caretReveal(host);
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -38,6 +40,7 @@ export function refinedHybrid(host: HTMLElement) {
   return {
     destroy() {
       press.destroy();
+      choices.destroy();
       focus.destroy();
       caret.destroy();
       controller.abort();

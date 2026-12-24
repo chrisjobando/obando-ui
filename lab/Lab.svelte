@@ -10,6 +10,8 @@
   import ComponentReference from './ComponentReference.svelte';
   import FeedbackStudio from './FeedbackStudio.svelte';
   import InteractionStudio from './InteractionStudio.svelte';
+  import MotionStudio from './MotionStudio.svelte';
+  import NavigationStudio from './NavigationStudio.svelte';
   import Scene from './Scene.svelte';
   import SurfaceStudio from './SurfaceStudio.svelte';
   import TypographyStudio from './TypographyStudio.svelte';
@@ -24,17 +26,20 @@
   const uid = $props.id();
   const primaryStudios = [
     { hash: '#showcase', label: 'Showcase' },
-    { hash: '#feedback', label: 'Feedback' },
-    { hash: '#reference', label: 'Reference' }
+    { hash: '#navigation', label: 'Navigation' },
+    { hash: '#motion', label: 'Motion' }
   ];
   const moreStudios = [
-    { hash: '#styles', label: 'Style lab' },
+    { hash: '#feedback', label: 'Feedback' },
     { hash: '#interactions', label: 'Interaction studio' },
+    { hash: '#reference', label: 'Reference' },
+    { hash: '#styles', label: 'Style lab' },
     { hash: '#surfaces', label: 'Surface studio' },
     { hash: '#typography', label: 'Typography' }
   ];
   function currentPage() {
     const { hash } = window.location;
+    if (hash.startsWith('#navigation/')) return '#navigation';
     return primaryStudios.some(item => item.hash === hash) || moreStudios.some(item => item.hash === hash)
       ? hash : '#styles';
   }
@@ -403,6 +408,10 @@
     <FeedbackStudio {theme} />
   {:else if page === '#typography'}
     <TypographyStudio {theme} />
+  {:else if page === '#navigation'}
+    <NavigationStudio {theme} />
+  {:else if page === '#motion'}
+    <MotionStudio {theme} />
   {:else if page === '#reference'}
     <ComponentReference {theme} />
   {/if}
