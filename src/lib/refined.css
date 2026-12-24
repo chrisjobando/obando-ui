@@ -407,10 +407,10 @@ select.ob-control > .ob-select-face {
   :is(.ob-refined,.ob-refined-motion) .ob-choice input[type=checkbox]:not([role=switch])::before {
     transition: transform var(--ob-select) var(--ob-ease), clip-path var(--ob-menu) var(--ob-ease);
   }
-  :is(.ob-refined,.ob-refined-motion) .ob-dialog[data-placement=center][open] {
+  :is(.ob-refined,.ob-refined-motion) .ob-dialog:is([data-placement=center],[data-placement=adaptive])[open] {
     animation: var(--ob-dialog-entry, ob-dialog-lift) var(--ob-menu) var(--ob-ease);
   }
-  :is(.ob-refined,.ob-refined-motion) .ob-dialog[data-placement=center][open]::backdrop {
+  :is(.ob-refined,.ob-refined-motion) .ob-dialog:is([data-placement=center],[data-placement=adaptive])[open]::backdrop {
     animation: var(--ob-dialog-dim, ob-dialog-dim) var(--ob-menu) ease-out;
   }
   .ob-refined .ob-tabs::before { transition: transform var(--ob-tab-time) var(--ob-ease); }

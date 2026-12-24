@@ -3,7 +3,11 @@ import { attraction, choiceTargets } from '../src/lib/momentum';
 
 export { caretReveal, magneticPress, selectionMotion, trackFieldFocus, valueMotion } from '../src/lib/refined';
 export { reorderMotion } from '../src/lib/reorder';
-export { lineMotion, selectionTravel } from '../src/lib/momentum';
+export { lineMotion, selectionTravel, tabMotion } from '../src/lib/momentum';
+
+export function playgroundAttraction(nav: HTMLElement) {
+  return attraction(nav, ':scope > a', '.ob-tabs');
+}
 
 export function motionAttraction(host: HTMLElement) {
   const index = host.querySelector<HTMLElement>('.motion-index');

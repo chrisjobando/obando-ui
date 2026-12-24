@@ -3,24 +3,31 @@
   import { prefersReducedMotion } from 'svelte/motion';
   import logo from '../brand/glasses.svg';
   import Button from '../src/lib/Button.svelte';
+  import Dropdown from '../src/lib/Dropdown.svelte';
   import Select from '../src/lib/Select.svelte';
   import Switch from '../src/lib/Switch.svelte';
   import TextField from '../src/lib/TextField.svelte';
-  import { attraction } from '../src/lib/momentum';
   import { refinedHybrid } from '../src/lib/refined';
   import ComponentReference from './ComponentReference.svelte';
   import DropdownStudio from './DropdownStudio.svelte';
+  import DisclosureStudy from './DisclosureStudy.svelte';
   import FeedbackStudio from './FeedbackStudio.svelte';
+  import GestureStudy from './GestureStudy.svelte';
   import InteractionStudio from './InteractionStudio.svelte';
+  import LogoStudy from './LogoStudy.svelte';
   import MotionStudio from './MotionStudio.svelte';
   import NavigationStudio from './NavigationStudio.svelte';
+  import RecoveryStudy from './RecoveryStudy.svelte';
   import Scene from './Scene.svelte';
   import SurfaceStudio from './SurfaceStudio.svelte';
   import TestBench from './TestBench.svelte';
+  import TooltipStudy from './TooltipStudy.svelte';
   import TurnAlertsStudio from './TurnAlertsStudio.svelte';
   import TypographyStudio from './TypographyStudio.svelte';
+  import UndoStudy from './UndoStudy.svelte';
+  import ZoomStudy from './ZoomStudy.svelte';
   import './studies.css';
-  import { backgroundMotion, caretReveal, magneticPress, selectionMotion, trackFieldFocus } from './motion';
+  import { backgroundMotion, caretReveal, magneticPress, playgroundAttraction, selectionMotion, tabMotion, trackFieldFocus } from './motion';
   import {
     accents, backgrounds, compareConfigs, defaultConfig, defaults, densities, motionModes, parseSaved,
     scenes, secondaries, sides, LAB_VERSION, STORAGE_KEY, summary,
@@ -28,27 +35,45 @@
   } from './model';
 
   const uid = $props.id();
-  const primaryStudios = [
-    { hash: '#showcase', label: 'Showcase' },
-    { hash: '#navigation', label: 'Navigation' },
-    { hash: '#motion', label: 'Motion' }
+  const experiments = [
+    { hash: '#logo', label: 'Light logo', title: 'Light mode logo', study: LogoStudy, approved: true,
+      hint: 'Ink violet with Pewter wire is approved. Compare the previous logo or try another combination in this preview.' },
+    { hash: '#recovery', label: 'Recovery', title: 'Feedback and recovery', study: RecoveryStudy, approved: true,
+      hint: 'Try the same action with different replies. When is it safe to try again?' },
+    { hash: '#tooltips', label: 'Tooltips', title: 'Tooltips', study: TooltipStudy, approved: true,
+      hint: 'Shared delay is the approved timing. Hover over one tool, then move to its neighbor.' },
+    { hash: '#gestures', label: 'Gestures', title: 'Gesture physics', study: GestureStudy, approved: true,
+      hint: 'Release velocity and edge resistance are both approved. Flick a cover or pull past the first or last cover.' },
+    { hash: '#disclosure', label: 'Disclosure', title: 'Progressive disclosure', study: DisclosureStudy, approved: true,
+      hint: 'Both editors are approved. Edit a reminder in place or open the adaptive sheet over the list.' },
+    { hash: '#zoom', label: 'Zoom', title: 'Semantic zoom', study: ZoomStudy, approved: true,
+      hint: 'Drill-down is approved. Find the missing issues of Signal / Noise from Northstar Press, then return to the full library.' },
+    { hash: '#undo', label: 'Undo', title: 'Undo or confirm?', study: UndoStudy, approved: true,
+      hint: 'Lift is the approved row motion. Remove a title, then undo or add it back to see the reverse movement.' }
   ];
-  const moreStudios = [
+  const primaryStudios = experiments.filter(item => !item.approved);
+  const approved = experiments.filter(item => item.approved).map(({ hash, title }) => ({ hash, label: title }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'en'));
+  const studios = [
     { hash: '#dropdown', label: 'Dropdown' },
     { hash: '#feedback', label: 'Feedback' },
     { hash: '#interactions', label: 'Interaction studio' },
+    { hash: '#motion', label: 'Motion' },
+    { hash: '#navigation', label: 'Navigation' },
     { hash: '#reference', label: 'Reference' },
+    { hash: '#showcase', label: 'Showcase' },
     { hash: '#styles', label: 'Style lab' },
     { hash: '#surfaces', label: 'Surface studio' },
     { hash: '#test-bench', label: 'Test bench' },
     { hash: '#turn-alerts', label: 'Turn alerts' },
     { hash: '#typography', label: 'Typography' }
   ];
+  const sections = [{ title: 'Approved studies', items: approved }, { title: 'Studios', items: studios }];
   function currentPage() {
     const { hash } = window.location;
     if (hash.startsWith('#navigation/')) return '#navigation';
-    return primaryStudios.some(item => item.hash === hash) || moreStudios.some(item => item.hash === hash)
-      ? hash : '#styles';
+    return experiments.some(item => item.hash === hash) || studios.some(item => item.hash === hash)
+      ? hash : primaryStudios[0]?.hash ?? '#undo';
   }
   let lab: HTMLDivElement;
   let page = $state(currentPage());
@@ -59,10 +84,10 @@
     typeof document.documentElement.requestFullscreen === 'function' && typeof document.exitFullscreen === 'function';
   let fullscreen = $state(!!document.fullscreenElement);
   let fullscreenError = $state('');
-  const morePage = $derived(moreStudios.find(item => item.hash === page)?.hash ?? '');
-  function pullTabs(nav: HTMLElement) {
-    return attraction(nav, '.lab-nav > :is(a,select)', '.lab-nav').destroy;
-  }
+  const experiment = $derived(experiments.find(item => item.hash === page));
+  const primaryIndex = $derived(primaryStudios.findIndex(item => item.hash === page));
+  let extrasOpen = $state(false);
+  let replay = $state(0);
   let scene = $state<SceneId>('deck');
   let theme = $state<Theme>('light');
   let configs = $state(defaults());
@@ -218,6 +243,7 @@
   }
 
   async function handleHashChange() {
+    extrasOpen = false;
     const nextPage = currentPage();
     if (nextPage === page) return;
 
@@ -228,7 +254,7 @@
 
     await tick();
     if (dialogs.length || (focused && !focused.getClientRects().length)) {
-      lab.querySelector<HTMLElement>('.lab-nav [aria-current="page"], .showcase-back')?.focus();
+      lab.querySelector<HTMLElement>('.lab-nav > .ob-tabs [aria-current="page"], .lab-nav .ob-actions > button, .showcase-back')?.focus();
     }
   }
 
@@ -277,6 +303,9 @@
 {/snippet}
 
 <div class="lab" data-theme={theme} bind:this={lab}>
+  {#if experiment}
+    <div class="experiment-grid ob-refined ob-honeycomb" data-theme={theme} aria-hidden="true" use:refinedHybrid></div>
+  {/if}
   {#if showcase}
     <div class="showcase-shell" bind:this={showcaseShell}>
       <header class="showcase-bar ob-refined" data-theme={theme} use:refinedHybrid>
@@ -304,21 +333,37 @@
   {:else}
     <header class="lab-masthead ob-refined" data-theme={theme} use:refinedHybrid>
       <div class="lab-brand"><img src={logo} class="brand-glasses" alt="" width="72" height="30" /><div><p class="lab-eyebrow">OBANDO UI / WORKSHOP</p><h1>Design playground</h1></div></div>
-      <nav class="lab-nav ob-tabs" aria-label="Playground"
-        {@attach page === '#test-bench' && pullTabs}
-        style:--ob-tab-count={primaryStudios.length + 1}
-        style:--ob-active-tab={morePage ? primaryStudios.length : primaryStudios.findIndex(item => item.hash === page)}>
-        {#each primaryStudios as item (item.hash)}
-          <a href={item.hash} aria-current={page === item.hash ? 'page' : undefined}>{item.label}</a>
-        {/each}
-        <select class="lab-more ob-control" aria-label="More studios" data-active={!!morePage}
-          aria-current={morePage ? 'page' : undefined}
-          value={morePage} onchange={event => window.location.hash = event.currentTarget.value}>
-          <option value="" disabled>More</option>
-          {#each moreStudios as item (item.hash)}
-            <option value={item.hash}>{item.label}</option>
-          {/each}
-        </select>
+      <nav class="lab-nav" aria-label="Playground">
+        {#if primaryStudios.length}
+          <div class="ob-tabs" style:--ob-tab-count={primaryStudios.length}
+            style:--ob-active-tab={primaryIndex} use:tabMotion={primaryIndex} use:playgroundAttraction>
+            {#each primaryStudios as item (item.hash)}
+              <a href={item.hash} aria-current={page === item.hash ? 'page' : undefined}>{item.label}</a>
+            {/each}
+          </div>
+        {/if}
+        <Dropdown label="Extras" bind:open={extrasOpen} variant="secondary">
+          {#snippet trigger()}
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <rect x="1" y="1" width="5.5" height="5.5" rx="1" /><rect x="9.5" y="1" width="5.5" height="5.5" rx="1" />
+              <rect x="1" y="9.5" width="5.5" height="5.5" rx="1" /><rect x="9.5" y="9.5" width="5.5" height="5.5" rx="1" />
+            </svg>
+            Extras
+          {/snippet}
+          {#snippet children(close)}
+            <div class="lab-extras">
+              {#each sections as section (section.title)}
+                <div>
+                  <p class="lab-eyebrow">{section.title}</p>
+                  {#each section.items as item (item.hash)}
+                    <a href={item.hash} aria-current={page === item.hash ? 'page' : undefined}
+                      onclick={close}>{item.label}</a>
+                  {/each}
+                </div>
+              {/each}
+            </div>
+          {/snippet}
+        </Dropdown>
       </nav>
       <div class="lab-header-actions">
         {@render darkMode()}
@@ -411,7 +456,19 @@
       {/if}
     </section>
   </main>
-  {#if page === '#dropdown'}
+  {#if experiment}
+    <main class="experiment ob-refined" data-theme={theme} aria-label={experiment.title} use:refinedHybrid>
+      <div class="experiment-row">
+        <div>
+          <p class="lab-eyebrow">{page === '#logo' ? 'OPEN C / COLOR STUDY' : 'COMIC DESK / LOCAL SIMULATION'}</p>
+          <h2>{experiment.title}</h2>
+        </div>
+        <Button variant="secondary" onclick={() => replay++}>Reset</Button>
+      </div>
+      <p class="experiment-note">{experiment.hint}</p>
+      {#key replay}<experiment.study />{/key}
+    </main>
+  {:else if page === '#dropdown'}
     <DropdownStudio {theme} />
   {:else if page === '#interactions'}
     <InteractionStudio {theme} />

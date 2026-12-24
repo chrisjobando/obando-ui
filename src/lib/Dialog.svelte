@@ -7,11 +7,12 @@
     open?: boolean;
     element?: HTMLDialogElement;
     children: Snippet;
-    placement?: 'center' | 'end';
+    placement?: 'center' | 'end' | 'adaptive';
+    closeIcon?: boolean;
   };
   const uid = $props.id();
   let { title, open = $bindable(false), element = $bindable(), children, placement = 'center',
-    oncancel, onclose }: Props = $props();
+    closeIcon = false, oncancel, onclose }: Props = $props();
 
   function expose(node: HTMLDialogElement) {
     element = node;
@@ -31,9 +32,16 @@
     open = false;
     onclose?.(event);
   }}>
-  <div class="ob-dialog-heading">
+  <div class="ob-dialog-heading" data-close-icon={closeIcon || undefined}>
     <h2 id={uid}>{title}</h2>
-    <button type="button" class="ob-button" data-variant="secondary" onclick={() => open = false}>Close</button>
+    <button type="button" class="ob-button" data-variant="secondary" onclick={() => open = false}
+      aria-label={closeIcon ? 'Close' : undefined}>
+      {#if closeIcon}
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      {:else}Close{/if}
+    </button>
   </div>
   {@render children()}
 </dialog>
