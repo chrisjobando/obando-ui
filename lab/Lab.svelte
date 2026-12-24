@@ -8,12 +8,14 @@
   import TextField from '../src/lib/TextField.svelte';
   import { refinedHybrid } from '../src/lib/refined';
   import ComponentReference from './ComponentReference.svelte';
+  import DropdownStudio from './DropdownStudio.svelte';
   import FeedbackStudio from './FeedbackStudio.svelte';
   import InteractionStudio from './InteractionStudio.svelte';
   import MotionStudio from './MotionStudio.svelte';
   import NavigationStudio from './NavigationStudio.svelte';
   import Scene from './Scene.svelte';
   import SurfaceStudio from './SurfaceStudio.svelte';
+  import TurnAlertsStudio from './TurnAlertsStudio.svelte';
   import TypographyStudio from './TypographyStudio.svelte';
   import './studies.css';
   import { backgroundMotion, caretReveal, magneticPress, selectionMotion, trackFieldFocus } from './motion';
@@ -30,11 +32,13 @@
     { hash: '#motion', label: 'Motion' }
   ];
   const moreStudios = [
+    { hash: '#dropdown', label: 'Dropdown' },
     { hash: '#feedback', label: 'Feedback' },
     { hash: '#interactions', label: 'Interaction studio' },
     { hash: '#reference', label: 'Reference' },
     { hash: '#styles', label: 'Style lab' },
     { hash: '#surfaces', label: 'Surface studio' },
+    { hash: '#turn-alerts', label: 'Turn alerts' },
     { hash: '#typography', label: 'Typography' }
   ];
   function currentPage() {
@@ -400,10 +404,14 @@
       {/if}
     </section>
   </main>
-  {#if page === '#interactions'}
+  {#if page === '#dropdown'}
+    <DropdownStudio {theme} />
+  {:else if page === '#interactions'}
     <InteractionStudio {theme} />
   {:else if page === '#surfaces'}
     <SurfaceStudio {theme} />
+  {:else if page === '#turn-alerts'}
+    <TurnAlertsStudio {theme} />
   {:else if page === '#feedback'}
     <FeedbackStudio {theme} />
   {:else if page === '#typography'}

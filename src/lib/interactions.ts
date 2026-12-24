@@ -182,17 +182,31 @@ export function caretReveal(host: HTMLElement, enabled = true) {
   };
 }
 
+// A hidden ancestor can prevent an animation from starting or cancel it mid-swap.
+function labelSwap(host: HTMLElement, reset: () => void) {
+  let active: Animation | undefined;
+  function clear() {
+    active = undefined;
+    reset();
+  }
+  function track() {
+    const outgoing = host.getAnimations({ subtree: true }).find(animation =>
+      animation instanceof CSSAnimation && animation.animationName === 'ob-label-out');
+    if (!outgoing) return clear();
+    active = outgoing;
+    const finish = () => { if (active === outgoing) clear(); };
+    outgoing.finished.then(finish, finish);
+  }
+  return { clear, track };
+}
+
 /** Blend short labels without replacing the live value or its parent control. */
 export function valueMotion(host: HTMLElement, value: string | number | undefined) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-  function clear() {
+  const { clear, track } = labelSwap(host, () => {
     delete host.dataset.previous;
     delete host.dataset.direction;
-  }
-  function finish(event: AnimationEvent) {
-    if (event.target === host && event.animationName === 'ob-label-out') clear();
-  }
-  host.addEventListener('animationend', finish);
+  });
   reduced.addEventListener('change', clear);
   return {
     update(next: typeof value) {
@@ -208,9 +222,9 @@ export function valueMotion(host: HTMLElement, value: string | number | undefine
       host.dataset.direction = typeof next === 'number' && typeof previous === 'number' && next < previous
         ? 'down' : 'up';
       host.dataset.previous = String(previous);
+      track();
     },
     destroy() {
-      host.removeEventListener('animationend', finish);
       reduced.removeEventListener('change', clear);
       clear();
     }
@@ -234,30 +248,30 @@ export function selectionMotion(select: HTMLSelectElement) {
   face.append(current, previous);
   select.prepend(face);
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-  function clear() {
+  const { clear, track } = labelSwap(face, () => {
     face.removeAttribute('data-swap');
     outgoing.data = '';
-  }
-  function finish(event: AnimationEvent) {
-    if (event.target === previous) clear();
-  }
+  });
   const observer = new MutationObserver(records => {
     const oldLabel = records[0].removedNodes[0]?.textContent;
     const effect = select.dataset.selectionEffect ?? 'shift';
-    clear();
-    if (!oldLabel || oldLabel === current.textContent || reduced.matches || effect === 'off') return;
-    // Flush the previous animation before restarting, including rapid keyboard changes.
-    for (const animation of face.getAnimations({ subtree: true })) animation.cancel();
+    if (reduced.matches || effect === 'off') return clear();
+    // A controlled select can echo the same label before the first frame.
+    if (!oldLabel || oldLabel === current.textContent) return;
+    if (face.hasAttribute('data-swap')) {
+      clear();
+      face.getAnimations({ subtree: true });
+    }
     outgoing.data = oldLabel;
     face.dataset.swap = effect;
+    track();
   });
   observer.observe(current, { childList: true });
-  previous.addEventListener('animationend', finish);
   reduced.addEventListener('change', clear);
   return () => {
     observer.disconnect();
-    previous.removeEventListener('animationend', finish);
     reduced.removeEventListener('change', clear);
+    clear();
     face.remove();
   };
 }

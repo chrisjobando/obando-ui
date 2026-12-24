@@ -1,6 +1,6 @@
 # Obando UI
 
-Obando UI is the component library for the **Obando Design System**. It includes standalone CSS and 27 optional, typed Svelte 5 components for navigation, forms, actions, overlays and feedback. The stylesheet supports light and dark modes, responsive layouts and two locally hosted fonts. You don't need SvelteKit, Tailwind or a theme provider.
+Obando UI is the component library for the **Obando Design System**. It includes standalone CSS and 28 optional, typed Svelte 5 components for navigation, forms, actions, overlays and feedback. The stylesheet supports light and dark modes, responsive layouts and two locally hosted fonts. You don't need SvelteKit, Tailwind or a theme provider.
 
 **[Open the interactive guide](https://ui.chrisobando.dev/)** · [Companion app: project-starter](https://github.com/chrisjobando/project-starter) · [Contributing](CONTRIBUTING.md)
 
@@ -52,17 +52,17 @@ Copy `style.css`, `ibm-plex-sans.woff2` and `outfit.woff2` from `dist/` into a d
 
 ### Local package archive
 
-Obando UI isn't published to npm. [Download and verify a release archive](docs/releasing.md#verify-and-install-the-archive) or run these commands in the **library** checkout after installing dependencies. Use the version from [package.json](package.json) (shown for `0.4.0`):
+Obando UI isn't published to npm. [Download and verify a release archive](docs/releasing.md#verify-and-install-the-archive) or run these commands in the **library** checkout after installing dependencies. Use the version from [package.json](package.json) (shown for `0.4.1`):
 
 ```sh
-pnpm pack --out obando-ui-0.4.0.tgz
-pnpm verify:pack obando-ui-0.4.0.tgz
+pnpm pack --out obando-ui-0.4.1.tgz
+pnpm verify:pack obando-ui-0.4.1.tgz
 ```
 
 Packing rebuilds `dist/` but doesn't include `guide.html`. If you already have the matching `.tgz` from [project-starter](https://github.com/chrisjobando/project-starter/tree/main/vendor), skip packing. Copy the archive into your **app's** `vendor/` directory and run this from the app root:
 
 ```sh
-pnpm add ./vendor/obando-ui-0.4.0.tgz
+pnpm add ./vendor/obando-ui-0.4.1.tgz
 ```
 
 Keep the archive with the app so other checkouts can install it. Import the stylesheet once in your root layout or bundler entry:
@@ -92,7 +92,11 @@ With Svelte `^5.57.1` and the stylesheet loaded, import components from `@chrisj
 
 Run `pnpm lab:dev` and open `http://127.0.0.1:4187/lab.html` to try Obando UI without changing the library defaults. `pnpm build` also generates `style-lab.html`, a standalone offline copy beside the component reference. To build just the playground, use `pnpm lab:build`.
 
-The header features **Showcase**, **Navigation** and **Motion**. **More** lists **Feedback**, **Interaction studio**, **Reference**, **Style lab**, **Surface studio** and **Typography** alphabetically. The dropdown shows the active studio name when one of these is open. All views are available offline.
+The header features **Showcase**, **Navigation** and **Motion**. **More** lists **Dropdown**, **Feedback**, **Interaction studio**, **Reference**, **Style lab**, **Surface studio**, **Turn alerts** and **Typography** alphabetically. The dropdown shows the active studio name when one of these is open. All views are available offline.
+
+Open **More → Dropdown** (`style-lab.html#dropdown`) to filter a reading list. Check **Available** and **Favorites** together, then **Apply** to see the matching books. **Clear all** clears the draft choices. Escape or clicking outside discards unapplied edits in this example. Turn on **Slow motion** to watch the chevron reverse when you toggle the panel.
+
+Open **More → Turn alerts** (`style-lab.html#turn-alerts`) to try two independent `Switch` controls inside a `Dropdown`. Each change takes effect immediately without closing the panel. Enable turn sound to hear a sample, then choose **Simulate turn** to replay it. Browser alerts are simulated on the page without requesting notification permission.
 
 Open **Showcase** (`http://127.0.0.1:4187/lab.html#showcase` or `style-lab.html#showcase`) to use one sample app at a time. Use the app picker to switch between MC Deck Builder, PokeDrafter, Comic Desk, Update Hub and Session settings. Each app starts fresh when selected. **Dark mode** changes the theme without resetting your work. **Full screen** hides the browser chrome where supported; press Escape to exit. **Playground** returns to the Style lab without replacing your comparison or favorites.
 
@@ -209,7 +213,8 @@ Pass the current route from your app, including on Back and Forward. Links navig
 | `Switch` | Use a stable `label` and `bind:checked` for a setting that changes immediately. | A binary native checkbox with switch semantics. Space toggles it. The thumb moves even without color; reduced motion removes the transition. |
 | `Select` | Single string `bind:value` and unique `{ value, label, disabled? }` options. | Native keyboard and touch selection. Browsers without customizable selects keep the OS popup. |
 | `SelectableRow` | Controlled `selected` boolean and `onclick`. Supply text or spans, not nested buttons. | `aria-pressed`, checkmark and inset indicate selection. Focus is independent of selection. |
-| `ActionMenu` | Short list of `{ label, run, disabled? }` actions with distinct labels. | Disclosure, not a select. Native buttons, Tab, arrows, Escape and outside dismissal. Avoid clipping ancestors. |
+| `ActionMenu` | Short list of `{ label, run, disabled? }` actions with distinct labels. Add `chevron` for a disclosure arrow that animates with refined styling. | Native buttons, Tab, arrows, Escape and outside dismissal. The menu fits the visible space inside scrolling or clipped containers and scrolls internally when needed. |
+| `Dropdown` | Use a `label` and custom content for related controls such as filters. Optionally `bind:open` or set `disabled`. The [example](reference/examples/Dropdown.svelte) calls `close()` from the `children` snippet after applying changes. | Enter or Space toggles the panel. Tab moves through native controls. Changing a choice leaves it open. Escape or `close()` restores trigger focus; clicking or focusing outside dismisses it. The app owns draft and applied values. |
 | `Dialog` | `title` and `bind:open` for focused tasks. | Native modal focus management, Close and Escape. Keep it mounted; toggling `open` controls visibility. |
 | `Drawer` | Same contract for supporting information. | Opens from the right, does not animate on initial closed render. |
 | `Notice` | `kind` is `info`, `loading`, `empty`, `success` or `error`. | Supply meaningful text and recovery actions outside the live region. Errors use an alert; other notices use status. |
@@ -278,15 +283,15 @@ The violet palette keeps Outfit headings and IBM Plex Sans body text. **Layered*
 
 In 0.4.0, the refined Svelte components include Momentum. `Switch`, `TabGroup` and `RadioGroup` animate changes from clicks, keyboard input and bound values without delaying selection. `Slider` stretches around the current reading; `Meter` follows the updated value. Use `refinedHybrid` on the same wrapper for pointer anticipation. No additional component props or motion imports are needed. Apps using only `style.css` keep the base interactions.
 
-`ob-honeycomb` adds the optional fine grid. The `refinedHybrid` action adds scroll-only grid movement at 25% speed, gentle pointer pull, pointer-specific field focus and a single caret reveal on hover. Keyboard and invalid-field focus remain visible. Reduced motion makes the background scroll naturally and removes animated travel. For plain HTML call `const effects = refinedHybrid(wrapper)` once after mounting, then `effects.destroy()` on teardown. Do not layer the separate dot parallax on top.
+`ob-honeycomb` adds the optional fine grid. The `refinedHybrid` action adds scroll-only grid movement at 25% speed, gentle pointer pull, pointer-specific field focus and a single caret reveal on hover. Put the grid and action on the scrolling element or inside it, not on a wrapper around an independently scrolling child. Keyboard and invalid-field focus remain visible. Reduced motion makes the background scroll naturally and removes animated travel. For plain HTML call `const effects = refinedHybrid(wrapper)` once after mounting, then `effects.destroy()` on teardown. Do not layer the separate dot parallax on top.
 
 The `/refined` entry also exports `magneticPress`, `trackFieldFocus` and `caretReveal` as individual actions. Use these **instead of** the combined action when you need only one behavior. Each takes a host element and an optional enabled boolean and returns `update(enabled)` and `destroy()`.
 
 On hover, `TextField` and `Textarea` show a decorative caret at the start of an empty field or at the visible end of its text, including wrapped lines. A placeholder is an example, not a value. Focusing the field removes the preview and leaves cursor placement to the browser.
 
-`selectionMotion` is a separate attachment on a single `Select`, not its wrapper. It shifts the outgoing and incoming labels without delaying the underlying value change. Set `data-selection-effect="fade"` or `"off"` on the select to change that behavior. With plain HTML, call `const detach = selectionMotion(select)` after mounting and `detach?.()` on removal. Unsupported browsers keep the native picker.
+`selectionMotion` is a separate attachment on a single `Select`, not its wrapper. It shifts the outgoing and incoming labels without delaying the underlying value change. Repeating the selected label does not interrupt a swap, and changes while hidden do not replay. Set `data-selection-effect="fade"` or `"off"` on the select to change that behavior. With plain HTML, call `const detach = selectionMotion(select)` after mounting and `detach?.()` on removal. Unsupported browsers keep the native picker.
 
-For short display values, `valueMotion` blends the old and new text over `--ob-select` without replacing the control. Use a stable outer span and put the current text in its child. Numeric changes shift up or down; `undefined` disables the effect. The initial value renders immediately. Try the deck quantities, draft slots and Comic Desk unread badge in **Showcase**.
+For short display values, `valueMotion` blends the old and new text over `--ob-select` without replacing the control. Use a stable outer span and put the current text in its child. Numeric changes shift up or down; `undefined` disables the effect. The initial value renders immediately. If `display: none` hides the control during an update, it shows the latest value without replaying the change when it returns. Try the deck quantities, draft slots and Comic Desk unread badge in **Showcase**.
 
 ```svelte
 <script lang="ts">
@@ -334,11 +339,11 @@ pnpm test:visual # Windows only
 
 `check:pack` builds `dist` through `prepack`, creates `obando-ui.tgz` and checks the files inside it. To check an existing archive without rebuilding, run `pnpm verify:pack path/to/archive.tgz` from the same checkout. The remaining checks reuse `dist`, so start with `check:pack` after changing the library.
 
-`test:guide` runs the offline guide interaction tests and axe scans of all 27 component examples on light desktop and dark mobile, including the open action menu, dialog and drawer. On Linux, add `--with-deps` to the Playwright install command to install system dependencies.
+`test:guide` runs the offline guide interaction tests and axe scans of all 28 component examples on light desktop and dark mobile, including the open action menu, dropdown, dialog and drawer. On Linux, add `--with-deps` to the Playwright install command to install system dependencies.
 
 Run `test:visual` **on Windows** with Playwright's bundled Chromium, as in CI. It compares each example (overlays open) with checked-in light and dark screenshots at desktop and mobile widths. For an intentional change, run `pnpm test:visual --update-snapshots=changed`, review the changed PNGs under `reference/examples.spec.ts-snapshots`, then rerun without the update flag. Don't generate baselines on another OS.
 
-To review a pull request without building locally, open its **Library CI** run in GitHub Actions. Under **Artifacts**, download **obando-ui-guide**, unzip it and open `guide.html` in a browser. The guide runs offline. The Chromium suite checks all 27 component examples in that same file.
+To review a pull request without building locally, open its **Library CI** run in GitHub Actions. Under **Artifacts**, download **obando-ui-guide**, unzip it and open `guide.html` in a browser. The guide runs offline. The Chromium suite checks all 28 component examples in that same file.
 
 For browser failures, unzip the **playwright-report** artifact and run `pnpm exec playwright show-report path/to/extracted-folder`. Open the failing test for the axe rule and affected element or the expected, actual and diff images.
 

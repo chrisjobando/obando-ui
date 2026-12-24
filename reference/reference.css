@@ -37,6 +37,7 @@ main { min-width:0;outline:none; }
 .heading { flex-wrap:wrap;gap:10px 16px; }
 .description { max-width:62ch;margin:10px 0 24px;color:var(--ob-muted); }
 .live,.source { border-radius:16px;padding:0;border:1px solid var(--ob-surface-line);background:var(--ob-surface);box-shadow:0 1px var(--ob-layer-edge); }
+.live:has(.ob-dropdown) { z-index:1; }
 .strip { gap:6px;padding:6px 12px 6px 20px;border-bottom:1px solid var(--ob-surface-line);border-radius:16px 16px 0 0;background:var(--ob-surface); }
 .play { padding:40px 24px;min-height:220px;display:grid;place-items:center;border-radius:0 0 16px 16px; }
 .example { width:min(100%,480px); }

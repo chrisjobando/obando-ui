@@ -9,6 +9,7 @@ const sources = import.meta.glob<string>('./examples/*.svelte', {
 const entries = [
   ['Button', 'Actions', 'Trigger a single action. Reserve the filled style for the primary choice.', 'Tab to a button. Enter or Space activates it. Disabled buttons are skipped.'],
   ['ActionMenu', 'Actions', 'Offer a short list of related actions without giving each its own button.', 'Enter opens the list. Use Tab or ↑ and ↓ to move. Escape dismisses and returns focus.'],
+  ['Dropdown', 'Actions', 'Group related controls in a floating panel. Unlike an action menu, the panel stays open while you change options.', 'Enter or Space toggles the panel. Tab to a checkbox and press Space to toggle it. Apply closes the panel. Escape returns focus to the trigger.'],
   ['SelectableRow', 'Actions', 'Toggle a whole row without nesting interactive controls inside it.', 'Use Tab to focus the row and Space or Enter to toggle it. A checkmark indicates selection.'],
   ['SelectableCard', 'Actions', 'Select a richer option such as a book with its author. Keep all content inside the card noninteractive.', 'Tab to a card. Enter or Space chooses it. The pressed state identifies the selection.'],
   ['ReorderableList', 'Actions', 'Let readers set a priority order. Drag a grip or use the move buttons. The bound list stores the new order.', 'Focus a grip and press Up or Down. Escape cancels a drag. The move buttons also work with Enter or Space.'],

@@ -9,6 +9,6 @@
 </script>
 
 <div class="ob-cluster">
-  <ActionMenu label="Sort by" {actions} />
+  <ActionMenu label="Sort by" {actions} chevron />
   <span role="status">Order: {sort}</span>
 </div>

@@ -48,7 +48,7 @@
   background-position: 0 var(--ob-grid-offset, 0px);
 }
 .ob-refined :is(.ob-button,.ob-row,.ob-menu)::before { content: none; }
-.ob-refined :is(.ob-surface,.ob-menu,.ob-dialog,.ob-notice) {
+.ob-refined :is(.ob-surface,.ob-menu,.ob-dropdown,.ob-dialog,.ob-notice) {
   border: 1px solid var(--ob-surface-line);
   box-shadow: 0 1px var(--ob-layer-edge);
 }
@@ -433,6 +433,14 @@ select.ob-control > .ob-select-face {
     & .ob-clip { transition: transform var(--ob-menu) var(--ob-ease), opacity var(--ob-menu); }
     & .ob-fold[data-open=false] .ob-clip { opacity: 0; transform: translateY(-5px); }
     & .ob-chevron { transition: rotate var(--ob-menu) var(--ob-ease), translate var(--ob-menu) var(--ob-ease); }
+    & .ob-actions > .ob-button .ob-chevron {
+      transition-timing-function: cubic-bezier(.3,.05,.22,1.22), var(--ob-ease);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      & .ob-actions > .ob-button:enabled[aria-expanded=false]:hover .ob-chevron {
+        translate: 0 0;
+      }
+    }
     & .ob-accordion button[aria-expanded=false] > .ob-chevron { translate: 0 calc(-2px + 3px * var(--ob-proximity, 0)); }
     & .ob-tooltip [role=tooltip]:not([hidden]) {
       transform-origin: 2rem top;
@@ -489,13 +497,16 @@ select.ob-control > .ob-select-face {
       transition-timing-function: cubic-bezier(.3,.05,.22,1);
       &:not([open]) { transition-duration: var(--ob-menu); }
     }
-    & .ob-menu {
+    & :is(.ob-menu,.ob-dropdown) {
       transform-origin: top;
       scale: 1 .9;
       transition: scale var(--ob-menu) var(--ob-ease), transform var(--ob-menu) var(--ob-ease),
-        opacity var(--ob-menu), visibility 0s linear var(--ob-menu);
+        opacity var(--ob-menu), display var(--ob-menu) allow-discrete;
       &[data-above=true] { transform-origin: bottom; }
-      &:not([inert]) { scale: 1; transition-delay: 0s; }
+      &:not([inert]) {
+        scale: 1;
+        @starting-style { scale: 1 .9; }
+      }
     }
     @media (hover: hover) and (pointer: fine) {
       & .ob-choice input[role=switch] { --ob-pull-x: 0px; }
