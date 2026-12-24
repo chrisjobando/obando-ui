@@ -26,7 +26,7 @@ await writeFile('guide.html', `<!doctype html>
 <title>Obando UI · Component reference</title>
 <style>${css}</style>
 </head>
-<body>
+<body class="ob-refined">
 <div id="app"></div>
 <noscript>Enable JavaScript to try the Svelte components.</noscript>
 <!-- ${licenses.join('\n').replaceAll('--', '- -')} -->

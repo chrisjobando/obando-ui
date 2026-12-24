@@ -1,15 +1,23 @@
 {
   "name": "@chrisjobando/obando-ui",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "license": "MIT",
   "type": "module",
   "description": "Standalone CSS and optional Svelte 5 components for Obando UI",
   "packageManager": "pnpm@10.33.1",
-  "files": ["dist", "LICENSE", "FONT-LICENSES.txt"],
+  "files": ["dist", "brand/*.svg", "LICENSE", "FONT-LICENSES.txt"],
   "sideEffects": ["**/*.css"],
   "exports": {
+    "./brand/glasses.svg": "./brand/glasses.svg",
+    "./brand/glasses-light.svg": "./brand/glasses-light.svg",
+    "./brand/glasses-dark.svg": "./brand/glasses-dark.svg",
     "./style.css": "./dist/style.css",
+    "./refined.css": "./dist/refined.css",
+    "./refined": {
+      "types": "./dist/refined.d.ts",
+      "default": "./dist/refined.js"
+    },
     "./parallax": {
       "types": "./dist/parallax.d.ts",
       "default": "./dist/parallax.js"
@@ -26,9 +34,12 @@
     "check:types": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "check:pack": "pnpm pack --out obando-ui.tgz && pnpm verify:pack obando-ui.tgz",
     "verify:pack": "node scripts/check-pack.mjs",
-    "build": "svelte-package && pnpm build:guide",
+    "build": "svelte-package && pnpm build:guide && pnpm lab:build",
     "build:guide": "node reference/build.mjs",
-    "test": "pnpm build && pnpm test:guide",
+    "lab:dev": "vite --host 127.0.0.1 --port 4187 --strictPort",
+    "lab:build": "node lab/build.mjs",
+    "test:lab": "pnpm lab:build && playwright test lab/lab.spec.ts",
+    "test": "pnpm build && playwright test reference lab/lab.spec.ts --grep-invert @visual",
     "test:guide": "playwright test reference --grep-invert @visual",
     "test:visual": "playwright test reference --grep @visual",
     "prepack": "svelte-package"

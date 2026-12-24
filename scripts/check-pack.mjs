@@ -20,11 +20,21 @@ assert.equal(manifest.type, 'module');
 assert.equal(manifest.license, 'MIT');
 assert(read('LICENSE').equals(readFileSync('LICENSE')), 'Packed LICENSE differs from the repository');
 assert.deepEqual(manifest.exports, {
+  './brand/glasses.svg': './brand/glasses.svg',
+  './brand/glasses-light.svg': './brand/glasses-light.svg',
+  './brand/glasses-dark.svg': './brand/glasses-dark.svg',
   './style.css': './dist/style.css',
+  './refined.css': './dist/refined.css',
+  './refined': { types: './dist/refined.d.ts', default: './dist/refined.js' },
   './parallax': { types: './dist/parallax.d.ts', default: './dist/parallax.js' },
   './svelte': { types: './dist/index.d.ts', svelte: './dist/index.js', default: './dist/index.js' },
   './package.json': './package.json'
 });
+
+for (const file of ['brand/glasses.svg', 'brand/glasses-light.svg', 'brand/glasses-dark.svg',
+  'dist/refined.css', 'dist/refined.js', 'dist/refined.d.ts', 'dist/interactions.js', 'dist/interactions.d.ts']) {
+  assert(read(file).equals(readFileSync(file)), `Packed ${file} differs from the build`);
+}
 
 const components = readdirSync('src/lib').filter(file => file.endsWith('.svelte'));
 assert(components.length, 'Expected Svelte components in src/lib');

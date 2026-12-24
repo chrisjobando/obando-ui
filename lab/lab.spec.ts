@@ -1,0 +1,1742 @@
+import { expect, test, type Page } from '@playwright/test';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { STORAGE_KEY } from './model';
+
+const url = pathToFileURL(resolve('style-lab.html')).href;
+test.use({ channel: process.env.PLAYWRIGHT_CHANNEL, offline: true });
+
+async function showControl(page: Page, name: string) {
+  const control = page.getByLabel(name, { exact: true });
+  if (!await control.isVisible()) {
+    await control.locator('xpath=ancestor::details[1]').locator('summary').first().click();
+  }
+  return control;
+}
+
+async function showEarlier(page: Page) {
+  await page.getByRole('switch', { name: 'Earlier explorations' }).check();
+}
+
+test('streamlined comparisons retain active older options without exposing the whole archive', async ({ page }) => {
+  await page.goto(url);
+  const a = page.getByLabel('Interaction A', { exact: true });
+  const b = page.getByLabel('Interaction B', { exact: true });
+  await expect(a).toHaveValue('refined');
+  await expect(b).toHaveValue('subtle');
+  await expect(a.locator('option')).toHaveText(['Refined Hybrid', 'Subtle tactile', 'Hybrid']);
+  await expect(page.getByLabel('Saved baseline')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Compare interactions' })).toHaveCount(0);
+  await showEarlier(page);
+  await b.selectOption('keycap');
+  await page.getByRole('switch', { name: 'Earlier explorations' }).uncheck();
+  await expect(b).toHaveValue('keycap');
+  await expect(a.locator('option')).toHaveCount(3);
+  await expect(b.locator('option')).toHaveCount(4);
+  await b.selectOption('hybrid');
+  await expect(b.locator('option')).toHaveCount(3);
+  await page.getByRole('combobox', { name: 'More studios' }).selectOption('#interactions');
+  await expect(page.getByRole('region', { name: 'Mechanical' })).toBeHidden();
+  await expect(page.locator('.studio-column:visible')).toHaveCount(3);
+  await showEarlier(page);
+  await expect(page.getByRole('region', { name: 'Mechanical' })).toBeVisible();
+});
+
+test('all sample workflows render offline in both comparisons', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => {
+    if (/^https?:/.test(request.url())) errors.push(request.url());
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(url);
+  for (const [value, name] of [
+    ['components', 'Components'],
+    ['deck', 'MC Deck Builder'],
+    ['draft', 'PokeDrafter'],
+    ['comics', 'Comic Desk'],
+    ['updates', 'Update Hub']
+  ]) {
+    await page.getByLabel('Scene', { exact: true }).selectOption(value);
+    for (const side of ['A', 'B']) {
+      await expect(page.getByRole('region', { name: `Exploration ${side}`, exact: true })).toContainText(name);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name).toBe(true);
+  }
+  const left = await page.getByRole('region', { name: 'Exploration A', exact: true }).boundingBox();
+  const right = await page.getByRole('region', { name: 'Exploration B', exact: true }).boundingBox();
+  expect(left).not.toBeNull();
+  expect(right).not.toBeNull();
+  expect(right!.x).toBeGreaterThan(left!.x + left!.width - 1);
+  expect(Math.abs(right!.y - left!.y)).toBeLessThan(30);
+  await showControl(page, 'Background A');
+  await expect(page.getByLabel('Background B', { exact: true })).toBeVisible();
+  const previews = await page.locator('.lab-preview').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().top));
+  expect(Math.abs(previews[0] - previews[1])).toBeLessThan(2);
+  await page.screenshot({ path: test.info().outputPath('desktop-comparison.png'), fullPage: true });
+  expect(errors).toEqual([]);
+});
+
+test('showcase fills the browser, switches apps independently and returns to the same comparison', async ({ page }) => {
+  await page.goto(url);
+  const search = page.getByRole('region', { name: 'Exploration A' }).getByLabel('Search cards');
+  await search.fill('Justice');
+  await page.getByRole('link', { name: 'Showcase' }).click();
+  const app = page.getByRole('region', { name: 'App preview' });
+  const picker = page.getByLabel('Sample app');
+  await expect(app.getByLabel('Search cards')).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Swap A / B' })).toHaveCount(0);
+  await app.getByRole('button', { name: 'Add For Justice!' }).click();
+  await page.getByRole('switch', { name: 'Dark mode' }).check();
+  await expect(app.locator('.lab-stat')).toContainText('7');
+  await page.setViewportSize({ width: 390, height: 740 });
+  for (const id of ['deck', 'draft', 'comics', 'updates', 'components']) {
+    await picker.selectOption(id);
+    await expect(app.locator('.lab-appbar strong')).toHaveText((await picker.locator('option:checked').innerText()).trim());
+    expect(await app.evaluate(el => el.scrollTop === 0 && el.scrollWidth <= el.clientWidth &&
+      el.getBoundingClientRect().bottom === innerHeight && document.documentElement.scrollHeight === innerHeight)).toBe(true);
+    await app.evaluate(el => el.scrollTo(0, el.scrollHeight));
+  }
+  await expect(app.getByLabel('Preview state')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Playground' }).click();
+  await expect(search).toHaveValue('Justice');
+  await expect(page.getByRole('switch', { name: 'Dark mode' })).toBeChecked();
+});
+
+test('showcase exits browser fullscreen when navigating away', async ({ page }) => {
+  await page.goto(`${url}#showcase`);
+  test.skip(!await page.evaluate(() => document.fullscreenEnabled), 'Browser fullscreen is unavailable');
+  await page.getByRole('button', { name: 'Full screen', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Exit full screen' })).toBeVisible();
+  await page.getByLabel('Sample app').selectOption('comics');
+  await expect(page.getByRole('button', { name: 'Review import' })).toBeVisible();
+  await page.getByRole('link', { name: 'Playground' }).click();
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+});
+
+test('showcase blends only changed deck values and interrupts a previous count cleanly', async ({ page }) => {
+  await page.goto(`${url}#showcase`);
+  const app = page.getByRole('region', { name: 'App preview' });
+  const total = app.locator('.lab-stat .ob-value');
+  const quantity = app.locator('.lab-deck-entry').filter({ hasText: 'For Justice!' }).locator('.ob-value');
+  await app.evaluate(el => el.style.setProperty('--ob-select', '5s'));
+  await expect(app.locator('[data-previous]')).toHaveCount(0);
+  await app.getByRole('button', { name: 'Add For Justice!' }).click();
+  await expect(total).toHaveText('7');
+  await expect(total).toHaveAttribute('data-previous', '6');
+  await expect(quantity).toHaveText('3');
+  await expect(quantity.locator('span')).toHaveCSS('animation-name', 'ob-label-in');
+  await expect(app.locator('.lab-quantity [data-previous]')).toHaveCount(1);
+  await app.getByRole('button', { name: 'Remove For Justice!' }).click();
+  await expect(total).toHaveText('6');
+  await expect(quantity).toHaveAttribute('data-previous', '3');
+  await expect(quantity).toHaveAttribute('data-direction', 'down');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(app.locator('[data-previous]')).toHaveCount(0);
+  await app.getByRole('button', { name: 'Remove For Justice!' }).press('Enter');
+  await expect(quantity).toHaveText('1');
+  await expect(app.locator('[data-previous]')).toHaveCount(0);
+});
+
+test('draft slots and unread badges keep the current label while the previous one fades', async ({ page }) => {
+  await page.goto(`${url}#showcase`);
+  const app = page.getByRole('region', { name: 'App preview' });
+  const picker = page.getByLabel('Sample app');
+  await picker.selectOption('draft');
+  await app.evaluate(el => el.style.setProperty('--ob-select', '5s'));
+  await app.getByRole('button', { name: 'Draft Bulbasaur' }).press('Enter');
+  const slot = app.locator('.lab-team-slot .ob-value').first();
+  await expect(slot).toHaveText('Bulbasaur');
+  await expect(slot).toHaveAttribute('data-previous', '1');
+  await expect(app.locator('.lab-team-slot [data-previous]')).toHaveCount(1);
+  await picker.selectOption('comics');
+  await app.evaluate(el => el.style.setProperty('--ob-select', '5s'));
+  const badge = app.locator('.lab-reading-state .ob-value');
+  await app.getByRole('button', { name: 'Mark as read' }).click();
+  await expect(badge).toHaveText('Caught up');
+  await expect(badge).toHaveAttribute('data-previous', '4 unread');
+  await app.evaluate(el => el.getAnimations({ subtree: true }).forEach(a => a.finish()));
+  await expect(app.locator('[data-previous]')).toHaveCount(0);
+});
+
+test('PokeDrafter clears the previous check on the first frame of a new selection', async ({ page }) => {
+  await page.goto(`${url}#showcase`);
+  await page.getByRole('switch', { name: 'Dark mode' }).check();
+  await page.getByLabel('Sample app').selectOption('draft');
+  const list = page.getByRole('region', { name: 'Available species' });
+  const previous = list.getByRole('button', { name: /^Bulbasaur/ }).locator('.ob-indicator svg');
+  await expect(previous).toHaveCSS('opacity', '1');
+  const next = list.getByRole('button', { name: /^Charmander/ });
+  const opacity = await next.evaluate(async button => {
+    const oldMark = button.parentElement!.querySelector('.ob-row[aria-pressed=true] .ob-indicator svg')!;
+    button.click();
+    return new Promise<string>(resolve => requestAnimationFrame(() => resolve(getComputedStyle(oldMark).opacity)));
+  });
+  expect(opacity).toBe('0');
+  await expect(next.locator('.ob-indicator svg')).toHaveCSS('opacity', '1');
+  await expect(next.locator('.ob-indicator')).toHaveCSS('animation-name', 'ob-pick');
+});
+
+test('PokeDrafter retargets the same three meters from their current positions', async ({ page }) => {
+  await page.goto(`${url}#showcase`);
+  await page.getByLabel('Sample app').selectOption('draft');
+  const app = page.getByRole('region', { name: 'App preview' });
+  const meters = app.locator('.ob-meter-fill');
+  await app.evaluate(el => el.style.setProperty('--ob-meter-time', '10s'));
+  const widths = () => meters.evaluateAll(elements => elements.map(el =>
+    Math.round(100 * el.getBoundingClientRect().width / el.parentElement!.getBoundingClientRect().width)));
+  expect(await widths()).toEqual([45, 49, 45]);
+  await app.getByRole('button', { name: /^Pikachu/ }).click();
+  await expect(app.locator('.lab-stats dd')).toHaveText(['35', '55', '90']);
+  await meters.evaluateAll(elements => {
+    for (const el of elements) {
+      const [motion] = el.getAnimations();
+      motion.pause();
+      motion.currentTime = 1500;
+    }
+  });
+  const mid = await widths();
+  expect(mid[0]).toBeLessThan(45);
+  expect(mid[1]).toBeGreaterThan(49);
+  expect(mid[2]).toBeGreaterThan(45);
+  expect(mid[2]).toBeLessThan(90);
+  await app.getByRole('button', { name: /^Geodude/ }).click();
+  const starts = await meters.evaluateAll(elements => elements.map(el => {
+    const transition = el.getAnimations().find(a => a instanceof CSSTransition);
+    const first = (transition?.effect as KeyframeEffect).getKeyframes()[0];
+    return Math.round(new DOMMatrixReadOnly(String(first.transform)).a * 100);
+  }));
+  expect(starts).toEqual(mid);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await widths()).toEqual([40, 80, 20]);
+});
+
+test('mobile draft actions stay reachable when choosing near the end of the pool', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  await page.goto(`${url}#showcase`);
+  await page.getByLabel('Sample app').selectOption('draft');
+  const app = page.getByRole('region', { name: 'App preview' });
+  const candidate = app.getByRole('button', { name: /^Dratini/ });
+  await candidate.click();
+  await expect(candidate).toBeInViewport();
+  const draft = app.getByRole('button', { name: 'Draft Dratini' });
+  await expect(draft).toBeInViewport({ ratio: 1 });
+  await expect(app.getByRole('button', { name: 'Shortlist', exact: true })).toBeInViewport({ ratio: 1 });
+  await draft.click();
+  await expect(app.locator('.lab-team-slot').first()).toHaveText('Dratini');
+});
+
+test('Comic Desk filters keep the selected row, drawer and read action on a visible series', async ({ page }) => {
+  await page.goto(`${url}#showcase`);
+  await page.getByLabel('Sample app').selectOption('comics');
+  const app = page.getByRole('region', { name: 'App preview' });
+  const search = app.getByLabel('Search library');
+  const detail = app.getByRole('region', { name: 'Selected series details' });
+  await search.fill('Paper');
+  await expect(app.getByRole('button', { name: /Paper City/ })).toHaveAttribute('aria-pressed', 'true');
+  await detail.getByRole('button', { name: 'View details' }).click();
+  await expect(page.getByRole('dialog', { name: 'Paper City' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await app.getByLabel('Unread only').check();
+  await detail.getByRole('button', { name: 'Mark as read' }).click();
+  await expect(detail).toHaveCount(0);
+  await expect(app.getByText(/No matching series/)).toBeVisible();
+  await search.fill('');
+  await expect(detail).toContainText('The Last Orbit');
+  await expect(detail).toContainText('4 unread');
+});
+
+test('Update Hub reviews only the active queue and preserves other selections', async ({ page }) => {
+  await page.goto(`${url}#showcase`);
+  await page.getByLabel('Sample app').selectOption('updates');
+  const app = page.getByRole('region', { name: 'App preview' });
+  const review = app.getByRole('button', { name: 'Review selected' });
+  await app.getByRole('button', { name: /Manual review/ }).click();
+  await expect(review).toBeDisabled();
+  await expect(app.getByText('0 selected', { exact: true })).toBeVisible();
+  await app.getByRole('button', { name: /Archive Utility/ }).click();
+  await review.click();
+  await expect(app.locator('.lab-approval-list li')).toHaveCount(1);
+  await expect(app.locator('.lab-approval-list')).toContainText('Archive Utility');
+  await app.getByRole('button', { name: 'Confirm simulation' }).click();
+  await app.getByRole('button', { name: 'Updates (2)' }).click();
+  await expect(app.getByText('2 selected', { exact: true })).toBeVisible();
+  await expect(review).toBeEnabled();
+  await app.getByRole('button', { name: 'Activity (1)' }).click();
+  await expect(app.locator('.lab-activity')).toContainText('Archive Utility');
+});
+
+test('session validation brings the invalid field and error back into the preview', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto(`${url}#showcase`);
+  await page.getByLabel('Sample app').selectOption('components');
+  const app = page.getByRole('region', { name: 'App preview' });
+  const name = app.getByLabel('Session name');
+  await name.fill('  ');
+  await app.getByRole('button', { name: 'Review changes' }).click();
+  await expect(name).toBeFocused();
+  await expect(name).toHaveAccessibleDescription('A session name is required.');
+  await expect(name).toBeInViewport({ ratio: 1 });
+  await expect(app.getByRole('alert')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('surface studies share the palette and texture but keep edits and notifications independent', async ({ page }) => {
+  await page.goto(`${url}#surfaces`);
+  await expect(page.getByRole('combobox', { name: 'More studios' })).toHaveValue('#surfaces');
+  const layered = page.getByRole('region', { name: 'Layered' });
+  const balanced = page.getByRole('region', { name: 'Balanced' });
+  const dimensional = page.getByRole('region', { name: 'Dimensional' });
+  await expect(page.locator('.surface-heading h3')).toHaveText(['Layered', 'Balanced', 'Dimensional']);
+  await page.getByRole('combobox', { name: 'Accent', exact: true }).selectOption('amber');
+  await page.getByRole('slider', { name: 'Container dots' }).press('Home');
+  for (const panel of [layered, balanced, dimensional]) {
+    await expect(panel).toHaveAttribute('data-accent', 'amber');
+    const shadow = await panel.getByRole('article').evaluate(e => getComputedStyle(e).boxShadow);
+    await expect(panel.locator('.surface-container')).toHaveCSS('box-shadow', shadow);
+    await expect(panel.getByRole('status')).toHaveCSS('box-shadow', shadow);
+    expect(await panel.getByRole('article').evaluate(e => getComputedStyle(e, '::before').opacity)).toBe('0');
+  }
+  await expect(layered.getByRole('article')).toHaveCSS('box-shadow', /0px 1px 0px 0px$/);
+  await expect(balanced.getByRole('article')).toHaveCSS('box-shadow', /1px 2px 0px 0px$/);
+  await expect(dimensional.getByRole('article')).toHaveCSS('box-shadow', /2px 3px 0px 0px$/);
+  await layered.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(layered.getByRole('status')).toHaveCount(0);
+  await layered.getByRole('button', { name: 'Show notification' }).click();
+  await layered.getByRole('combobox', { name: 'Series' }).selectOption({ label: 'Paper City' });
+  const edit = layered.getByRole('button', { name: 'Edit card' });
+  await edit.click();
+  const dialog = page.getByRole('dialog', { name: 'Edit card' });
+  await expect(dialog).toHaveCSS('animation-name', 'ob-dialog-lift');
+  await expect(dialog).toHaveCSS('animation-duration', '0.16s');
+  const title = dialog.getByLabel('Title');
+  await title.fill(' ');
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(title).toBeFocused();
+  await expect(title).toHaveAttribute('aria-invalid', 'true');
+  await title.fill('City lights');
+  await title.press('Enter');
+  await expect(edit).toBeFocused();
+  await expect(layered.getByRole('status')).toContainText('Card saved');
+  await expect(layered.getByRole('article')).toContainText('City lights');
+  await expect(balanced.getByRole('article')).toContainText('The Last Orbit');
+  const details = layered.getByRole('button', { name: 'Details' });
+  await details.click();
+  const drawer = page.getByRole('dialog', { name: 'Series details' });
+  await expect(drawer).toHaveCSS('animation-name', 'none');
+  await expect(drawer).toContainText('City lights');
+  await expect(drawer).toHaveCSS('box-shadow', /-1px 0px 0px 0px$/);
+  const close = drawer.getByRole('button', { name: 'Close' });
+  await expect(close).toHaveCSS('border-color', 'rgba(0, 0, 0, 0)');
+  expect(await close.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
+  await page.keyboard.press('Escape');
+  await expect(details).toBeFocused();
+  await page.getByRole('button', { name: 'Reset samples' }).click();
+  await expect(layered.getByRole('article')).toContainText('The Last Orbit');
+  await expect(layered).toHaveAttribute('data-accent', 'amber');
+  await expect(page.getByRole('slider', { name: 'Container dots' })).toHaveValue('0');
+});
+
+test('surface studio supports narrow screens, dark overlays and back navigation', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url);
+  const field = page.getByRole('region', { name: 'Exploration A' }).getByLabel('Search cards');
+  await field.fill('Justice');
+  await page.getByRole('combobox', { name: 'More studios' }).selectOption('#surfaces');
+  await page.getByRole('banner').getByLabel('Dark mode').check();
+  const panel = page.getByRole('region', { name: 'Dimensional' });
+  await panel.getByRole('button', { name: 'Edit card' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toHaveCSS('color-scheme', 'dark');
+  await dialog.getByLabel('Title').fill('X'.repeat(60));
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(panel.getByRole('article')).toContainText('X'.repeat(60));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.goBack();
+  await expect(field).toHaveValue('Justice');
+});
+
+test('feedback compares independent validation, cancellation and retry without sending anything', async ({ page }) => {
+  await page.clock.install();
+  await page.goto(`${url}#feedback`);
+  const subtle = page.getByRole('region', { name: 'Subtle lift' });
+  const lift = page.getByRole('region', { name: 'Soft lift' });
+  await expect(subtle.getByText('Baseline')).toBeVisible();
+  const email = subtle.getByLabel('Reader email');
+  const send = subtle.getByRole('button', { name: 'Send list' });
+  await send.click();
+  await expect(email).toBeFocused();
+  await expect(email).toHaveAccessibleDescription('Enter a reader email.');
+  await email.fill('reader@example.test');
+  await send.click();
+  await expect(subtle.getByRole('button', { name: 'Sending…' })).toBeDisabled();
+  await expect(subtle.getByRole('status')).toContainText('Sending');
+  await subtle.getByRole('button', { name: 'Cancel' }).click();
+  await page.clock.fastForward(2000);
+  await expect(send).toBeFocused();
+  await expect(subtle.getByRole('status')).toContainText('cancelled');
+  await subtle.getByRole('switch').check();
+  await send.click();
+  await page.clock.fastForward(2000);
+  await expect(subtle.getByRole('alert')).toContainText('Retry');
+  await expect(subtle.getByRole('alert')).toHaveCSS('border-inline-start-width', '2px');
+  await subtle.getByRole('button', { name: 'Retry' }).click();
+  await page.clock.fastForward(2000);
+  await expect(subtle.getByRole('status')).toContainText('sent to reader@example.test');
+  await expect(lift.getByLabel('Reader email')).toHaveValue('');
+  await expect(lift.getByRole('status')).toHaveCount(0);
+});
+
+test('paired submits show spinner and check by default, allow independent feedback and cancel pending resets', async ({ page }) => {
+  await page.clock.install();
+  await page.goto(`${url}#feedback`);
+  const both = page.getByRole('button', { name: 'Try both' });
+  const second = page.getByRole('region', { name: 'Soft lift' });
+  await both.click();
+  await expect(page.locator('.ob-feedback-spinner')).toHaveCount(2);
+  await expect(both).toBeFocused();
+  await expect(both).toBeDisabled();
+  await page.clock.fastForward(1800);
+  await expect(page.getByRole('button', { name: 'Sent', exact: true })).toHaveCount(2);
+  await expect(page.locator('.ob-feedback-caption svg')).toHaveCount(2);
+  await page.clock.fastForward(1400);
+  await expect(page.getByRole('button', { name: 'Send again' })).toHaveCount(2);
+  await second.getByLabel('Button feedback').selectOption('progress');
+  await both.click();
+  await expect(second.locator('.ob-feedback-progress')).toBeVisible();
+  await expect(second.getByLabel('Button feedback')).toBeDisabled();
+  await page.getByRole('button', { name: 'Reset samples' }).click();
+  await page.clock.fastForward(3500);
+  await expect(page.getByRole('button', { name: 'Send list' })).toHaveCount(2);
+  await expect(second.getByLabel('Button feedback')).toHaveValue('spinner');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await both.click();
+  await expect(second.locator('.ob-feedback-spinner')).toBeHidden();
+  await expect(second.getByRole('button', { name: 'Sending…' })).toBeDisabled();
+});
+
+test('feedback transitions keep menu and modal focus usable with and without motion', async ({ page }) => {
+  await page.goto(`${url}#feedback`);
+  for (const [name, duration, travel] of [['Subtle lift', '0.16s', 3], ['Soft lift', '0.22s', 6]] as const) {
+    const sample = page.getByRole('region', { name });
+    const closed = sample.locator('.ob-menu');
+    await expect.poll(() => closed.evaluate(el => Math.abs(new DOMMatrixReadOnly(getComputedStyle(el).transform).m42))).toBe(travel);
+    const trigger = sample.getByRole('button', { name: 'List actions' });
+    await trigger.press('Enter');
+    const menu = sample.getByRole('group', { name: 'List actions' });
+    expect(await menu.evaluate(el => getComputedStyle(el).transitionDuration.split(',')[0])).toBe(duration);
+    await expect(menu.getByRole('button', { name: 'Preview list' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    const modal = page.getByRole('dialog', { name: 'Weekend reading' });
+    await expect(modal).toBeVisible();
+    const close = modal.getByRole('button', { name: 'Close' });
+    await expect(close).toHaveCSS('border-color', 'rgba(0, 0, 0, 0)');
+    expect(await close.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
+    expect(await modal.evaluate(el => getComputedStyle(el).transitionDuration.split(',')[0])).toBe(duration);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(modal).toHaveCSS('transition-duration', '0s');
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await expect(menu).toHaveCSS('transition-duration', '0s');
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+  }
+});
+
+test('type and spacing controls affect only the selected reading sample and reset together', async ({ page }) => {
+  await page.goto(`${url}#typography`);
+  const editorial = page.getByRole('region', { name: 'Editorial' });
+  const desk = page.getByRole('region', { name: 'Desk view' });
+  const title = editorial.getByRole('heading', { name: 'The Last Orbit' });
+  const notes = editorial.getByRole('article');
+  const original = await notes.evaluate(el => getComputedStyle(el).gap);
+  await expect(title).toHaveCSS('font-family', /Outfit/);
+  await expect(desk.getByRole('heading', { name: 'The Last Orbit' })).toHaveCSS('font-family', /IBM Plex Sans/);
+  await editorial.getByLabel('Density').selectOption('compact');
+  await editorial.getByRole('slider', { name: 'Heading weight' }).press('End');
+  await editorial.getByRole('slider', { name: 'Body weight' }).press('End');
+  await expect(title).toHaveCSS('font-weight', '700');
+  await expect(notes).toHaveCSS('font-weight', '500');
+  expect(await notes.evaluate(el => parseFloat(getComputedStyle(el).gap))).toBeLessThan(parseFloat(original));
+  await expect(desk.getByRole('article')).toHaveCSS('font-weight', '450');
+  await page.getByRole('button', { name: 'Reset samples' }).click();
+  await expect(notes).toHaveCSS('gap', original);
+  await expect(title).toHaveCSS('font-weight', '650');
+  await expect(notes).toHaveCSS('font-weight', '400');
+});
+
+test('featured links and More work offline on narrow screens without replacing a saved comparison', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => { if (/^https?:/.test(request.url())) errors.push(request.url()); });
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(url);
+  await page.getByRole('banner').getByLabel('Dark mode').check();
+  await page.getByLabel('Favorite name A').fill('Reading room');
+  await page.getByRole('button', { name: 'Save favorite A' }).click();
+  const saved = await page.evaluate(key => localStorage.getItem(key), STORAGE_KEY);
+  expect(saved).toContain('Reading room');
+  const more = page.getByRole('combobox', { name: 'More studios' });
+  await expect(more.locator('option')).toHaveText(['More', 'Style lab', 'Interaction studio', 'Surface studio', 'Typography']);
+  await expect(page.getByRole('navigation').getByRole('link')).toHaveText(['Showcase', 'Feedback', 'Reference']);
+  const indicator = page.getByRole('navigation');
+  const selectedOffset = () => indicator.evaluate(el => {
+    const active = el.querySelector('[aria-current="page"]')!;
+    const marker = new DOMMatrixReadOnly(getComputedStyle(el, '::before').transform);
+    return Math.abs(marker.m41 - (active.getBoundingClientRect().left - el.firstElementChild!.getBoundingClientRect().left));
+  });
+  for (const hash of ['surfaces', 'feedback', 'typography', 'reference']) {
+    if (hash === 'surfaces' || hash === 'typography') {
+      await more.selectOption(`#${hash}`);
+      await expect(more).toHaveAttribute('aria-current', 'page');
+    } else {
+      const link = page.locator(`.lab-nav a[href="#${hash}"]`);
+      await link.click();
+      await expect(link).toHaveAttribute('aria-current', 'page');
+    }
+    await expect(page).toHaveURL(`${url}#${hash}`);
+    await expect.poll(selectedOffset).toBeLessThan(1);
+    await expect(page.getByRole('main').getByRole('heading', { level: 2 }).first()).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'Earlier explorations' })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await expect(page.getByRole('banner').getByLabel('Dark mode')).toBeChecked();
+  }
+  await page.goBack();
+  await expect(more).toHaveValue('#typography');
+  await more.selectOption('#styles');
+  await expect(page.getByRole('button', { name: 'Load Reading room into A' })).toBeVisible();
+  expect(await page.evaluate(key => localStorage.getItem(key), STORAGE_KEY)).toBe(saved);
+  expect(errors).toEqual([]);
+});
+
+test('studio compares independent presets without losing the style lab session', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto(url);
+  const a = page.getByRole('region', { name: 'Exploration A' });
+  await a.getByLabel('Search cards').fill('Justice');
+  const more = page.getByRole('combobox', { name: 'More studios' });
+  await more.selectOption('#interactions');
+  await expect(more).toHaveAttribute('aria-current', 'page');
+  await expect(more).toHaveValue('#interactions');
+  await showEarlier(page);
+  const mechanical = page.getByRole('region', { name: 'Mechanical' });
+  const hybrid = page.getByRole('region', { name: 'Hybrid', exact: true });
+  await mechanical.getByRole('tab', { name: 'Focus' }).press('ArrowRight');
+  const tab = mechanical.getByRole('tab', { name: 'Break' });
+  await expect(tab).toBeFocused();
+  await expect(mechanical.locator('.study-indicator')).toHaveCSS('box-shadow', /inset/);
+  await mechanical.getByLabel('Preset name').fill('  ');
+  await mechanical.getByRole('button', { name: 'Apply preset' }).click();
+  await expect(mechanical.getByRole('alert')).toBeVisible();
+  await mechanical.getByLabel('Preset name').fill('Afternoon');
+  await mechanical.getByLabel('Sound').selectOption('Chimes');
+  await mechanical.getByRole('slider').press('End');
+  await mechanical.getByRole('checkbox', { name: 'Reminders' }).check();
+  await mechanical.getByRole('radio', { name: 'Quick' }).check();
+  await mechanical.getByRole('switch').press('Space');
+  await mechanical.getByRole('button', { name: 'Keep notes' }).click();
+  const pin = mechanical.getByRole('button', { name: 'Pin preset' });
+  await pin.click();
+  await expect(pin).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => pin.evaluate(el => getComputedStyle(el, '::after').boxShadow)).toContain('inset');
+  await mechanical.getByRole('button', { name: 'Apply preset' }).click();
+  await expect(mechanical.locator('.study-status')).toContainText('Afternoon · Chimes at 100%');
+  await tab.press('Home');
+  await expect(mechanical.getByLabel('Preset name')).toHaveValue('Focus');
+  await tab.click();
+  await expect(mechanical.getByLabel('Preset name')).toHaveValue('Afternoon');
+  await expect(mechanical.getByRole('radio', { name: 'Quick' })).toBeChecked();
+  await expect(mechanical.getByRole('button', { name: 'Keep notes' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(hybrid.getByRole('radio', { name: 'Steady' })).toBeChecked();
+  await expect(hybrid.getByRole('slider')).toHaveValue('45');
+  await page.getByRole('combobox', { name: 'Accent', exact: true }).selectOption('amber');
+  await page.getByRole('button', { name: 'Reset controls' }).click();
+  await expect(page.locator('.studio-column[data-accent="amber"]')).toHaveCount(4);
+  await expect(mechanical.getByRole('tab', { name: 'Focus' })).toHaveAttribute('aria-selected', 'true');
+  await page.goBack();
+  await expect(a.getByLabel('Search cards')).toHaveValue('Justice');
+});
+
+test('preset indicators follow rapid selection, resize and reduced motion without losing edits', async ({ page }) => {
+  await page.goto(`${url}#interactions`);
+  const column = page.getByRole('region', { name: 'Refined Hybrid', exact: true });
+  const tabs = column.getByRole('tablist');
+  const indicator = tabs.locator('.study-indicator');
+  const style = page.getByLabel('Tab style', { exact: true });
+  const focus = tabs.getByRole('tab', { name: 'Focus' });
+  const review = tabs.getByRole('tab', { name: 'Review' });
+  const alignment = () => tabs.evaluate(list => {
+    const active = list.querySelector('[aria-selected="true"]')!.getBoundingClientRect();
+    const marker = list.querySelector('.study-indicator')!.getBoundingClientRect();
+    return Math.abs((active.left + active.right - marker.left - marker.right) / 2);
+  });
+  await column.getByLabel('Preset name').fill('Deep work');
+  await review.click();
+  await expect(column.getByRole('tabpanel', { name: 'Review' })).toBeVisible();
+  await expect.poll(alignment).toBeLessThan(1);
+  await style.selectOption('underline');
+  await review.press('Home');
+  await page.keyboard.press('ArrowRight');
+  await expect(tabs.getByRole('tab', { name: 'Break' })).toBeFocused();
+  await expect.poll(alignment).toBeLessThan(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(alignment).toBeLessThan(1);
+  await style.selectOption('keys');
+  await expect(indicator).toBeHidden();
+  await focus.click();
+  await expect(focus).toHaveCSS('box-shadow', /inset/);
+  await expect(column.getByLabel('Preset name')).toHaveValue('Deep work');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await style.selectOption('segment');
+  await focus.press('End');
+  await expect(review).toHaveAttribute('aria-selected', 'true');
+  await expect(indicator).toHaveCSS('transition-duration', '0s');
+  expect(await alignment()).toBeLessThan(1);
+});
+
+test('Refined Hybrid uses the same crisp field press in Reference and Interaction studio', async ({ page }) => {
+  for (const [hash, field, menu] of [
+    ['reference', 'Series title', 'Read next'],
+    ['interactions', 'Preset name', 'Sound']
+  ]) {
+    await page.goto(`${url}#${hash}`);
+    if (hash === 'reference') await page.getByRole('tab', { name: 'Forms' }).click();
+    const sample = hash === 'reference' ? page.getByRole('main') : page.getByRole('region', { name: 'Refined Hybrid' });
+    const input = sample.getByLabel(field);
+    const select = sample.getByLabel(menu);
+    const position = await input.boundingBox();
+    const rest = await input.evaluate(el => getComputedStyle(el).boxShadow);
+    await input.hover();
+    const caret = sample.locator('.ob-caret');
+    await expect(caret).toBeVisible();
+    await expect(input).toHaveCSS('box-shadow', rest);
+    expect(await input.boundingBox()).toEqual(position);
+    await input.click({ position: { x: 15, y: 20 } });
+    await expect(caret).toHaveCount(0);
+    expect(await input.evaluate(el => (el as HTMLInputElement).selectionStart)).toBe(0);
+    await expect(input).toHaveCSS('box-shadow', /0px 2px 0px 0px inset$/);
+    const edge = await input.evaluate(el => getComputedStyle(el).boxShadow);
+    await input.press('Tab');
+    if (hash === 'reference') await page.keyboard.press('Tab');
+    await expect(select).toBeFocused();
+    await expect(select).toHaveCSS('outline-width', '2px');
+    await expect(select).toHaveCSS('outline-offset', '2px');
+    const pickerShadow = await select.evaluate(el => getComputedStyle(el, '::picker(select)').boxShadow);
+    expect(pickerShadow).toMatch(/0px 1px 0px 0px$/);
+    await select.click();
+    await expect(select).toHaveCSS('box-shadow', edge);
+    await page.keyboard.press('Escape');
+    await expect(select).not.toHaveCSS('box-shadow', edge);
+    if (hash === 'interactions') {
+      await select.selectOption('Chimes');
+      await expect(select.locator('selectedcontent')).toHaveText('Chimes');
+      const row = sample.getByRole('button', { name: 'Keep notes' });
+      if (await row.getAttribute('aria-pressed') !== 'true') await row.click();
+      await expect(row).toHaveCSS('box-shadow', edge);
+    }
+  }
+});
+
+test('caret reveal follows the last character without blinking or changing the input', async ({ page }) => {
+  await page.goto(`${url}#reference`);
+  await page.getByRole('tab', { name: 'Forms' }).click();
+  const title = page.getByLabel('Series title');
+  const caret = page.locator('.ob-caret');
+  await page.evaluate(() => document.fonts.ready);
+  for (const text of ['Thin iii', 'Wide WWW']) {
+    await title.fill(text);
+    await title.press('Tab');
+    await page.mouse.move(0, 0);
+    await title.hover();
+    await expect(caret).toBeVisible();
+    await expect(title).toHaveValue(text);
+    const textEnd = await title.evaluate((el, value) => {
+      const style = getComputedStyle(el);
+      const mirror = document.createElement('span');
+      mirror.style.font = style.font;
+      mirror.textContent = value;
+      document.body.append(mirror);
+      const width = mirror.getBoundingClientRect().width;
+      mirror.remove();
+      return el.getBoundingClientRect().left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft) + width;
+    }, text);
+    expect(Math.abs((await caret.boundingBox())!.x - textEnd)).toBeLessThan(1);
+    await expect(caret).toHaveCSS('animation-iteration-count', '1');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(caret).toHaveCSS('animation-name', 'none');
+    await page.mouse.move(0, 0);
+    await expect(caret).toHaveCount(0);
+  }
+  await title.fill('W'.repeat(150));
+  await title.press('Tab');
+  await title.hover();
+  await expect(caret).toHaveCount(0);
+});
+
+test('studio keeps full accent selections, stationary inputs and a responsive dropdown face', async ({ page }) => {
+  await page.goto(`${url}#interactions`);
+  await page.getByRole('banner').getByLabel('Dark mode').check();
+  const column = page.getByRole('region', { name: 'Hybrid', exact: true });
+  const primary = column.getByRole('button', { name: 'Apply preset' });
+  const input = column.getByLabel('Preset name');
+  const select = column.getByLabel('Sound');
+  await page.getByRole('combobox', { name: 'Accent', exact: true }).selectOption('blue');
+  const palette = await primary.evaluate(el => {
+    const style = getComputedStyle(el);
+    return { fill: style.backgroundColor, ink: style.color };
+  });
+  await expect(column.locator('.study-indicator')).toHaveCSS('background-color', palette.fill);
+  await expect(column.getByRole('tab', { selected: true }).locator('.study-tab-ink')).toHaveCSS('color', palette.ink);
+  await input.hover();
+  await expect(input).toHaveCSS('box-shadow', /inset/);
+  await input.click();
+  await input.press('a');
+  await expect(input).toBeFocused();
+  await expect(input).toHaveCSS('outline-style', 'none');
+  await expect(input).toHaveCSS('box-shadow', /inset/);
+  const accentBorder = await input.evaluate(el => getComputedStyle(el).borderColor);
+  await input.press('Tab');
+  await select.press('Shift+Tab');
+  await expect(input).toBeFocused();
+  await expect(input).toHaveCSS('outline-style', 'solid');
+  await expect(input).toHaveCSS('border-color', accentBorder);
+  await expect(input).toHaveCSS('box-shadow', /inset/);
+  await column.getByText('Preset name', { exact: true }).click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveCSS('outline-style', 'none');
+
+  const faceX = () => select.evaluate(el => parseFloat(getComputedStyle(el, '::before').translate));
+  const chevron = () => select.evaluate(el => getComputedStyle(el, '::picker-icon').rotate);
+  await select.hover({ position: { x: 8, y: 12 } });
+  await expect.poll(faceX).toBeLessThan(0);
+  const closed = await chevron();
+  await select.click();
+  await expect(select).toHaveCSS('box-shadow', /inset/);
+  await expect.poll(chevron).not.toBe(closed);
+  const selected = select.locator('option:checked');
+  await expect(selected).toHaveCSS('background-color', palette.fill);
+  await expect(selected).toHaveCSS('color', palette.ink);
+  await page.keyboard.press('Escape');
+  await expect.poll(chevron).toBe(closed);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await input.focus();
+  await select.hover({ position: { x: 8, y: 12 } });
+  await expect.poll(faceX).toBe(0);
+});
+
+test('studio directions have distinct button depth and retain pressed cues under reduced motion', async ({ page }) => {
+  await page.goto(`${url}#interactions`);
+  await showEarlier(page);
+  const depths = [];
+  for (const name of ['Mechanical', 'Subtle tactile', 'Hybrid', 'Refined Hybrid']) {
+    const column = page.getByRole('region', { name, exact: true });
+    const button = column.getByRole('button', { name: 'Apply preset' });
+    depths.push(await button.evaluate(el => getComputedStyle(el, '::after').boxShadow));
+  }
+  expect(new Set(depths).size).toBe(4);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.getByRole('banner').getByLabel('Dark mode').press('Space');
+  await expect(page.locator('.studio-column[data-theme="dark"]')).toHaveCount(4);
+  const subtle = page.getByRole('region', { name: 'Subtle tactile' });
+  const pin = subtle.getByRole('button', { name: 'Pin preset' });
+  await pin.hover();
+  expect(await pin.evaluate(el => getComputedStyle(el, '::after').translate)).toBe('0px');
+  await pin.click();
+  await expect(pin).toHaveAttribute('aria-pressed', 'true');
+  await subtle.getByRole('button', { name: 'Reset', exact: true }).click();
+  await expect(pin).toHaveAttribute('aria-pressed', 'false');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('Refined Hybrid applies to B without replacing the current scene, edits or comparison', async ({ page }) => {
+  await page.goto(url);
+  await showEarlier(page);
+  await page.getByLabel('Interaction A', { exact: true }).selectOption('original');
+  await page.getByRole('banner').getByLabel('Dark mode').check();
+  await page.getByLabel('Scene', { exact: true }).selectOption('components');
+  const b = page.getByRole('region', { name: 'Exploration B' });
+  const field = b.getByLabel('Session name');
+  await field.fill('Working copy');
+  await page.getByRole('button', { name: 'Apply Refined Hybrid to B' }).click();
+  await expect(field).toHaveValue('Working copy');
+  await expect(page.getByLabel('Interaction A', { exact: true })).toHaveValue('original');
+  await expect(page.getByLabel('Interaction B', { exact: true })).toHaveValue('refined');
+  await expect(page.getByLabel('Grid speed B', { exact: true })).toHaveValue('25');
+  await expect(b.locator('.lab-preview')).toHaveAttribute('data-theme', 'dark');
+  await field.click();
+  await expect(field).toHaveCSS('outline-style', 'none');
+  await expect(field).toHaveCSS('box-shadow', /inset/);
+  await field.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(field).toHaveCSS('outline-style', 'solid');
+  await page.getByLabel('Scene', { exact: true }).selectOption('updates');
+  const views = b.getByRole('group', { name: 'Update Hub views' });
+  await views.getByRole('button', { name: 'Official tools' }).click();
+  await expect(views.getByRole('button', { name: 'Official tools' })).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => views.evaluate(group => {
+    const tab = group.querySelector('[aria-pressed="true"]')!.getBoundingClientRect();
+    const marker = group.querySelector('.study-indicator')!.getBoundingClientRect();
+    return Math.abs(marker.left - tab.left);
+  })).toBeLessThan(1);
+  await page.reload();
+  await expect(views.locator('.study-indicator')).toBeVisible();
+  await page.getByLabel('Interaction B', { exact: true }).selectOption('subtle');
+  await expect(views.locator('.study-indicator')).toHaveCount(0);
+});
+
+test('named favorites persist, restore either side, and can be removed', async ({ page }) => {
+  await page.goto(url);
+  await showEarlier(page);
+  const darkMode = page.getByRole('banner').getByLabel('Dark mode');
+  await darkMode.press('Space');
+  await expect(page.locator('.lab')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('.lab-preview[data-theme="dark"]')).toHaveCount(2);
+  await (await showControl(page, 'Background A')).selectOption('mesh');
+  const dots = await showControl(page, 'Surface dots A');
+  await dots.press('Home');
+  await dots.press('ArrowRight');
+  await (await showControl(page, 'Accent A')).selectOption('blue');
+  await (await showControl(page, 'Secondary buttons A')).selectOption('text');
+  await (await showControl(page, 'Density A')).selectOption('compact');
+  await (await showControl(page, 'Motion A')).selectOption('deep');
+  await page.getByLabel('Interaction A', { exact: true }).selectOption('tint');
+  await page.getByLabel('Grid speed A', { exact: true }).press('ArrowRight');
+  await (await showControl(page, 'Favorite name A')).fill('Quiet blue');
+  await page.getByRole('button', { name: 'Save favorite A', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Load Quiet blue into B', exact: true })).toBeVisible();
+  await page.reload();
+  await expect(darkMode).toBeChecked();
+  await expect(page.getByLabel('Grid speed A', { exact: true })).toHaveValue('26');
+  await darkMode.press('Space');
+  await expect(page.locator('.lab-preview[data-theme="light"]')).toHaveCount(2);
+  await expect(await showControl(page, 'Background A')).toHaveValue('mesh');
+  await page.getByRole('button', { name: 'Load Quiet blue into B', exact: true }).click();
+  await expect(darkMode).toBeChecked();
+  await expect(page.locator('.lab-preview[data-theme="dark"]')).toHaveCount(2);
+  for (const [label, value] of [
+    ['Grid speed B', '26'],
+    ['Background B', 'mesh'],
+    ['Surface dots B', '1'],
+    ['Accent B', 'blue'],
+    ['Secondary buttons B', 'text'],
+    ['Density B', 'compact']
+  ]) {
+    await expect(await showControl(page, label)).toHaveValue(value);
+  }
+  await expect(await showControl(page, 'Motion B')).toHaveValue('deep');
+  await expect(page.getByLabel('Interaction B', { exact: true })).toHaveValue('tint');
+  await page.getByRole('button', { name: 'Remove favorite Quiet blue', exact: true }).click();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Load Quiet blue into B', exact: true })).toHaveCount(0);
+});
+
+test('every scene remains usable on a narrow viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
+  await page.goto(url);
+  for (const scene of ['components', 'deck', 'draft', 'comics', 'updates']) {
+    await page.getByLabel('Scene', { exact: true }).selectOption(scene);
+    for (const side of ['A', 'B']) {
+      await expect(page.getByRole('region', { name: `Exploration ${side}`, exact: true })).toBeVisible();
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), scene).toBe(true);
+  }
+  await page.screenshot({ path: test.info().outputPath('mobile-comparison.png'), fullPage: true });
+});
+
+test('Refined Hybrid keeps add keys tactile and species selection separate from drafting', async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 960 });
+  await page.goto(url);
+  await page.getByRole('button', { name: 'Apply Refined Hybrid to B' }).click();
+  const b = page.getByRole('region', { name: 'Scrollable preview B' });
+  const add = b.getByRole('button', { name: 'Add For Justice!' });
+  const depth = () => add.evaluate(el => getComputedStyle(el, '::after').boxShadow);
+  await expect(add).toHaveCSS('width', '44px');
+  await expect.poll(depth).not.toBe('none');
+  await add.hover();
+  await page.mouse.down();
+  await expect.poll(depth).toContain('inset');
+  await page.mouse.up();
+  await expect(add).toBeDisabled();
+  await expect.poll(depth).toBe('none');
+  const remove = b.getByRole('button', { name: 'Remove For Justice!' });
+  await expect(remove).toHaveCSS('width', '44px');
+  await remove.hover();
+  await page.mouse.down();
+  await expect.poll(() => remove.evaluate(el => getComputedStyle(el, '::after').boxShadow)).toContain('inset');
+  await page.mouse.up();
+  await expect(add).toBeEnabled();
+  await expect(b.getByRole('button', { name: 'View details' })).toHaveCSS('box-shadow', 'none');
+
+  await page.getByLabel('Scene', { exact: true }).selectOption('draft');
+  const row = b.getByRole('button', { name: /^Dratini/ });
+  await row.click();
+  await expect(row).toHaveAttribute('aria-pressed', 'true');
+  await expect(row.locator('.ob-indicator')).toHaveCSS('animation-name', 'ob-pick');
+  await expect(row.locator('.ob-indicator svg')).toHaveCSS('transform', 'none');
+  await expect(b.locator('.lab-species-art')).toHaveCSS('animation-name', 'ob-reveal');
+  await expect(b.getByRole('button', { name: 'Draft Dratini' })).toBeInViewport();
+  const shortlist = b.getByRole('button', { name: 'Shortlist', exact: true });
+  await expect(shortlist).toHaveAttribute('aria-pressed', 'false');
+  await shortlist.press('Space');
+  await expect(shortlist).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => shortlist.evaluate(el => getComputedStyle(el, '::after').boxShadow)).toContain('inset');
+  await expect(row).toContainText('Shortlist');
+  await shortlist.click();
+  await expect(shortlist).toHaveAttribute('aria-pressed', 'false');
+  await expect(row).not.toContainText('Shortlist');
+  await expect(b.locator('.lab-turn')).toContainText('12 remaining');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await b.getByRole('button', { name: /^Pikachu/ }).press('Space');
+  await expect(row).toHaveAttribute('aria-pressed', 'false');
+  await expect(b.locator('.lab-species-preview h4')).toHaveText('Pikachu');
+  await expect(b.locator('.lab-species-list [aria-pressed="true"] .ob-indicator')).toHaveCSS('animation-name', 'none');
+  await expect(b.locator('.lab-species-art')).toHaveCSS('animation-name', 'none');
+  await expect(b.locator('.lab-stat-track > span').last()).toHaveCSS('transition-duration', '0s');
+});
+
+test('Refined Hybrid distinguishes selected series, checked updates and momentary menu presses', async ({ page }) => {
+  await page.goto(url);
+  await page.getByRole('button', { name: 'Apply Refined Hybrid to B' }).click();
+  const scene = page.getByLabel('Scene', { exact: true });
+  const b = page.getByRole('region', { name: 'Scrollable preview B' });
+  await scene.selectOption('comics');
+  const series = b.getByRole('button', { name: /Paper City/ });
+  const cover = series.locator('.lab-comic-cover');
+  const originalCover = await cover.evaluate(el => getComputedStyle(el).backgroundColor);
+  await series.hover();
+  await expect(cover).not.toHaveCSS('transform', 'none');
+  await series.click();
+  await expect(series).toHaveAttribute('aria-pressed', 'true');
+  await expect(cover).not.toHaveCSS('background-color', originalCover);
+  await expect(cover).toHaveCSS('transform', 'none');
+  await expect(b.getByRole('region', { name: 'Selected series details' })).toContainText('Paper City');
+  const review = b.getByRole('button', { name: 'Review import' });
+  await expect.poll(() => review.evaluate(el => getComputedStyle(el, '::after').boxShadow)).not.toBe('none');
+  await review.click();
+  await page.getByRole('dialog').press('Escape');
+  await expect(review).toBeFocused();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await b.getByRole('button', { name: /Night Orchard/ }).hover();
+  await expect(b.locator('.lab-comic-cover').first()).toHaveCSS('transform', 'none');
+
+  await scene.selectOption('updates');
+  const update = b.getByRole('button', { name: /Canvas Studio/ });
+  await update.press('Space');
+  await expect(update).toHaveAttribute('aria-pressed', 'false');
+  await update.press('Space');
+  await expect(update).toHaveCSS('box-shadow', /inset/);
+  await expect(update.locator('.ob-indicator')).toHaveCSS('animation-name', 'none');
+
+  await scene.selectOption('components');
+  await b.getByRole('button', { name: 'Session actions' }).click();
+  const item = b.getByRole('button', { name: 'Use a fresh name' });
+  await item.hover();
+  await page.mouse.down();
+  await expect(item).toHaveCSS('box-shadow', /0px 2px 0px 0px inset$/);
+  await page.mouse.up();
+  await expect(b.getByLabel('Session name')).toHaveValue('Untitled session');
+});
+
+test('sample workflows change only their own pane and require explicit confirmations', async ({ page }) => {
+  await page.goto(url);
+  const a = page.getByRole('region', { name: 'Exploration A', exact: true });
+  const b = page.getByRole('region', { name: 'Exploration B', exact: true });
+  await a.getByRole('button', { name: 'Add For Justice!', exact: true }).click();
+  await expect(a.locator('.lab-stat')).toContainText('7');
+  await expect(b.locator('.lab-stat')).toContainText('6');
+  await a.getByRole('button', { name: 'Save deck', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm sample save', exact: true }).click();
+  await expect(a.locator('.lab-scene-status')).toContainText('7 cards');
+  await a.getByRole('button', { name: 'Clear deck', exact: true }).press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(a.getByRole('button', { name: 'Clear deck', exact: true })).toBeFocused();
+  await expect(a.locator('.lab-stat')).toContainText('7');
+
+  await page.getByLabel('Scene', { exact: true }).selectOption('draft');
+  await a.getByRole('button', { name: 'Draft Bulbasaur', exact: true }).click();
+  await expect(a.locator('.lab-scene-status')).toContainText('Bulbasaur drafted');
+  await expect(b.getByRole('button', { name: 'Draft Bulbasaur', exact: true })).toBeEnabled();
+  await a.getByRole('button', { name: 'Simulate opponent pick', exact: true }).click();
+  await a.getByRole('button', { name: 'Simulate opponent pick', exact: true }).click();
+  await expect(a.locator('.lab-turn')).toContainText('Your turn');
+  await expect(a.locator('.lab-turn')).toContainText('9 remaining');
+
+  await page.getByLabel('Scene', { exact: true }).selectOption('comics');
+  await a.getByRole('button', { name: 'Mark as read', exact: true }).click();
+  await expect(a.getByRole('region', { name: 'Selected series details' })).toContainText('Caught up');
+  await expect(b.getByRole('region', { name: 'Selected series details' })).toContainText('4 unread');
+  await a.getByRole('button', { name: 'Review import', exact: true }).click();
+  await page.getByRole('button', { name: 'Import sample issues', exact: true }).click();
+  await expect(a.getByRole('region', { name: 'Selected series details' })).toContainText('Low Tide Dispatch');
+  await expect(b).not.toContainText('Low Tide Dispatch');
+
+  await page.getByLabel('Scene', { exact: true }).selectOption('updates');
+  await a.getByRole('button', { name: 'Review selected', exact: true }).click();
+  await expect(page.getByRole('dialog').locator('.lab-approval-list li')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Confirm simulation', exact: true }).click();
+  await expect(a.locator('.lab-scene-status')).toContainText('No system changes');
+  await a.getByRole('button', { name: 'Activity (2)', exact: true }).click();
+  await expect(a).toContainText('nothing was installed');
+  await expect(b.getByRole('button', { name: 'Review selected', exact: true })).toBeEnabled();
+});
+
+test('dark component overlays, keyboard return, and reduced-motion changes', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await page.goto(url);
+  await page.getByLabel('Scene', { exact: true }).selectOption('components');
+  await page.getByRole('banner').getByLabel('Dark mode').press('Space');
+  const b = page.getByRole('region', { name: 'Exploration B', exact: true });
+  const review = b.getByRole('button', { name: 'Review changes', exact: true });
+  await review.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate(element => getComputedStyle(element).colorScheme)).toBe('dark');
+  await expect(dialog.getByLabel('Review note', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(review).toBeFocused();
+  await b.getByLabel('Preview state', { exact: true }).selectOption('error');
+  await expect(b.getByRole('alert')).toContainText('Example error');
+
+  await page.getByLabel('Scene', { exact: true }).selectOption('updates');
+  await (await showControl(page, 'Motion B')).selectOption('deep');
+  const background = b.locator('.lab-background');
+  await expect.poll(() => background.evaluate(element => element.style.getPropertyValue('--lab-scroll-y'))).not.toBe('');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('.lab-motion-note')).toContainText('Reduced motion');
+  await expect(page.getByLabel('Grid speed B', { exact: true })).toBeDisabled();
+  const normalOffset = await b.locator('.lab-viewport').evaluate(element => -(element.scrollTop % 27.7128));
+  await expect.poll(() => b.locator('.lab-honeycomb').evaluate(element => new DOMMatrixReadOnly(getComputedStyle(element).transform).m42)).toBeCloseTo(normalOffset, 3);
+});
+
+test('unreadable favorites survive startup and edits until explicit replacement', async ({ page }) => {
+  const future = JSON.stringify({ version: 999, favorites: [{ name: 'Keep this' }] });
+  await page.goto(url);
+  await page.evaluate(([key, data]) => localStorage.setItem(key, data), [STORAGE_KEY, future]);
+  await page.reload();
+  const replace = page.getByRole('button', { name: 'Replace unreadable data' });
+  await expect(replace).toBeVisible();
+  await page.getByRole('banner').getByLabel('Dark mode').check();
+  expect(await page.evaluate(key => localStorage.getItem(key), STORAGE_KEY)).toBe(future);
+  await replace.click();
+  await expect(replace).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('banner').getByLabel('Dark mode')).toBeChecked();
+});
+
+test('stale tabs cannot overwrite a newer favorite', async ({ page, context }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto(url);
+  const stale = await context.newPage();
+  await stale.goto(`${url}#showcase`);
+  await expect(stale.getByLabel('Sample app')).toBeVisible();
+  const name = 'W'.repeat(60);
+  await page.getByLabel('Favorite name A').fill(name);
+  await page.getByRole('button', { name: 'Save favorite A' }).click();
+  await expect(page.getByRole('button', { name: `Load ${name} into A` })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await stale.getByRole('banner').getByLabel('Dark mode').check();
+  await stale.getByRole('link', { name: 'Playground' }).click();
+  await expect(stale.getByText(/changed in another tab/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: `Load ${name} into A` })).toBeVisible();
+});
+
+test('Back closes the previous modal and a new comparison scene starts at the top', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  await page.goto(`${url}#feedback`);
+  const more = page.getByLabel('More studios');
+  await more.selectOption('#styles');
+  const a = page.getByRole('region', { name: 'Scrollable preview A' });
+  await a.getByRole('button', { name: 'Save deck' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('dialog:modal')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Reset samples' }).click();
+  await more.selectOption('#styles');
+  await a.evaluate(el => el.scrollTop = el.scrollHeight);
+  await page.getByLabel('Scene', { exact: true }).selectOption('draft');
+  await expect.poll(() => a.evaluate(el => el.scrollTop)).toBe(0);
+});
+
+test('reset restores the original session content, controls and validation state', async ({ page }) => {
+  await page.goto(`${url}#showcase`);
+  await page.getByLabel('Sample app').selectOption('components');
+  const app = page.getByRole('region', { name: 'App preview' });
+  const notes = app.getByLabel('Session notes');
+  const initialNotes = await notes.inputValue();
+  await notes.fill('Draft');
+  await app.getByLabel('Session template').selectOption('game');
+  await app.getByLabel('Private session').check();
+  await app.getByLabel('Session name').fill('');
+  await app.getByRole('button', { name: 'Review changes' }).click();
+  await app.getByRole('button', { name: 'Reset', exact: true }).click();
+  await expect(notes).toHaveValue(initialNotes);
+  await expect(app.getByLabel('Session template')).toHaveValue('workshop');
+  await expect(app.getByLabel('Private session')).not.toBeChecked();
+  await expect(app.getByRole('alert')).toHaveCount(0);
+});
+
+test('storage failures are visible without blocking comparison', async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => { throw new DOMException('Storage blocked for test', 'QuotaExceededError'); };
+  });
+  await page.goto(url);
+  await page.getByRole('banner').getByLabel('Dark mode').press('Space');
+  await expect(page.getByRole('status').filter({ hasText: 'Could not persist' })).toBeVisible();
+  await (await showControl(page, 'Favorite name B')).fill('Unsynced direction');
+  await page.getByRole('button', { name: 'Save favorite B', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Load Unsynced direction into A', exact: true })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Could not persist' })).toBeVisible();
+});
+
+test('legacy favorites remain intact when used as a motion baseline', async ({ page }) => {
+  const config = {
+    theme: 'dark', background: 'mesh', surfaceDots: 1, accent: 'blue',
+    secondary: 'text', density: 'compact', motion: true
+  };
+  await page.addInitScript(({ key, value }) => {
+    if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
+  }, {
+    key: STORAGE_KEY,
+    value: JSON.stringify({
+      version: 1, scene: 'components',
+      configs: { A: config, B: { ...config, motion: false } },
+      favorites: [{ id: 'saved-baseline', name: 'Baseline', scene: 'updates', config }]
+    })
+  });
+  await page.goto(url);
+  await expect(await showControl(page, 'Motion A')).toHaveValue('natural');
+  await expect(await showControl(page, 'Motion B')).toHaveValue('natural');
+  await expect(page.getByRole('banner').getByLabel('Dark mode')).toBeChecked();
+  await page.getByLabel('Saved baseline', { exact: true }).selectOption('saved-baseline');
+  await page.getByRole('button', { name: 'Compare from baseline', exact: true }).click();
+  await expect(page.getByLabel('Scene', { exact: true })).toHaveValue('updates');
+  for (const side of ['A', 'B']) {
+    for (const [label, value] of [
+      ['Background', 'mesh'], ['Surface dots', '1'],
+      ['Accent', 'blue'], ['Secondary buttons', 'text'], ['Density', 'compact']
+    ]) await expect(await showControl(page, `${label} ${side}`)).toHaveValue(value);
+  }
+  await expect(await showControl(page, 'Motion A')).toHaveValue('fixed');
+  await expect(await showControl(page, 'Motion B')).toHaveValue('deep');
+  await (await showControl(page, 'Motion B')).selectOption('illuminate');
+  await page.reload();
+  await expect(await showControl(page, 'Motion B')).toHaveValue('illuminate');
+  await page.getByRole('button', { name: 'Load Baseline into B', exact: true }).click();
+  await expect(await showControl(page, 'Motion B')).toHaveValue('natural');
+  await page.getByLabel('Saved baseline', { exact: true }).selectOption('saved-baseline');
+  await page.getByRole('button', { name: 'Remove favorite Baseline', exact: true }).click();
+  await expect(page.getByLabel('Saved baseline', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Compare from baseline', exact: true })).toHaveCount(0);
+});
+
+test('previous scroll comparisons and mouse favorites migrate to the new motion controls', async ({ page }) => {
+  const config = {
+    theme: 'light', background: 'open', surfaceDots: 2, accent: 'green',
+    secondary: 'text', density: 'comfortable', motion: 'scroll'
+  };
+  await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), {
+    key: STORAGE_KEY,
+    value: JSON.stringify({
+      version: 2, scene: 'components',
+      configs: { A: config, B: { ...config, theme: 'dark', motion: 'feedback' } },
+      favorites: [{ id: 'legacy', name: 'Legacy', scene: 'deck', config: { ...config, theme: 'dark', motion: 'pointer' } }]
+    })
+  });
+  await page.goto(url);
+  await expect(page.locator('.lab-preview[data-theme="light"]')).toHaveCount(2);
+  await expect(page.getByLabel('Motion A', { exact: true })).toHaveValue('deep');
+  await expect(page.getByLabel('Motion B', { exact: true })).toHaveValue('natural');
+  await expect(page.getByLabel('Interaction B', { exact: true })).toHaveValue('ring');
+  await expect(page.locator('option[value="pointer"]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Load Legacy into A' }).click();
+  await expect(page.getByLabel('Motion A', { exact: true })).toHaveValue('natural');
+  await expect(page.locator('.lab-preview[data-theme="dark"]')).toHaveCount(2);
+});
+
+test('fixed, deep and natural backgrounds respond only to their own frame and live speed', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await page.goto(url);
+  const a = page.getByRole('region', { name: 'Exploration A', exact: true });
+  const b = page.getByRole('region', { name: 'Exploration B', exact: true });
+  const viewport = b.locator('.lab-viewport');
+  const motion = page.getByLabel('Motion B', { exact: true });
+  const speed = page.getByLabel('Grid speed B', { exact: true });
+  const gridY = () => b.locator('.lab-honeycomb').evaluate(element => new DOMMatrixReadOnly(getComputedStyle(element).transform).m42);
+  await viewport.scrollIntoViewIfNeeded();
+  await viewport.hover();
+  await page.mouse.wheel(0, 20);
+  await expect.poll(gridY).toBeCloseTo(-5);
+  expect(await a.locator('.lab-viewport').evaluate(element => element.scrollTop)).toBe(0);
+  await speed.press('ArrowRight');
+  await expect.poll(gridY).toBeCloseTo(-5.2);
+  await speed.press('Home');
+  await expect.poll(gridY).toBe(0);
+  await speed.press('End');
+  await expect.poll(gridY).toBeCloseTo(-20);
+  await motion.selectOption('fixed');
+  await expect(speed).toBeDisabled();
+  await viewport.evaluate(element => { element.scrollTop = 25; });
+  await expect.poll(gridY).toBe(0);
+  await motion.selectOption('natural');
+  await expect.poll(gridY).toBeCloseTo(-25);
+  await motion.selectOption('deep');
+  await speed.press('Home');
+  await speed.press('ArrowRight');
+  await expect.poll(gridY).toBeCloseTo(-0.25);
+  await page.evaluate(() => window.scrollBy(0, 160));
+  await viewport.hover();
+  expect(await gridY()).toBeCloseTo(-0.25);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(gridY).toBeCloseTo(-25);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(gridY).toBeCloseTo(-0.25);
+});
+
+test('v3 foreground feedback favorites can pair with parallax without changing the saved original', async ({ page }) => {
+  const config = {
+    background: 'mesh', surfaceDots: 2, accent: 'amber', speed: 25,
+    secondary: 'outlined', density: 'comfortable', motion: 'feedback'
+  };
+  await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), {
+    key: STORAGE_KEY,
+    value: JSON.stringify({
+      version: 3, scene: 'deck', theme: 'dark',
+      configs: { A: { ...config, motion: 'deep' }, B: config },
+      favorites: [{ id: 'legacy', name: 'Amber', scene: 'deck', theme: 'dark', config }]
+    })
+  });
+  await page.goto(url);
+  await page.getByLabel('Saved baseline', { exact: true }).selectOption('legacy');
+  await page.getByRole('button', { name: 'Compare from baseline' }).click();
+  const interaction = page.getByLabel('Interaction B', { exact: true });
+  await expect(interaction).toHaveValue('ring');
+  await expect(page.getByLabel('Grid speed B', { exact: true })).toHaveValue('25');
+  await interaction.selectOption('subtle');
+  await page.getByRole('button', { name: 'Load Amber into B' }).click();
+  await expect(interaction).toHaveValue('ring');
+  await expect(page.getByLabel('Motion B', { exact: true })).toHaveValue('natural');
+});
+
+test('compare interactions isolates hover and press without moving labels or losing sample state', async ({ page }) => {
+  await page.goto(url);
+  await showEarlier(page);
+  await page.getByLabel('Scene', { exact: true }).selectOption('components');
+  const b = page.getByRole('region', { name: 'Scrollable preview B' });
+  const name = b.getByLabel('Session name');
+  await name.fill('Independent B');
+  await page.getByLabel('Motion A', { exact: true }).selectOption('deep');
+  await page.getByLabel('Grid speed A', { exact: true }).press('ArrowRight');
+  await page.getByRole('button', { name: 'Compare interactions', exact: true }).click();
+  await expect(name).toHaveValue('Independent B');
+  await expect(page.getByLabel('Grid speed B', { exact: true })).toHaveValue('26');
+  await expect(page.getByLabel('Interaction A', { exact: true })).toHaveValue('original');
+  const interaction = page.getByLabel('Interaction B', { exact: true });
+  await expect(interaction).toHaveValue('soft');
+  const trigger = b.getByRole('button', { name: 'Session actions' });
+  for (const mode of ['soft', 'tint', 'ring']) {
+    await interaction.selectOption(mode);
+    await interaction.focus();
+    await trigger.hover();
+    if (mode === 'tint') await expect(trigger).toHaveCSS('box-shadow', 'none');
+    else await expect(trigger).not.toHaveCSS('box-shadow', 'none');
+    await expect(trigger).not.toHaveCSS('background-image', 'none');
+    const hover = await trigger.evaluate(e => getComputedStyle(e).backgroundImage);
+    await page.mouse.down();
+    await expect(trigger).toHaveCSS('box-shadow', 'none');
+    await expect(trigger).not.toHaveCSS('background-image', hover);
+    await expect(trigger.locator(':scope > span').first()).toHaveCSS('translate', 'none');
+    await page.mouse.up();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await expect(trigger.locator(':scope > span').first()).toHaveCSS('translate', 'none');
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const row = b.getByRole('button', { name: /Keep the shared checklist/ });
+  await row.press('Space');
+  await expect(row).toHaveAttribute('aria-pressed', 'false');
+  await row.press('Space');
+  await expect(row).toHaveAttribute('aria-pressed', 'true');
+  await expect(row.locator('.ob-row-content')).toHaveCSS('translate', 'none');
+  await expect(row).toHaveCSS('outline-style', 'solid');
+});
+
+test('accent shadows flatten or compress without moving the label or raising text actions', async ({ page }) => {
+  await page.goto(url);
+  await showEarlier(page);
+  await page.getByLabel('Scene', { exact: true }).selectOption('components');
+  const interaction = page.getByLabel('Interaction B', { exact: true });
+  const b = page.getByRole('region', { name: 'Scrollable preview B' });
+  const primary = b.getByRole('button', { name: 'Review changes' });
+  const secondary = b.getByRole('button', { name: 'View details' });
+  const accent = await showControl(page, 'Accent B');
+  for (const [mode, offset] of [['offset', '2px 2px'], ['edge', '0px 3px'], ['keycap', '0px 4px']]) {
+    await interaction.selectOption(mode);
+    await interaction.focus();
+    await secondary.hover();
+    await expect(secondary).toHaveCSS('box-shadow', 'none');
+    await expect(primary).toHaveCSS('box-shadow', mode === 'keycap' ? /0px 2px 0px 0px$/ : 'none');
+    await primary.hover();
+    await expect(primary).toHaveCSS('box-shadow', new RegExp(`${offset} 0px 0px$`));
+    await page.mouse.down();
+    await expect(primary).toHaveCSS('box-shadow', mode === 'keycap' ? /0px 1px 0px 0px$/ : 'none');
+    await expect(primary.locator(':scope > span').first()).toHaveCSS('translate', 'none');
+    await page.mouse.up();
+    await page.getByRole('dialog').press('Escape');
+  }
+  await interaction.focus();
+  await page.mouse.move(0, 0);
+  await expect(primary).toHaveCSS('box-shadow', /0px 2px 0px 0px$/);
+  const violet = await primary.evaluate(el => getComputedStyle(el).boxShadow);
+  await accent.selectOption('green');
+  await expect(primary).not.toHaveCSS('box-shadow', violet);
+});
+
+test('magnetic face follows the pointer while its hit target stays put and the open menu stays down', async ({ page }) => {
+  await page.goto(url);
+  await showEarlier(page);
+  await page.getByLabel('Scene', { exact: true }).selectOption('components');
+  const mode = page.getByLabel('Interaction B', { exact: true });
+  await mode.selectOption('magnetic');
+  const b = page.getByRole('region', { name: 'Scrollable preview B' });
+  const button = b.getByRole('button', { name: 'Session actions' });
+  const faceX = () => button.evaluate(el => parseFloat(getComputedStyle(el, '::after').translate));
+  const depth = () => button.evaluate(el => getComputedStyle(el, '::after').boxShadow);
+  await button.scrollIntoViewIfNeeded();
+  const target = await button.boundingBox();
+  await button.hover({ position: { x: 8, y: 10 } });
+  await expect.poll(faceX).toBeLessThan(-1);
+  await button.hover({ position: { x: 110, y: 22 } });
+  await expect.poll(faceX).toBeGreaterThan(1);
+  expect(await button.boundingBox()).toEqual(target);
+  await page.mouse.down();
+  await expect.poll(depth).toContain('inset');
+  await page.mouse.up();
+  await page.mouse.move(0, 0);
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  await expect.poll(faceX).toBe(0);
+  expect(await depth()).toContain('inset');
+  await page.keyboard.press('Escape');
+  await expect(button).toBeFocused();
+  await expect.poll(depth).not.toContain('inset');
+  await button.hover({ position: { x: 8, y: 10 } });
+  await expect.poll(faceX).toBeLessThan(-1);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(faceX).toBe(0);
+  await expect.poll(() => button.evaluate(el => el.style.getPropertyValue('--ob-pull-x'))).toBe('');
+});
+
+test('magnetic controls remain recessed only while open, checked or selected', async ({ page }) => {
+  await page.goto(url);
+  await showEarlier(page);
+  await page.getByLabel('Scene', { exact: true }).selectOption('components');
+  await page.getByLabel('Interaction B', { exact: true }).selectOption('magnetic');
+  const b = page.getByRole('region', { name: 'Scrollable preview B' });
+  const select = b.getByLabel('Session template');
+  await select.click();
+  await expect(select).toHaveCSS('box-shadow', /inset/);
+  await page.keyboard.press('Escape');
+  await expect(select).not.toHaveCSS('box-shadow', /inset/);
+  const toggle = b.getByRole('switch', { name: 'Private session' });
+  await toggle.press('Space');
+  await expect(toggle).toBeChecked();
+  await page.keyboard.press('Tab');
+  await expect(toggle).toHaveCSS('box-shadow', /inset/);
+  await toggle.press('Space');
+  await expect(toggle).not.toHaveCSS('box-shadow', /inset/);
+  const row = b.getByRole('button', { name: /Keep the shared checklist/ });
+  await row.hover();
+  await expect(row).toHaveCSS('box-shadow', /inset/);
+  await row.click();
+  await expect(row).not.toHaveCSS('box-shadow', /inset/);
+});
+
+test('mixed feedback reserves the hover shadow for the primary action', async ({ page }) => {
+  await page.goto(url);
+  await showEarlier(page);
+  await page.getByLabel('Scene', { exact: true }).selectOption('components');
+  await page.getByLabel('Interaction B', { exact: true }).selectOption('mixed');
+  const b = page.getByRole('region', { name: 'Scrollable preview B' });
+  const primary = b.getByRole('button', { name: 'Review changes' });
+  const secondary = b.getByRole('button', { name: 'View details' });
+  await primary.hover();
+  await expect(primary).not.toHaveCSS('box-shadow', 'none');
+  await page.mouse.down();
+  await expect(primary).toHaveCSS('box-shadow', 'none');
+  await expect(primary.locator(':scope > span').first()).toHaveCSS('translate', 'none');
+  await page.mouse.up();
+  await page.keyboard.press('Escape');
+  for (const treatment of ['text', 'outlined']) {
+    await (await showControl(page, 'Secondary buttons B')).selectOption(treatment);
+    await page.mouse.move(0, 0);
+    const rest = await secondary.evaluate(e => getComputedStyle(e).background);
+    await secondary.hover();
+    await expect(secondary).toHaveCSS('box-shadow', 'none');
+    await expect(secondary).not.toHaveCSS('background', rest);
+    await expect(secondary).toHaveCSS('text-decoration-line', 'none');
+  }
+});
+
+test('illumination and foreground feedback stay local to the pointer and controls', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await page.goto(url);
+  await showEarlier(page);
+  const b = page.getByRole('region', { name: 'Exploration B', exact: true });
+  const viewport = b.locator('.lab-viewport');
+  const background = b.locator('.lab-background');
+  await (await showControl(page, 'Motion B')).selectOption('illuminate');
+  const litBounds = await b.locator('.lab-preview').boundingBox();
+  expect(litBounds).not.toBeNull();
+  await page.mouse.move(litBounds!.x + 80, litBounds!.y + 70);
+  await expect.poll(() => background.evaluate(element => element.style.getPropertyValue('--lab-illumination'))).toBe('1');
+  expect(await b.locator('.lab-honeycomb').evaluate(element => new DOMMatrixReadOnly(getComputedStyle(element).transform).m42)).toBe(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => background.evaluate(element => element.style.getPropertyValue('--lab-illumination'))).toBe('');
+  expect(await b.locator('.lab-hex-highlight').evaluate(element => getComputedStyle(element).opacity)).toBe('0');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.mouse.move(0, 0);
+  await expect.poll(() => background.evaluate(element => element.style.getPropertyValue('--lab-illumination'))).toBe('');
+  await b.locator('.lab-preview').dispatchEvent('pointermove', { pointerType: 'touch', clientX: litBounds!.x + 80, clientY: litBounds!.y + 70 });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+  expect(await background.evaluate(element => element.style.getPropertyValue('--lab-illumination'))).toBe('');
+
+  const interaction = page.getByLabel('Interaction B', { exact: true });
+  await interaction.selectOption('ring');
+  await page.getByLabel('Scene', { exact: true }).selectOption('updates');
+  const review = b.getByRole('button', { name: 'Review selected', exact: true });
+  await review.hover();
+  await expect.poll(() => review.evaluate(element => getComputedStyle(element).boxShadow)).toContain('3px');
+  const feedback = await review.evaluate(element => ({
+    shadow: getComputedStyle(element).boxShadow,
+    border: getComputedStyle(element).borderColor
+  }));
+  expect(feedback.shadow).toContain('3px');
+  await interaction.selectOption('original');
+  await review.hover();
+  await expect.poll(() => review.evaluate(element => getComputedStyle(element).boxShadow)).not.toBe(feedback.shadow);
+  await expect.poll(() => review.evaluate(element => getComputedStyle(element).borderColor)).not.toBe(feedback.border);
+  await interaction.selectOption('ring');
+  await expect(page.getByLabel('Motion B', { exact: true })).toHaveValue('illuminate');
+  await page.getByLabel('Scene', { exact: true }).selectOption('deck');
+  const field = b.getByLabel('Search cards', { exact: true });
+  await field.hover();
+  await expect.poll(() => field.evaluate(element => getComputedStyle(element).boxShadow)).toContain('3px');
+  await page.mouse.move(0, 0);
+  await field.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(field).toBeFocused();
+  await expect.poll(() => field.evaluate(element => getComputedStyle(element).boxShadow)).toContain('5px');
+  await viewport.evaluate(element => { element.scrollTop = 0; });
+  await viewport.focus();
+  await page.keyboard.press('PageDown');
+  await expect.poll(() => viewport.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+});
+
+test('reference dropdown swaps whole labels without moving the control or retaining stale text', async ({ page }) => {
+  await page.goto(`${url}#reference`);
+  await page.getByRole('tab', { name: 'Forms' }).click();
+  const select = page.getByRole('combobox', { name: 'Read next' });
+  // Opening a native picker can scroll the page to fit its options.
+  const placement = () => select.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return [rect.left + scrollX, rect.top + scrollY, rect.width, rect.height];
+  });
+  const start = await placement();
+  const label = select.locator('selectedcontent');
+  const outgoing = select.locator('button span[aria-hidden]');
+  await select.click();
+  const option = select.getByRole('option', { name: 'Night Orchard' });
+  await option.click();
+  await expect(select).toHaveValue('night');
+  await expect(label).toHaveText('Night Orchard');
+  await select.selectOption({ label: 'The Last Orbit' });
+  await expect(label).toHaveText('The Last Orbit');
+  await expect(outgoing).toBeEmpty();
+  expect(await placement()).toEqual(start);
+  await page.getByRole('radio', { name: 'Fade', exact: true }).check();
+  await select.selectOption({ label: 'Paper City' });
+  await expect(label).toHaveText('Paper City');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(outgoing).toBeEmpty();
+  await select.selectOption({ label: 'Night Orchard' });
+  await expect(label).toHaveText('Night Orchard');
+  expect(await label.evaluate(el => el.getAnimations().length)).toBe(0);
+});
+
+test('reference dialog entrances respect reduced motion and restore focus', async ({ page }) => {
+  await page.goto(`${url}#reference`);
+  await page.getByRole('tab', { name: 'Feedback' }).click();
+  const entrance = page.getByLabel('Dialog entrance');
+  await expect(entrance).toHaveValue('lift');
+  const open = page.getByRole('button', { name: 'Open dialog' });
+  const dialog = page.getByRole('dialog', { name: 'Update reading progress' });
+  for (const [mode, animation] of [['lift', 'ob-dialog-lift'], ['scale', 'dialog-scale'], ['backdrop', 'none'], ['fade', 'none']]) {
+    await entrance.selectOption(mode);
+    await open.press('Enter');
+    await expect(dialog).toHaveCSS('animation-name', animation);
+    const dim = await dialog.evaluate(el => getComputedStyle(el, '::backdrop').animationName);
+    expect(dim).toBe(mode === 'fade' ? 'none' : 'ob-dialog-dim');
+    await page.keyboard.press('Escape');
+    await expect(open).toBeFocused();
+    await expect(dialog).toBeHidden();
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await entrance.selectOption('scale');
+  await open.click();
+  await expect(dialog).toHaveCSS('animation-name', 'none');
+  await expect(dialog).toHaveCSS('transition-duration', '0s');
+});
+
+test('reference field focus choices keep edits and the caret in place', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 960 });
+  await page.goto(`${url}#reference`);
+  await page.getByRole('tab', { name: 'Forms' }).click();
+  const title = page.getByLabel('Series title');
+  const note = page.getByLabel('Reading note');
+  const atRest = await title.boundingBox();
+  const noteShadow = await note.evaluate(el => getComputedStyle(el).boxShadow);
+  await note.hover();
+  await expect(page.locator('.ob-caret')).toHaveCount(0);
+  await expect(note).toHaveCSS('box-shadow', noteShadow);
+  await title.click();
+  await expect(title).toHaveCSS('box-shadow', /0px 2px 0px 0px inset$/);
+  await title.fill('Weekend reads');
+  await page.getByLabel('Accent sweep').check();
+  await title.click();
+  await expect(title).toHaveCSS('background-size', '100% 2px');
+  await expect(title).toHaveCSS('outline-style', 'none');
+  await expect(title).toHaveValue('Weekend reads');
+  expect(await title.boundingBox()).toEqual(atRest);
+  await title.press('Tab');
+  await expect(note).toBeFocused();
+  await expect(note).toHaveCSS('outline-style', 'solid');
+  await expect(note).toHaveCSS('background-size', '100% 2px');
+  await expect(title).toHaveCSS('background-size', '0% 2px');
+  await note.fill('');
+  await expect(note).toHaveAccessibleDescription('Enter a note.');
+  await expect(note).toHaveCSS('background-size', '0% 2px');
+  await title.fill('');
+  await title.press('Tab');
+  await title.hover();
+  await expect(page.locator('.ob-caret')).toHaveCount(0);
+  await expect(title).toHaveCSS('box-shadow', /inset$/);
+  await page.getByRole('button', { name: 'Reset examples' }).click();
+  await expect(page.getByLabel('Gentle press')).toBeChecked();
+});
+
+test.describe('reference field focus on touch', () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 800 }, reducedMotion: 'reduce' });
+
+  test('tint is immediate in dark mode without an extra ring', async ({ page }) => {
+    await page.goto(`${url}#reference`);
+    await page.getByRole('switch', { name: 'Dark mode' }).check();
+    await page.getByRole('tab', { name: 'Forms' }).tap();
+    await page.getByLabel('Soft tint').tap();
+    const note = page.getByLabel('Reading note');
+    const fill = await note.evaluate(el => getComputedStyle(el).backgroundColor);
+    await note.tap();
+    await expect(note).toBeFocused();
+    await expect(note).not.toHaveCSS('background-color', fill);
+    await expect(note).toHaveCSS('outline-style', 'none');
+    expect(await note.evaluate(el => el.getAnimations().length)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  });
+});
+
+test('reference busy preview confirms completion without changing the bookmark', async ({ page }) => {
+  await page.clock.install();
+  await page.goto(`${url}#reference`);
+  const busy = page.getByLabel('Simulate busy');
+  await page.getByRole('button', { name: 'Add bookmark' }).click();
+  await busy.check();
+  const saving = page.getByRole('button', { name: 'Saving…' });
+  await expect(saving).toBeDisabled();
+  await expect(saving.locator('.ob-feedback-spinner')).toBeVisible();
+  await busy.uncheck();
+  await expect(page.getByRole('button', { name: 'Saved', exact: true }).locator('svg')).toBeVisible();
+  await page.clock.fastForward(1400);
+  await expect(page.getByRole('button', { name: 'Remove bookmark' })).toBeEnabled();
+  await busy.check();
+  await busy.uncheck();
+  await page.getByRole('button', { name: 'Reset examples' }).click();
+  await expect(page.getByRole('button', { name: 'Add bookmark' })).toBeEnabled();
+});
+
+test('Refined Hybrid releases 2px button presses and keeps lighter checked insets', async ({ page }) => {
+  for (const hash of ['reference', 'interactions']) {
+    await page.goto(`${url}#${hash}`);
+    const reference = hash === 'reference';
+    const sample = reference ? page.getByRole('main') : page.getByRole('region', { name: 'Refined Hybrid' });
+    const button = sample.getByRole('button', { name: reference ? /bookmark/i : 'Apply preset' });
+    const depth = () => button.evaluate(el => getComputedStyle(el, '::after').boxShadow);
+    await button.hover();
+    await page.mouse.down();
+    await expect.poll(depth).toMatch(/0px 2px 0px 0px inset$/);
+    await page.mouse.up();
+    await expect.poll(depth).not.toContain('inset');
+
+    if (reference) {
+      await sample.getByRole('tab', { name: 'Forms' }).click();
+      expect(await sample.locator('.ob-tabs').evaluate(el => getComputedStyle(el, '::before').boxShadow))
+        .toMatch(/0px 2px 0px 0px inset$/);
+    } else {
+      await expect(sample.locator('.study-indicator')).toHaveCSS('box-shadow', /0px 2px 0px 0px inset$/);
+    }
+    const choices = reference ? ['Notes', 'Weekly', 'Lock title, note and series'] : ['Reminders', 'Quick', 'Private'];
+    for (const label of choices) {
+      const choice = sample.getByLabel(label, { exact: true });
+      await choice.check();
+      await page.mouse.move(0, 0);
+      await expect(choice).toHaveCSS('box-shadow', /0px 1px 0px 0px inset$/);
+    }
+  }
+});
+
+test('reference exercises all twelve components and preserves edits between categories', async ({ page }) => {
+  await page.goto(`${url}#reference`);
+  const panel = page.getByRole('tabpanel');
+  const headings = () => panel.getByRole('heading', { level: 3 });
+  await expect(headings()).toHaveText(['Button', 'ActionMenu', 'SelectableRow']);
+  await panel.getByLabel('Simulate busy').check();
+  await expect(panel.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+  const move = panel.getByRole('button', { name: 'Move to shelf' });
+  await expect(panel.locator('.ob-menu')).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, -3)');
+  await move.press('Enter');
+  await expect(panel.getByRole('button', { name: 'Up next' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(move).toBeFocused();
+  await expect(panel.getByText('Shelf: Up next')).toBeVisible();
+  await panel.getByRole('button', { name: /Paper City/ }).click();
+  await expect(panel.getByText(/Field Notes Comics/)).toBeVisible();
+  await page.getByRole('tab', { name: 'Actions' }).press('ArrowRight');
+  const forms = page.getByRole('tab', { name: 'Forms' });
+  await expect(forms).toBeFocused();
+  await expect(headings()).toHaveText(['TextField', 'Textarea', 'Select', 'Checkbox', 'RadioGroup', 'Switch']);
+  await panel.getByLabel('Inner line').check();
+  const title = panel.getByLabel('Series title');
+  await title.click();
+  await expect(title).toHaveCSS('outline-style', 'none');
+  await expect(title).toHaveCSS('box-shadow', /0px 0px 0px 1px inset/);
+  await title.fill('');
+  await expect(title).toHaveAccessibleDescription('Enter a series title.');
+  await expect(title).toHaveCSS('outline-style', 'solid');
+  await title.fill('Notes for Saturday');
+  await title.press('Tab');
+  await expect(panel.getByLabel('Reading note')).toHaveCSS('outline-style', 'solid');
+  await panel.getByLabel('Reading note').click();
+  await expect(panel.getByLabel('Reading note')).toHaveCSS('box-shadow', /0px 0px 0px 1px inset/);
+  await panel.getByLabel('Read next').selectOption({ label: 'Night Orchard' });
+  const all = panel.getByLabel('Include all extras');
+  await expect(all).toBeChecked({ indeterminate: true });
+  const mark = () => all.evaluate(el => getComputedStyle(el, '::before').clipPath);
+  const bar = await mark();
+  expect(await all.evaluate(el => getComputedStyle(el, '::before').transitionProperty)).toContain('clip-path');
+  await all.press('Space');
+  await expect(panel.getByLabel('Notes', { exact: true })).toBeChecked();
+  await expect.poll(mark).not.toBe(bar);
+  await panel.getByLabel('Notes', { exact: true }).uncheck();
+  await expect.poll(mark).toBe(bar);
+  await panel.getByLabel('Notes', { exact: true }).check();
+  await panel.getByLabel('Weekly').check();
+  await expect(panel.getByRole('alert')).toHaveCount(0);
+  await panel.getByRole('switch', { name: /Lock title/ }).check();
+  await expect(title).toBeDisabled();
+  await forms.press('End');
+  await expect(headings()).toHaveText(['Dialog', 'Drawer', 'Notice']);
+  await expect(panel.getByRole('region', { name: 'Notice' }).getByRole('status')).toHaveCount(4);
+  await expect(panel.getByRole('alert')).toContainText('missing');
+  const open = panel.getByRole('button', { name: 'Open dialog' });
+  await open.click();
+  await page.getByRole('button', { name: 'Mark all read' }).click();
+  await expect(open).toBeFocused();
+  await expect(panel.getByText(/0 unread/)).toBeVisible();
+  await panel.getByRole('button', { name: 'Open drawer' }).click();
+  await expect(page.getByRole('dialog', { name: 'Series details' })).toContainText('Shelf: Up next');
+  await page.keyboard.press('Escape');
+  await forms.click();
+  await expect(title).toHaveValue('Notes for Saturday');
+  await page.getByRole('button', { name: 'Reset examples' }).click();
+  await expect(title).toBeEnabled();
+  await expect(title).toHaveValue('The Last Orbit');
+});
+
+test('Refined Hybrid keeps Layered depth, dither and keyboard overlays scoped in both themes', async ({ page }) => {
+  await page.goto(`${url}#reference`);
+  const region = page.getByRole('main').locator('.ob-refined');
+  const surface = region.getByRole('region', { name: 'Button', exact: true });
+  const dither = (el: Element) => getComputedStyle(el, '::before').opacity;
+  for (const dark of [false, true]) {
+    await page.getByRole('banner').getByLabel('Dark mode').setChecked(dark);
+    await page.getByRole('tab', { name: 'Actions' }).click();
+    const edge = await surface.evaluate(el => getComputedStyle(el).boxShadow);
+    expect(edge).toMatch(/0px 1px 0px 0px$/);
+    await expect(surface).toHaveCSS('border-color', dark ? 'rgb(70, 81, 102)' : 'rgb(211, 213, 220)');
+    expect(await surface.evaluate(dither)).toBe('0.02');
+    await expect(region.locator('.ob-row[aria-pressed=true]')).toHaveCSS('box-shadow', /0px 2px 0px 0px inset$/);
+    const menu = region.getByRole('button', { name: 'Move to shelf' });
+    await menu.click();
+    const popup = region.getByRole('group', { name: 'Move to shelf' });
+    await expect(popup).toHaveCSS('box-shadow', edge);
+    for (const target of [menu, popup, region.locator('.ob-row').first()]) {
+      expect(await target.evaluate(el => getComputedStyle(el, '::before').content)).toBe('none');
+    }
+    await page.keyboard.press('Escape');
+    await page.getByRole('tab', { name: 'Feedback' }).click();
+    await expect(region.getByRole('alert')).toHaveCSS('box-shadow', edge);
+    const notices = region.getByRole('region', { name: 'Notice' });
+    const paper = await notices.evaluate(el => getComputedStyle(el).backgroundColor);
+    for (const kind of ['info', 'loading', 'empty', 'success', 'error']) {
+      const notice = notices.locator(`[data-kind="${kind}"]`);
+      await expect(notice).toHaveCSS('border-inline-start-width', '2px');
+      await expect(notice).not.toHaveCSS('background-color', paper);
+      const tone = await notice.locator('strong').evaluate(el => getComputedStyle(el).color);
+      await expect(notice).toHaveCSS('border-inline-start-color', tone);
+    }
+    for (const name of ['Open dialog', 'Open drawer']) {
+      const trigger = region.getByRole('button', { name });
+      await trigger.press('Enter');
+      const dialog = page.getByRole('dialog', { name: name === 'Open drawer' ? 'Series details' : 'Update reading progress' });
+      await expect(dialog).toHaveCSS('box-shadow', name === 'Open drawer' ? edge.replace('0px 1px', '-1px 0px') : edge);
+      expect(await dialog.evaluate(el => getComputedStyle(el, '::backdrop').backdropFilter)).toBe('blur(2px)');
+      await expect(dialog).toHaveCSS('color-scheme', dark ? 'dark' : 'light');
+      expect(await dialog.evaluate(dither)).toBe('0.02');
+      await page.keyboard.press('Escape');
+      await expect(trigger).toBeFocused();
+    }
+  }
+});
+
+test('reference keeps hit targets stationary and returns to natural scroll with reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  await page.goto(`${url}#reference`);
+  const host = page.getByRole('main').locator('.ob-refined');
+  const primary = host.getByRole('button', { name: 'Add bookmark' });
+  const before = await primary.boundingBox();
+  const faceX = () => primary.evaluate(el => parseFloat(getComputedStyle(el, '::after').translate));
+  await primary.hover({ position: { x: 8, y: 8 } });
+  await expect.poll(faceX).toBeLessThan(-.5);
+  expect(await primary.boundingBox()).toEqual(before);
+  const gridY = () => host.evaluate(el => el.getBoundingClientRect().top + parseFloat(getComputedStyle(el).backgroundPositionY));
+  const start = await gridY();
+  await page.evaluate(() => window.scrollBy(0, 120));
+  await expect.poll(gridY).toBeCloseTo(start - 30, 1);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(host).toHaveCSS('background-position-y', '0px');
+  await primary.hover({ position: { x: 8, y: 8 } });
+  await expect.poll(faceX).toBe(0);
+  await page.getByRole('tab', { name: 'Forms' }).click();
+  const tabs = host.getByRole('tablist');
+  expect(await tabs.evaluate(el => getComputedStyle(el, '::before').transitionDuration)).toBe('0s');
+  for (const name of ['Forms', 'Feedback', 'Actions']) {
+    await page.getByRole('tab', { name }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});
