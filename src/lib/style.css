@@ -573,6 +573,32 @@ select.ob-control { cursor: pointer; }
 .ob-dialog::backdrop { background: rgb(12 16 35 / 48%); }
 .ob-dialog-heading { display: flex; justify-content: space-between; align-items: center; gap: var(--ob-gap); margin-bottom: var(--ob-section); }
 .ob-dialog h2 { font-size: 1.5rem; overflow-wrap: anywhere; }
+.ob-dialog[data-placement=adaptive] { width: min(42rem,92vw); }
+.ob-dialog[data-placement=adaptive] .ob-dialog-heading { margin-bottom: var(--ob-space-4); }
+.ob-dialog-heading[data-close-icon] { align-items: start; gap: var(--ob-space-2); }
+.ob-dialog-heading[data-close-icon] h2 { font-size: 1.25rem; line-height: 1.2; }
+.ob-dialog-heading[data-close-icon] > .ob-button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-block: -10px;
+  margin-inline-end: -10px;
+  padding: 0;
+  color: var(--ob-muted);
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.ob-dialog-actions { display: flex; flex-wrap: wrap; gap: var(--ob-space-2); justify-content: flex-end; align-items: center; }
+@media (max-width: 40rem) {
+  .ob-dialog[data-placement=adaptive] {
+    margin-bottom: 0;
+    width: 100%;
+    max-width: 100%;
+    border-radius: 18px 18px 0 0;
+    padding: var(--ob-space-4) var(--ob-space-4) max(var(--ob-section), env(safe-area-inset-bottom));
+  }
+}
 .ob-dialog[data-placement=end] {
   margin: 0 0 0 auto;
   width: min(26rem,92vw);

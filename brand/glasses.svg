@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="120" height="52" viewBox="0 0 120 52" fill="none" stroke-linecap="round">
   <style>
-    .frame { stroke: #101116; }
+    .frame { stroke: #858296; }
     .lens { fill: #a8ccd7; fill-opacity: .55; }
-    .rims { stroke: #701f2b; }
+    .rims { stroke: #60398e; }
     @media (prefers-color-scheme: dark) {
       .frame { stroke: #8893a6; }
       .lens { fill: #283342; fill-opacity: 1; }

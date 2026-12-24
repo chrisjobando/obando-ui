@@ -7,6 +7,12 @@ const sources = import.meta.glob<string>('./examples/*.svelte', {
 });
 
 const entries = [
+  ['RecoveryAction', 'Feedback', 'Retry a rejected action or check an unconfirmed result without repeating the original request. The app supplies the outcome.', 'Enter activates the available action. While waiting, use Cancel if the app can stop the request.'],
+  ['UndoAction', 'Actions', 'Offer a short undo window for a reversible change or ask for confirmation before making it. The app owns the change and its deadline.', 'Use Enter or Space to remove and undo. Escape dismisses a confirmation without removing the item.'],
+  ['TooltipGroup', 'Overlays', 'Share the first hover delay within one set of related tools. After a hint opens, nearby hints fade in without another wait.', 'Tab to show a hint immediately. Escape dismisses it without moving focus.'],
+  ['GestureCarousel', 'Data display', 'Drag a slide slowly or flick it to carry the release velocity into the next slide. The first and last slides resist pulling past the edge.', 'Use the arrow keys to step through slides, Home or End to jump, and Escape to cancel a drag.'],
+  ['InPlace', 'Overlays', 'Swap a view for a short editor in the same space. Keep draft changes separate until the user saves.', 'Open the editor with Enter. Tab through its controls. Cancel or Escape returns to the original view.'],
+  ['DrillDown', 'Navigation', 'Explore a local hierarchy one level at a time. The breadcrumb shows where you are and lets you return to any ancestor.', 'Use Tab and Enter to open a row. Activate a breadcrumb to return to the corresponding level.'],
   ['Button', 'Actions', 'Trigger a single action. Reserve the filled style for the primary choice.', 'Tab to a button. Enter or Space activates it. Disabled buttons are skipped.'],
   ['ActionMenu', 'Actions', 'Offer a short list of related actions without giving each its own button.', 'Enter opens the list. Use Tab or ↑ and ↓ to move. Escape dismisses and returns focus.'],
   ['Dropdown', 'Overlays', 'Group related controls in a floating panel. Unlike an action menu, the panel stays open while you change options.', 'Enter or Space toggles the panel. Tab to a checkbox and press Space to toggle it. Apply closes the panel. Escape returns focus to the trigger.'],
@@ -30,7 +36,7 @@ const entries = [
   ['RadioGroup', 'Forms', 'Show mutually exclusive choices together under one visible legend.', 'Tab enters the group. Arrow keys move the selection, skipping disabled choices.'],
   ['Switch', 'Forms', 'Change a setting immediately. Keep the label stable across both states.', 'Tab to focus the switch. Space toggles it without submitting a form.'],
   ['Slider', 'Forms', 'Adjust a number within a range. The label and current value stay visible as the thumb moves.', 'Use arrow keys to change the value by one step. Home and End jump to the limits.'],
-  ['Dialog', 'Overlays', 'Ask for a decision in a focused modal. Keep the dialog mounted while switching its open state.', 'Tab stays inside the open dialog. Escape or Close dismisses it and restores focus.'],
+  ['Dialog', 'Overlays', 'Ask for a decision in a focused modal. Keep the dialog mounted while switching its open state. For a bottom sheet on phones, use placement="adaptive" and closeIcon as in the InPlace example.', 'Tab stays inside the open dialog. Escape or Close dismisses it and restores focus.'],
   ['Drawer', 'Overlays', 'Show supporting details without navigating away from the current view.', 'Enter opens the drawer. Tab stays inside; Escape closes it and returns focus.'],
   ['Tooltip', 'Overlays', 'Offer a short optional explanation for a labeled control. Keep essential instructions in the page itself.', 'Tab to show the tip. Press Escape to dismiss it or Tab to move away.'],
   ['Notice', 'Feedback', 'Communicate progress, results or a problem in context. Use an alert only for errors.', 'Notices are announced without moving focus. Use the state selector to try each message.'],

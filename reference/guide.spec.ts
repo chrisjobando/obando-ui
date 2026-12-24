@@ -98,6 +98,66 @@ test('Accordion keeps only the selected answer available and Tooltip dismisses w
   await expect(trigger).toBeFocused();
 });
 
+test('RecoveryAction checks a lost acknowledgment without placing another hold', async ({ page }) => {
+  await page.clock.install();
+  await page.goto(`${url}#RecoveryAction`);
+  const demo = page.locator('.example');
+  await demo.getByRole('button', { name: 'Lost acknowledgment' }).click();
+  await demo.getByRole('button', { name: 'Place hold' }).press('Enter');
+  await page.clock.fastForward(1600);
+  await expect(demo.getByRole('button', { name: 'Retry' })).toHaveCount(0);
+  await demo.getByRole('button', { name: 'Check status' }).press('Enter');
+  await page.clock.fastForward(1100);
+  await expect(demo).toContainText('The library confirmed your hold');
+  await expect(demo).toContainText('Hold attempts: 1');
+});
+
+test('InPlace and adaptive Dialog preserve the saved reminder when cancelled', async ({ page }) => {
+  await page.goto(`${url}#InPlace`);
+  const demo = page.locator('.example');
+  const edit = demo.getByRole('button', { name: 'Edit reminder' });
+  await edit.press('Enter');
+  await demo.getByRole('radio', { name: '3 days before' }).check();
+  await page.keyboard.press('Escape');
+  await expect(edit).toBeFocused();
+  await expect(demo.getByRole('status')).toContainText('1 day before');
+  await demo.getByRole('radio', { name: 'Dialog' }).check();
+  await edit.press('Enter');
+  const dialog = demo.getByRole('dialog', { name: 'Edit reminder' });
+  await expect(dialog.getByRole('radio', { name: '1 day before' })).toBeChecked();
+  await dialog.getByRole('button', { name: 'Close' }).press('Enter');
+  await expect(edit).toBeFocused();
+});
+
+test('GestureCarousel aligns the active slide with arrow and external controls in RTL', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`${url}#GestureCarousel`);
+  const demo = page.locator('.example');
+  await demo.evaluate(el => el.dir = 'rtl');
+  const slider = demo.getByRole('slider', { name: 'Featured books' });
+  await slider.press('ArrowLeft');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Treasure Island');
+  await expect(slider.getByText('Treasure Island')).toBeInViewport();
+  await demo.getByRole('button', { name: 'Next' }).click();
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Little Women');
+  await expect(slider.getByText('Little Women')).toBeInViewport();
+  await slider.evaluate(el => el.dir = 'ltr');
+  await slider.press('ArrowLeft');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Treasure Island');
+  await expect(slider.getByText('Treasure Island')).toBeInViewport();
+});
+
+test('DrillDown restores the correct row when skipping an ancestor', async ({ page }) => {
+  await page.goto(`${url}#DrillDown`);
+  const demo = page.locator('.example');
+  const shelf = demo.getByRole('button', { name: 'Mystery' });
+  await shelf.press('Enter');
+  await demo.getByRole('button', { name: 'The Moonstone' }).press('Enter');
+  await expect(demo).toContainText('Bookmark: page 57');
+  await demo.getByRole('button', { name: 'Library' }).press('Enter');
+  await expect(shelf).toBeFocused();
+});
+
 test('ReorderableList keeps focus and preserves the bound records when moved', async ({ page }) => {
   await page.goto(`${url}#ReorderableList`);
   const example = page.locator('.example');

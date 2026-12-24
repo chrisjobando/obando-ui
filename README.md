@@ -1,6 +1,6 @@
 # Obando UI
 
-Obando UI is the component library for the **Obando Design System**. It includes standalone CSS and 30 optional, typed Svelte 5 components for navigation, forms, actions, overlays and feedback. The stylesheet supports light and dark modes, responsive layouts and two locally hosted fonts. You don't need SvelteKit, Tailwind or a theme provider.
+Obando UI is the component library for the **Obando Design System**. It includes standalone CSS and 36 optional, typed Svelte 5 components for navigation, forms, actions, overlays and feedback. The stylesheet supports light and dark modes, responsive layouts and two locally hosted fonts. You don't need SvelteKit, Tailwind or a theme provider.
 
 **[Open the interactive guide](https://ui.chrisobando.dev/)** · [Companion app: project-starter](https://github.com/chrisjobando/project-starter) · [Contributing](CONTRIBUTING.md)
 
@@ -30,7 +30,7 @@ Open `guide.html` for the component reference or `style-lab.html` for the design
 Import `@chrisjobando/obando-ui/brand/glasses.svg` for the adaptive logo. It follows the embedding page's CSS `color-scheme`. For a fixed background, use one of these SVGs instead:
 
 ```js
-import lightLogo from '@chrisjobando/obando-ui/brand/glasses-light.svg'; // Garnet, original blue lenses
+import lightLogo from '@chrisjobando/obando-ui/brand/glasses-light.svg'; // Ink violet rims, Pewter wire, blue lenses
 import darkLogo from '@chrisjobando/obando-ui/brand/glasses-dark.svg';   // Gold, smoke lenses
 ```
 
@@ -54,17 +54,17 @@ Copy `style.css`, `ibm-plex-sans.woff2` and `outfit.woff2` from `dist/` into a d
 
 ### Local package archive
 
-Obando UI isn't published to npm. [Download and verify a release archive](docs/releasing.md#verify-and-install-the-archive) or run these commands in the **library** checkout after installing dependencies. Use the version from [package.json](package.json) (shown for `0.5.2`):
+Obando UI isn't published to npm. [Download and verify a release archive](docs/releasing.md#verify-and-install-the-archive) or run these commands in the **library** checkout after installing dependencies. Use the version from [package.json](package.json) (shown for `0.6.0`):
 
 ```sh
-pnpm pack --out obando-ui-0.5.2.tgz
-pnpm verify:pack obando-ui-0.5.2.tgz
+pnpm pack --out obando-ui-0.6.0.tgz
+pnpm verify:pack obando-ui-0.6.0.tgz
 ```
 
 Packing rebuilds `dist/` but doesn't include `guide.html`. If you already have the matching `.tgz` from [project-starter](https://github.com/chrisjobando/project-starter/tree/main/vendor), skip packing. Copy the archive into your **app's** `vendor/` directory and run this from the app root:
 
 ```sh
-pnpm add ./vendor/obando-ui-0.5.2.tgz
+pnpm add ./vendor/obando-ui-0.6.0.tgz
 ```
 
 Keep the archive with the app so other checkouts can install it. Import the stylesheet once in your root layout or bundler entry:
@@ -94,20 +94,36 @@ With Svelte `^5.57.1` and the stylesheet loaded, import components from `@chrisj
 
 Run `pnpm lab:dev` and open `http://127.0.0.1:4187/lab.html` to try Obando UI without changing the library defaults. `pnpm build` also generates `style-lab.html`, a standalone offline copy beside the component reference. To build just the playground, use `pnpm lab:build`.
 
-The header features **Showcase**, **Navigation** and **Motion**. **More** lists **Dropdown**, **Feedback**, **Interaction studio**, **Reference**, **Style lab**, **Surface studio**, **Test bench**, **Turn alerts** and **Typography** alphabetically. The dropdown shows the active studio name when one of these is open. All views are available offline.
-
-Open **More → Test bench** (`style-lab.html#test-bench`) to try four independent examples. **Reset all examples** restores the starting data without changing your theme or saved comparisons.
+Open **Extras → Test bench** (`style-lab.html#test-bench`) to try four independent examples. **Reset all examples** restores the starting data without changing your theme or saved comparisons.
 
 - [ReorderableList](lab/ShortlistStudy.svelte): use `itemContent(item, index)` for status and actions alongside the grip. Keep `label` short for move buttons and announcements. The app manages focus after removing an item.
 - [Accordion](lab/ValidationStudy.svelte): submit the empty form with the section closed. The form validates, sets `open` to the invalid section ID, then waits for `tick()` before focusing the field. Keep native `<details>` for independent disclosures that don't need controlled expansion.
 - [Select](lab/SelectStudy.svelte): repeat an add command, then choose an unavailable game to see the last successful choice restored.
 - [Dropdown](lab/StickyStudy.svelte): keep the trigger and sticky bar in the same local stacking context. Use `bind:open` to raise the trigger's container above the bar only while expanded. Raising the panel alone cannot move it above a sibling of its parent stacking context.
 
-Open **More → Dropdown** (`style-lab.html#dropdown`) to filter a reading list. Check **Available** and **Favorites** together, then **Apply** to see the matching books. **Clear all** clears the draft choices. Escape or clicking outside discards unapplied edits in this example. Turn on **Slow motion** to watch the chevron reverse when you toggle the panel.
+**Extras → Light mode logo** (`#logo`) compares the previous Garnet mark with the approved Ink violet rims (`#60398e`) and Pewter wire (`#858296`). Adjusting colors affects the preview only. The dark logo is unchanged.
 
-Open **More → Turn alerts** (`style-lab.html#turn-alerts`) to try two independent `Switch` controls inside a `Dropdown`. Each change takes effect immediately without closing the panel. Enable turn sound to hear a sample, then choose **Simulate turn** to replay it. Browser alerts are simulated on the page without requesting notification permission.
+All six approved interaction studies are under **Extras**. They use local Comic Desk samples. The honeycomb behind them scrolls at quarter speed, or with the page when reduced motion is enabled. **Reset** or leaving a study clears its trial, not your Style lab settings or favorites. Nothing is sent or scheduled.
 
-Open **Showcase** (`http://127.0.0.1:4187/lab.html#showcase` or `style-lab.html#showcase`) to use one sample app at a time. Use the app picker to switch between MC Deck Builder, PokeDrafter, Comic Desk, Update Hub and Session settings. Each app starts fresh when selected. **Dark mode** changes the theme without resetting your work. **Full screen** hides the browser chrome where supported; press Escape to exit. **Playground** returns to the Style lab without replacing your comparison or favorites.
+In **Extras → Undo or confirm?** (`#undo`), the approved **Lift** motion fades the row and moves it up 8px as the gap closes over 240 ms. Undo within ten seconds, or wait and add it back. **Confirm first** uses the same motion after confirmation. **Slow motion** plays removal and restoration at quarter speed without extending the ten-second window.
+
+Open **Extras → Feedback and recovery** (`#recovery`) to send a recommendation. **Rejected** offers a retry. **Unconfirmed** checks the original delivery without increasing the attempt count.
+
+Open **Extras → Gesture physics** (`#gestures`) to try the approved combination of **Release velocity** and **Edge resistance**. Flick a cover or drag past an edge. **Reset** turns both back on.
+
+Open **Extras → Progressive disclosure** (`#disclosure`) to try both approved editors. **In place** swaps the list and reminder editor inside the same panel. **Adaptive sheet** opens at the bottom on phones and in the center on larger screens. Both use the **Advanced settings** accordion and return focus to the edited row.
+
+Open **Extras → Semantic zoom** (`#zoom`) to try the approved **Drill-down** with 220 ms transitions in both directions. Find **Signal / Noise** under **Northstar Press**, then use the breadcrumbs to return. **Density** and **Original tabs** remain available for comparison.
+
+Open **Extras → Tooltips** (`#tooltips`) to try the approved **Shared delay**. Hover for 500 ms, then move to a neighbor within 350 ms. The next hint fades in immediately over 80 ms without moving. Tab or tap for an immediate hint.
+
+**Extras** also contains **Dropdown**, **Feedback**, **Interaction studio**, **Motion**, **Navigation**, **Reference**, **Showcase**, **Style lab** (`#styles`), **Surface studio**, **Test bench**, **Turn alerts** and **Typography**. Their existing links still work offline.
+
+Open **Extras → Dropdown** (`style-lab.html#dropdown`) to filter a reading list. Check **Available** and **Favorites** together, then **Apply** to see the matching books. **Clear all** clears the draft choices. Escape or clicking outside discards unapplied edits in this example. Turn on **Slow motion** to watch the chevron reverse when you toggle the panel.
+
+Open **Extras → Turn alerts** (`style-lab.html#turn-alerts`) to try two independent `Switch` controls inside a `Dropdown`. Each change takes effect immediately without closing the panel. Enable turn sound to hear a sample, then choose **Simulate turn** to replay it. Browser alerts are simulated on the page without requesting notification permission.
+
+Open **Extras → Showcase** (`http://127.0.0.1:4187/lab.html#showcase` or `style-lab.html#showcase`) to use one sample app at a time. Use the app picker to switch between MC Deck Builder, PokeDrafter, Comic Desk, Update Hub and Session settings. Each app starts fresh when selected. **Dark mode** changes the theme without resetting your work. **Full screen** hides the browser chrome where supported; press Escape to exit. **Playground** returns to the Style lab without replacing your comparison or favorites.
 
 In **Style lab**, compare two independently styled previews of the component gallery, MC Deck Builder, PokeDrafter, Comic Desk or Update Hub. These are representative workflows with synthetic data, not connected copies of those apps. Deck edits, draft picks, comic actions and update approvals affect only the playground; they never access accounts, files, devices or application services.
 
@@ -125,11 +141,11 @@ Scroll **inside** either preview, or focus its frame and use the arrow or Page D
 
 ### Navigation review
 
-Open **Navigation** (`style-lab.html#navigation`) to try the four packaged navigation components in Reading Room. Choose **TopNav**, **BottomNav**, **SideNav** or **NavDrawer** under **Navigation type**. TopNav and BottomNav use a tapered underline; SideNav and NavDrawer use a moving row highlight. Hover to preview a destination, then select it to change pages. Each layout keeps the current page and reading preferences. **Menu** opens NavDrawer inside Reading Room, leaving the playground controls accessible. Use Back and Forward to revisit pages.
+Open **Extras → Navigation** (`style-lab.html#navigation`) to try the four packaged navigation components in Reading Room. Choose **TopNav**, **BottomNav**, **SideNav** or **NavDrawer** under **Navigation type**. TopNav and BottomNav use a tapered underline; SideNav and NavDrawer use a moving row highlight. Hover to preview a destination, then select it to change pages. Each layout keeps the current page and reading preferences. **Menu** opens NavDrawer inside Reading Room, leaving the playground controls accessible. Use Back and Forward to revisit pages.
 
 ### Momentum and motion
 
-Open **Motion** (`style-lab.html#motion`) to compare **Solid** and **Momentum**, starting with **Accordion**. Choose a demo from the alphabetical sidebar, or scroll the same list horizontally on smaller screens. Try either sample to update both, or choose **Play both**. Each example keeps its own state.
+Open **Extras → Motion** (`style-lab.html#motion`) to compare **Solid** and **Momentum**, starting with **Accordion**. Choose a demo from the alphabetical sidebar, or scroll the same list horizontally on smaller screens. Try either sample to update both, or choose **Play both**. Each example keeps its own state.
 
 The examples are Accordion, Button, Carousel, Checkbox, Drag and drop, Drawer, Dropdown, Indicator, NavDrawer, Pagination, RadioGroup, Selectable cards, SideNav, Slider & Meter, Stepper, Switch, TabGroup, Text field and Tooltip. In Drag and drop, drag a book by its grip, use the up and down buttons, or focus the grip and press the arrow keys.
 
@@ -139,7 +155,7 @@ In TabGroup, try **Books → Lists** and then **Books → Notes**. Longer jumps 
 
 ### Interaction studio
 
-Choose **More → Interaction studio** or go to `http://127.0.0.1:4187/lab.html#interactions`. Hold a button, open the dropdown, or toggle a selection and move away to compare momentary and persistent press states. **Reset controls** starts the exercise over without touching saved favorites.
+Choose **Extras → Interaction studio** or go to `http://127.0.0.1:4187/lab.html#interactions`. Hold a button, open the dropdown, or toggle a selection and move away to compare momentary and persistent press states. **Reset controls** starts the exercise over without touching saved favorites.
 
 Raised buttons and menu items show a crisp 2px inset while pressed. Selected tabs keep the 2px inset after release. Checkboxes, switches and radio buttons use a lighter 1px inset when selected, with no blur.
 
@@ -149,7 +165,7 @@ The sliding segment uses the full accent in both themes, with dark lettering ove
 
 ### Surface studio
 
-Choose **More → Surface studio** or go to `http://127.0.0.1:4187/lab.html#surfaces`. **Layered**, a muted 1px edge, matches the guide. Compare it with **Balanced** (2px with a slight offset) and **Dimensional** (3px accent edge). Change **Accent**, toggle **Dark mode**, or drag **Container dots** between 0% and 4% to compare textures.
+Choose **Extras → Surface studio** or go to `http://127.0.0.1:4187/lab.html#surfaces`. **Layered**, a muted 1px edge, matches the guide. Compare it with **Balanced** (2px with a slight offset) and **Dimensional** (3px accent edge). Change **Accent**, toggle **Dark mode**, or drag **Container dots** between 0% and 4% to compare textures.
 
 Open **Series** to inspect the dropdown, **Edit card** for a dialog, and **Details** for a drawer. Saving a title updates the sample card and notification in that column only. Dismiss or restore the notification to compare it against the container. **Reset samples** restores all three reading queues without changing the palette, texture, or saved Style lab favorites. Sample edits last only while this studio is open.
 
@@ -174,6 +190,17 @@ Under **Reference → Feedback**, **Subtle lift** is the dialog baseline. The di
 **Notice** shows all five states. Each uses a 2px leading edge and a 6% background tint: the accent for info, loading and empty, green for success, and red for errors. The message stays in the regular text color.
 
 ## Component contracts
+
+### Opt-in interactions in 0.6.0
+
+Import these components from `@chrisjobando/obando-ui/svelte` with `style.css` loaded. Existing `Button`, `Carousel`, standalone `Tooltip` and `Dialog` usages do not need to change. The linked examples run in the locally built `guide.html` and use simulated data.
+
+- [RecoveryAction](reference/examples/RecoveryAction.svelte): supply `phase`, `label`, `onaction`, `oncheck` and the status message as children. Set `pending` or `checking` immediately when starting work. After a known rejection, `rejected` offers **Retry** via `onaction`. If delivery is uncertain, use `unconfirmed`: **Check status** invokes only `oncheck`. Keep the request identity in your app. Offer `oncancel` only when the operation can be stopped; report `cancelled` only once cancellation is effective. Use `success` for confirmed completion.
+- [UndoAction](reference/examples/UndoAction.svelte): supply `phase`, `deadline` (Unix milliseconds), `onremove`, `onundo`, `onexpire` and `onaddback`. Move from `ready` to `grace` with a future deadline only when you can reverse the operation. Recheck the deadline before restoring. Expiry notifies the app, not a server; use `expired` to offer adding the item back. For confirmation instead, provide a `confirmation` snippet and set `confirmed` after removal. `restored` makes removal available again. Use `transition:lift` on keyed rows for the reversible 240 ms movement.
+- [GestureCarousel](reference/examples/GestureCarousel.svelte): supply `label`, `slides` with unique `id` and `label`, a `slide(item, index)` snippet and zero-based `bind:index`. `momentum` and `resistance` both default to `true` on this component. Provide non-drag controls. Keep the default group role for interactive slides, or use `role="slider"` for purely visual content.
+- [TooltipGroup](reference/examples/TooltipGroup.svelte): wrap related `Tooltip` controls in one group. The first hover waits 500 ms. For 350 ms after leaving a visible hint the next hover starts an 80 ms fade without another delay. Set `warmDelay` in milliseconds to add a pause. Focus and tap are immediate. For an icon, supply a noninteractive `content` snippet and an accessible `label`; pass `onclick` and `pressed` for toggle actions.
+- [InPlace](reference/examples/InPlace.svelte): use `bind:open`, a `list(show)` snippet and an `editor(close)` snippet. Pass `event.currentTarget` to `show` for focus return. Keep a draft in your app and apply it only on save. For an overlay instead, use `<Dialog placement="adaptive" closeIcon>`: a centered modal becomes a bottom sheet at 40rem and below. `closeIcon` retains the accessible name **Close**. Use `ob-dialog-actions` for right-aligned Cancel and Save buttons.
+- [DrillDown](reference/examples/DrillDown.svelte): pass a breadcrumb `label`, a nonempty `path` of `{ id, label }` entries from root to current level, and `onnavigate(index)` to truncate the path. Mark each child trigger with `data-drill-id={child.id}` so returning to a parent restores focus. The application renders the current level and owns the hierarchy. Use links instead when each level needs a URL.
 
 ### Choose navigation by purpose
 
@@ -368,11 +395,11 @@ pnpm test:visual # Windows only
 
 `check:pack` builds `dist` through `prepack`, creates `obando-ui.tgz` and checks the files inside it. To check an existing archive without rebuilding, run `pnpm verify:pack path/to/archive.tgz` from the same checkout. The remaining checks reuse `dist`, so start with `check:pack` after changing the library.
 
-`test:guide` runs the offline guide interaction tests and axe scans of all 30 component examples on light desktop and dark mobile, including the open action menu, dropdown, dialog and drawer. On Linux, add `--with-deps` to the Playwright install command to install system dependencies.
+`test:guide` runs the offline guide interaction tests and axe scans of all component examples on light desktop and dark mobile, including the open action menu, dropdown, dialog and drawer. On Linux, add `--with-deps` to the Playwright install command to install system dependencies.
 
 Run `test:visual` **on Windows** with Playwright's bundled Chromium, as in CI. It compares each example (overlays open) with checked-in light and dark screenshots at desktop and mobile widths. For an intentional change, run `pnpm test:visual --update-snapshots=changed`, review the changed PNGs under `reference/examples.spec.ts-snapshots`, then rerun without the update flag. Don't generate baselines on another OS.
 
-To review a pull request without building locally, open its **Library CI** run in GitHub Actions. Under **Artifacts**, download **obando-ui-guide**, unzip it and open `guide.html` in a browser. The guide runs offline. The Chromium suite checks all 30 component examples in that same file.
+To review a pull request without building locally, open its **Library CI** run in GitHub Actions. Under **Artifacts**, download **obando-ui-guide**, unzip it and open `guide.html` in a browser. The guide runs offline. The Chromium suite checks all component examples in that same file.
 
 For browser failures, unzip the **playwright-report** artifact and run `pnpm exec playwright show-report path/to/extracted-folder`. Open the failing test for the axe rule and affected element or the expected, actual and diff images.
 

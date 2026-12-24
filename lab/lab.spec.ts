@@ -6,6 +6,17 @@ import { STORAGE_KEY } from './model';
 const url = pathToFileURL(resolve('style-lab.html')).href;
 test.use({ channel: process.env.PLAYWRIGHT_CHANNEL, offline: true });
 
+function activeExtra(page: Page) {
+  return page.getByRole('navigation', { name: 'Playground' }).locator('a[aria-current=page]');
+}
+
+async function chooseExtra(page: Page, hash: string) {
+  const nav = page.getByRole('navigation', { name: 'Playground' });
+  await nav.getByRole('button', { name: 'Extras' }).click();
+  await nav.locator(`a[href="${hash}"]`).click();
+  await expect(page).toHaveURL(url + hash);
+}
+
 async function showControl(page: Page, name: string) {
   const control = page.getByLabel(name, { exact: true });
   if (!await control.isVisible()) {
@@ -15,14 +26,14 @@ async function showControl(page: Page, name: string) {
 }
 
 test('both previews and the interaction studio use one set of controls', async ({ page }) => {
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   await expect(page.getByRole('switch', { name: 'Earlier explorations' })).toHaveCount(0);
   await expect(page.getByLabel(/^Interaction [AB]$/)).toHaveCount(0);
   await expect(page.getByLabel('Saved baseline')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Compare interactions' })).toHaveCount(0);
   await page.getByLabel('Scene', { exact: true }).selectOption('draft');
   await expect(page.getByRole('button', { name: 'Shortlist', exact: true })).toHaveCount(2);
-  await page.getByRole('combobox', { name: 'More studios' }).selectOption('#interactions');
+  await chooseExtra(page, '#interactions');
   await expect(page.getByRole('button', { name: 'Apply preset' })).toHaveCount(1);
   await expect(page.getByRole('switch', { name: 'Earlier explorations' })).toHaveCount(0);
 });
@@ -37,7 +48,7 @@ test('saved v4 comparisons and favorites retain appearance without restoring ret
     configs: { A: config, B: { ...config, interaction: 'hybrid', speed: 40 } },
     favorites: [{ id: 'old', name: 'Ocean', scene: 'updates', theme: 'light', config: { ...config, interaction: 'ring' } }]
   });
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   await page.evaluate(([key, data]) => localStorage.setItem(key, data), [STORAGE_KEY, saved]);
   await page.reload();
   await expect(page.getByLabel('Grid speed B')).toHaveValue('40');
@@ -61,7 +72,7 @@ test('all sample workflows render offline in both comparisons', async ({ page })
     if (/^https?:/.test(request.url())) errors.push(request.url());
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   for (const [value, name] of [
     ['components', 'Components'],
     ['deck', 'MC Deck Builder'],
@@ -90,10 +101,10 @@ test('all sample workflows render offline in both comparisons', async ({ page })
 });
 
 test('showcase fills the browser, switches apps independently and returns to the same comparison', async ({ page }) => {
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   const search = page.getByRole('region', { name: 'Exploration A' }).getByLabel('Search cards');
   await search.fill('Justice');
-  await page.getByRole('link', { name: 'Showcase' }).click();
+  await chooseExtra(page, '#showcase');
   const app = page.getByRole('region', { name: 'App preview' });
   const picker = page.getByLabel('Sample app');
   await expect(app.getByLabel('Search cards')).toHaveValue('');
@@ -321,7 +332,7 @@ test('session validation brings the invalid field and error back into the previe
 
 test('surface studies share the palette and texture but keep edits and notifications independent', async ({ page }) => {
   await page.goto(`${url}#surfaces`);
-  await expect(page.getByRole('combobox', { name: 'More studios' })).toHaveValue('#surfaces');
+  await expect(activeExtra(page)).toHaveAttribute('href', '#surfaces');
   const layered = page.getByRole('region', { name: 'Layered' });
   const balanced = page.getByRole('region', { name: 'Balanced' });
   const dimensional = page.getByRole('region', { name: 'Dimensional' });
@@ -377,10 +388,10 @@ test('surface studies share the palette and texture but keep edits and notificat
 
 test('surface studio supports narrow screens, dark overlays and back navigation', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   const field = page.getByRole('region', { name: 'Exploration A' }).getByLabel('Search cards');
   await field.fill('Justice');
-  await page.getByRole('combobox', { name: 'More studios' }).selectOption('#surfaces');
+  await chooseExtra(page, '#surfaces');
   await page.getByRole('banner').getByLabel('Dark mode').check();
   const panel = page.getByRole('region', { name: 'Dimensional' });
   await panel.getByRole('button', { name: 'Edit card' }).click();
@@ -522,46 +533,42 @@ test('type and spacing controls affect only the selected reading sample and rese
   await expect(notes).toHaveCSS('font-weight', '400');
 });
 
-test('featured links and More work offline on narrow screens without replacing a saved comparison', async ({ page }) => {
+test('experiments and Extras work offline on narrow screens without replacing a saved comparison', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', request => { if (/^https?:/.test(request.url())) errors.push(request.url()); });
   await page.setViewportSize({ width: 320, height: 740 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   await page.getByRole('banner').getByLabel('Dark mode').check();
   await page.getByLabel('Favorite name A').fill('Reading room');
   await page.getByRole('button', { name: 'Save favorite A' }).click();
   const saved = await page.evaluate(key => localStorage.getItem(key), STORAGE_KEY);
   expect(saved).toContain('Reading room');
-  const more = page.getByRole('combobox', { name: 'More studios' });
-  await expect(more.locator('option')).toHaveText(['More', 'Dropdown', 'Feedback', 'Interaction studio', 'Reference', 'Style lab', 'Surface studio', 'Test bench', 'Turn alerts', 'Typography']);
   const indicator = page.getByRole('navigation', { name: 'Playground' });
-  await expect(indicator.getByRole('link')).toHaveText(['Showcase', 'Navigation', 'Motion']);
-  const selectedOffset = () => indicator.evaluate(el => {
-    const active = el.querySelector('[aria-current="page"]')!;
-    const marker = new DOMMatrixReadOnly(getComputedStyle(el, '::before').transform);
-    return Math.abs(marker.m41 - (active.getBoundingClientRect().left - el.firstElementChild!.getBoundingClientRect().left));
-  });
-  for (const hash of ['surfaces', 'navigation', 'motion', 'dropdown', 'test-bench', 'turn-alerts', 'feedback', 'typography', 'reference']) {
-    if (hash !== 'navigation' && hash !== 'motion') {
-      await more.selectOption(`#${hash}`);
-      await expect(more).toHaveAttribute('aria-current', 'page');
-    } else {
-      const link = page.locator(`.lab-nav a[href="#${hash}"]`);
-      await link.click();
-      await expect(link).toHaveAttribute('aria-current', 'page');
-    }
-    await expect(page).toHaveURL(`${url}#${hash}`);
-    await expect.poll(selectedOffset).toBeLessThan(1);
+  const extras = indicator.getByRole('button', { name: 'Extras' });
+  await expect(indicator.getByRole('link')).toHaveCount(0);
+  await extras.press('Enter');
+  await expect(indicator.getByRole('link')).toHaveText(['Feedback and recovery', 'Gesture physics', 'Light mode logo', 'Progressive disclosure', 'Semantic zoom', 'Tooltips', 'Undo or confirm?', 'Dropdown', 'Feedback', 'Interaction studio', 'Motion', 'Navigation', 'Reference', 'Showcase', 'Style lab', 'Surface studio', 'Test bench', 'Turn alerts', 'Typography']);
+  await page.keyboard.press('Tab');
+  await expect(indicator.getByRole('link').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(extras).toBeFocused();
+  await chooseExtra(page, '#logo');
+  await expect(page.getByRole('button', { name: 'Indigo' })).toBeVisible();
+  for (const hash of ['undo', 'zoom', 'disclosure', 'gestures', 'tooltips', 'recovery', 'surfaces', 'navigation', 'motion', 'dropdown', 'test-bench', 'turn-alerts', 'feedback', 'typography', 'reference']) {
+    await chooseExtra(page, `#${hash}`);
+    await expect(extras).toHaveAttribute('aria-expanded', 'false');
+    await expect(activeExtra(page)).toHaveAttribute('href', `#${hash}`);
     await expect(page.getByRole('main').getByRole('heading', { level: 2 }).first()).toBeVisible();
     await expect(page.getByRole('switch', { name: 'Earlier explorations' })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(page.getByRole('banner').getByLabel('Dark mode')).toBeChecked();
   }
   await page.goBack();
-  await expect(more).toHaveValue('#typography');
-  await more.selectOption('#styles');
+  await expect(activeExtra(page)).toHaveAttribute('href', '#typography');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await chooseExtra(page, '#styles');
   await expect(page.getByRole('button', { name: 'Load Reading room into A' })).toBeVisible();
   expect(await page.evaluate(key => localStorage.getItem(key), STORAGE_KEY)).toBe(saved);
   expect(errors).toEqual([]);
@@ -652,6 +659,411 @@ test('test bench keeps Dropdown controls clickable over the sticky comparison ba
   await page.keyboard.press('Escape');
   await expect(filters).toBeFocused();
   await expect(filters).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('light logo previews reset to the approved colors without changing the comparison', async ({ page }) => {
+  await page.goto(`${url}#logo`);
+  const main = page.getByRole('main', { name: 'Light mode logo' });
+  const original = main.getByRole('img', { name: 'Previous · Garnet' });
+  const src = await original.getAttribute('src');
+  await main.getByRole('button', { name: 'Indigo' }).click();
+  await expect(main.getByLabel('Rims')).toHaveValue('#394895');
+  await expect(main.getByRole('img', { name: 'Indigo' })).toBeVisible();
+  await expect(original).toHaveAttribute('src', src!);
+  await main.getByRole('button', { name: 'Reset', exact: true }).click();
+  await expect(main.getByRole('button', { name: 'Ink violet' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(main.getByRole('button', { name: 'Pewter' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('playground opens the approved Undo study and scrolls the honeycomb at quarter speed', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 440 });
+  await page.goto(url);
+  await expect(activeExtra(page)).toHaveAttribute('href', '#undo');
+  await expect(page.getByRole('button', { name: 'Lift', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+  const grid = page.locator('.experiment-grid');
+  await expect(grid).toHaveCSS('background-image', /url\(/);
+  await page.evaluate(() => window.scrollTo(0, 120));
+  await expect(grid).toHaveCSS('background-position-y', '90px');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(grid).toHaveCSS('background-position-y', '0px');
+});
+
+test('Recovery in Extras separates retry from checking an unknown outcome', async ({ page }) => {
+  await page.clock.install();
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(`${url}#recovery`);
+  await expect(activeExtra(page)).toHaveAttribute('href', '#recovery');
+  const main = page.getByRole('main', { name: 'Feedback and recovery' });
+  const button = (name: string) => main.getByRole('button', { name, exact: true });
+  await button('Rejected').click();
+  await page.evaluate(() => document.fonts.ready);
+  const primary = await button('Send recommendation').boundingBox();
+  const notice = await main.getByRole('status').boundingBox();
+  await button('Send recommendation').press('Enter');
+  await expect(main.getByRole('button', { name: /Sending/ })).toBeDisabled();
+  const secondary = await button('Cancel').boundingBox();
+  expect(await main.getByRole('button', { name: /Sending/ }).boundingBox()).toEqual(primary);
+  await page.clock.fastForward(1600);
+  await expect(button('Retry')).toBeFocused();
+  expect(await button('Retry').boundingBox()).toEqual(primary);
+  expect(await main.getByRole('alert').boundingBox()).toEqual(notice);
+  await button('Retry').click();
+  await page.clock.fastForward(1600);
+  await expect(main).toContainText('Recommendation sent to Mara');
+  await expect(main).toContainText('Send attempts: 2');
+  await button('Unconfirmed').click();
+  await button('Send recommendation').click();
+  await page.clock.fastForward(1600);
+  await expect(button('Retry')).toHaveCount(0);
+  await button('Check status').click();
+  expect(await button('Stop checking').boundingBox()).toEqual(secondary);
+  await button('Stop checking').click();
+  await button('Check status').click();
+  await page.clock.fastForward(1100);
+  await expect(main).toContainText('No second send');
+  await expect(main).toContainText('Send attempts: 1');
+  expect(await button('Sent').boundingBox()).toEqual(primary);
+  expect(await main.getByRole('status').boundingBox()).toEqual(notice);
+  await button('Reset').click();
+  await button('Send recommendation').click();
+  await button('Reset').click();
+  await page.clock.fastForward(1600);
+  await expect(button('Send recommendation')).toBeEnabled();
+  await expect(main).toContainText('Send attempts: 0');
+});
+
+test('cancelling a send does not consume the simulated rejection', async ({ page }) => {
+  await page.clock.install();
+  await page.goto(`${url}#recovery`);
+  const main = page.getByRole('main');
+  const send = main.getByRole('button', { name: 'Send recommendation' });
+  await main.getByRole('button', { name: 'Rejected' }).click();
+  await send.click();
+  await main.getByRole('button', { name: 'Cancel' }).click();
+  await expect(main).toContainText('Nothing was sent');
+  await send.click();
+  await page.clock.fastForward(1600);
+  await expect(main.getByRole('alert')).toContainText('safe to retry');
+  await main.getByRole('button', { name: 'Retry' }).click();
+  await page.clock.fastForward(1600);
+  await expect(main).toContainText('Recommendation sent to Mara');
+});
+
+test('Undo restores the reading list before expiry and confirmation waits for approval', async ({ page }) => {
+  await page.clock.install();
+  await page.goto(`${url}#undo`);
+  await expect(page.getByRole('main', { name: 'Undo or confirm?' })).toBeVisible();
+  const list = page.getByRole('list', { name: 'Weekend reading' });
+  const remove = page.getByRole('button', { name: 'Remove from list' });
+  await remove.click();
+  await expect(list).not.toContainText('The Last Orbit');
+  await page.getByRole('button', { name: 'Undo', exact: true }).press('Enter');
+  await expect(list).toContainText('The Last Orbit');
+  await expect.poll(() => list.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+  const slow = page.getByRole('switch', { name: 'Slow motion' });
+  await slow.check();
+  await remove.click();
+  await expect.poll(() => list.evaluate(el => el.getAnimations({ subtree: true })
+    .some(animation => animation.effect?.getTiming().duration === 960))).toBe(true);
+  await page.clock.fastForward(11000);
+  await expect(page.getByRole('status')).toContainText('Undo expired');
+  await slow.uncheck();
+  await page.getByRole('button', { name: 'Add back to list' }).click();
+  await page.getByRole('button', { name: 'Confirm first' }).click();
+  await remove.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Remove from list?' });
+  await expect(dialog).toContainText('The Last Orbit will be removed from Weekend reading');
+  await page.keyboard.press('Escape');
+  await expect(remove).toBeFocused();
+  await remove.click();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(remove).toBeFocused();
+  await expect(list).toContainText('The Last Orbit');
+  await remove.click();
+  await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(list).not.toContainText('The Last Orbit');
+});
+
+test('removal swipes the title aside before closing the gap and can reverse mid-flight', async ({ page }) => {
+  await page.goto(`${url}#undo`);
+  await page.getByRole('button', { name: 'Swipe', exact: true }).click();
+  const list = page.getByRole('list', { name: 'Weekend reading' });
+  const title = list.getByText('The Last Orbit');
+  const neighbor = list.getByText('Paper City');
+  const remove = page.getByRole('button', { name: 'Remove from list' });
+  const undo = page.getByRole('button', { name: 'Undo', exact: true });
+  await page.evaluate(() => document.fonts.ready);
+  const origin = (await title.boundingBox())!;
+  const below = (await neighbor.boundingBox())!;
+  await remove.click();
+  const sample = (progress: number) => expect.poll(() => list.evaluate((el, progress) => {
+    const motion = el.getAnimations({ subtree: true }).find(a => Number(a.effect?.getTiming().duration) > 0);
+    if (!motion) return false;
+    motion.pause();
+    motion.currentTime = Number(motion.effect!.getTiming().duration) * progress;
+    return true;
+  }, progress)).toBe(true);
+  await sample(.25);
+  expect((await title.boundingBox())!.x).toBeGreaterThan(origin.x);
+  expect((await neighbor.boundingBox())!.y).toBeCloseTo(below.y, 0);
+  await sample(.75);
+  const closing = (await neighbor.boundingBox())!;
+  expect(closing.y).toBeGreaterThan(origin.y);
+  expect(closing.y).toBeLessThan(below.y);
+  await undo.click();
+  await expect.poll(() => title.boundingBox()).toEqual(origin);
+  await expect.poll(() => neighbor.boundingBox()).toEqual(below);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await remove.click();
+  await expect(list).not.toContainText('The Last Orbit');
+  await undo.click();
+  expect(await title.boundingBox()).toEqual(origin);
+  expect(await list.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+});
+
+test('Tooltips share a short hover window, cancel stale hints and show focus immediately', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.goto(`${url}#tooltips`);
+  await expect(activeExtra(page)).toHaveAttribute('href', '#tooltips');
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  const tools = page.getByRole('group', { name: 'Issue tools' });
+  const first = tools.getByRole('button', { name: 'Favorite' });
+  const next = tools.getByRole('button', { name: 'Read later' });
+  const tip = tools.getByRole('tooltip');
+  await expect(page.getByRole('button', { name: 'Shared delay' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Short pause' }).click();
+  await first.hover();
+  await page.clock.runFor(450);
+  await expect(tip).toHaveCount(0);
+  await next.hover();
+  await page.clock.runFor(100);
+  await expect(tip).toHaveCount(0);
+  await page.clock.runFor(400);
+  await expect(tip).toHaveText('Read later');
+  await tools.getByRole('button', { name: 'Mark as read' }).hover();
+  await page.clock.runFor(60);
+  await first.hover();
+  await page.clock.runFor(119);
+  await expect(tip).toHaveCount(0);
+  await page.clock.runFor(1);
+  await expect(tip).toHaveText('Favorite');
+  await page.getByRole('heading', { level: 2 }).hover();
+  await page.clock.runFor(400);
+  await next.hover();
+  await expect(tip).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.clock.runFor(600);
+  await expect(tip).toHaveCount(0);
+  await first.focus();
+  await expect(tip).toHaveText('Favorite');
+  await expect(tip).toHaveCSS('animation-name', 'none');
+  await page.keyboard.press('Escape');
+  await expect(tip).toHaveCount(0);
+  await expect(first).toBeFocused();
+  for (const [mode, delay] of [['Shared delay', 0], ['Delay every tool', 500]] as const) {
+    await page.getByRole('button', { name: mode }).click();
+    await first.hover();
+    await page.clock.runFor(500);
+    await expect(tip).toHaveText('Favorite');
+    await next.hover();
+    if (delay) {
+      await page.clock.runFor(delay - 1);
+      await expect(tip).toHaveCount(0);
+      await page.clock.runFor(1);
+    }
+    await expect(tip).toHaveText('Read later');
+  }
+});
+
+test('shared hints stay centered and only the first hover moves vertically', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.goto(`${url}#tooltips`);
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  const tools = page.getByRole('group', { name: 'Issue tools' });
+  await page.evaluate(() => document.fonts.ready);
+  await tools.evaluate(el => el.addEventListener('animationstart', event => {
+    if (event.target instanceof HTMLElement) event.target.getAnimations().forEach(animation => animation.pause());
+  }));
+  for (const [index, button] of (await tools.getByRole('button').all()).entries()) {
+    await button.hover();
+    if (index === 0) await page.clock.runFor(500);
+    await expect(tools.getByRole('tooltip')).toHaveText((await button.getAttribute('aria-label'))!);
+    const frames = await button.evaluate(node => {
+      const hint = document.getElementById(node.getAttribute('aria-describedby')!)!;
+      const trigger = node.getBoundingClientRect();
+      const animations = hint.getAnimations();
+      return [0, .5, 1].map(progress => {
+        for (const animation of animations) {
+          animation.pause();
+          animation.currentTime = Number(animation.effect!.getTiming().duration) * progress;
+        }
+        const rect = hint.getBoundingClientRect();
+        return {
+          offset: Math.abs(rect.left + rect.width / 2 - trigger.left - trigger.width / 2),
+          top: rect.top - trigger.bottom,
+          opacity: Number(getComputedStyle(hint).opacity)
+        };
+      });
+    });
+    expect(frames.every(frame => frame.offset < 1)).toBe(true);
+    expect(frames[0].opacity).toBeLessThan(frames[2].opacity);
+    if (index === 0) expect(frames[0].top).toBeLessThan(frames[2].top);
+    else expect(frames.every(frame => frame.top === frames[2].top)).toBe(true);
+  }
+});
+
+test('Gestures resist the first edge, cancel a drag and support reduced-motion keyboard steps', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`${url}#gestures`);
+  await expect(activeExtra(page)).toHaveAttribute('href', '#gestures');
+  await expect(page.getByRole('switch', { name: 'Release velocity' })).toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Edge resistance' })).toBeChecked();
+  const track = page.getByRole('slider', { name: 'Series' });
+  const bounds = (await track.boundingBox())!;
+  const offset = () => track.evaluate(el => new DOMMatrix(getComputedStyle(el.firstElementChild!).transform).m41);
+  await page.mouse.move(bounds.x + 60, bounds.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + 160, bounds.y + 60);
+  expect(await offset()).toBeGreaterThan(0);
+  expect(await offset()).toBeLessThan(100);
+  await track.press('Escape');
+  await page.mouse.up();
+  expect(await offset()).toBe(0);
+  await track.press('ArrowRight');
+  await expect(track).toHaveAttribute('aria-valuetext', 'Paper City');
+  expect(await offset()).toBeCloseTo(-bounds.width, 0);
+});
+
+test('Disclosure restores row focus and shares only saved edits between sheet and in-place editor', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 660 });
+  await page.goto(`${url}#disclosure`);
+  await expect(activeExtra(page)).toHaveAttribute('href', '#disclosure');
+  const edit = page.getByRole('button', { name: 'Edit reminder for Paper City' });
+  await page.getByRole('button', { name: 'Adaptive sheet' }).click();
+  await edit.press('Enter');
+  const sheet = page.getByRole('dialog', { name: 'Paper City' });
+  const close = sheet.getByRole('button', { name: 'Close', exact: true });
+  await expect(close).toBeFocused();
+  await expect(close.locator('svg')).toBeVisible();
+  await sheet.getByLabel('Reading time').selectOption('Morning');
+  await close.click();
+  await expect(edit).toBeFocused();
+  await edit.press('Enter');
+  await expect(sheet.getByLabel('Reading time')).toHaveValue('Evening');
+  const advanced = sheet.getByRole('button', { name: 'Advanced settings' });
+  await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+  await advanced.press('Enter');
+  await expect(advanced).toHaveAttribute('aria-expanded', 'true');
+  await expect(advanced.locator('.ob-chevron')).toHaveCSS('rotate', '225deg');
+  await expect.poll(() => sheet.evaluate(el => el.getBoundingClientRect().bottom)).toBeCloseTo(660, 0);
+  await sheet.getByLabel('Repeat').selectOption('Daily');
+  await sheet.getByRole('button', { name: 'Save reminder' }).click();
+  await expect(edit).toBeFocused();
+  await page.getByRole('button', { name: 'In place' }).click();
+  await edit.press('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Paper City' })).toBeFocused();
+  await expect(edit).toHaveCount(0);
+  const inlineAdvanced = page.getByRole('button', { name: 'Advanced settings' });
+  await expect(inlineAdvanced).toHaveAttribute('aria-expanded', 'false');
+  await inlineAdvanced.press('Space');
+  await expect(page.getByLabel('Repeat', { exact: true })).toHaveValue('Daily');
+  await page.getByLabel('Reading time').selectOption('Morning');
+  await page.keyboard.press('Escape');
+  await expect(edit).toBeFocused();
+  await expect(page.getByRole('main')).toContainText('Evening · Daily');
+});
+
+test('Disclosure swaps views inside the panel and centers the desktop sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto(`${url}#disclosure`);
+  const main = page.getByRole('main');
+  const edit = main.getByRole('button', { name: 'Edit reminder for Night Orchard' });
+  const panel = main.locator('.experiment-panel');
+  await page.evaluate(() => document.fonts.ready);
+  const start = await panel.boundingBox();
+  await edit.click();
+  await expect(main.getByLabel('Reading time')).toBeVisible();
+  expect(await panel.boundingBox()).toEqual(start);
+  await main.getByLabel('Reading time').selectOption('Morning');
+  await main.getByRole('button', { name: 'Save reminder' }).click();
+  await expect(edit).toBeFocused();
+  await main.getByRole('button', { name: 'Adaptive sheet' }).click();
+  await edit.click();
+  const sheet = page.getByRole('dialog', { name: 'Night Orchard' });
+  await expect(sheet.getByLabel('Reading time')).toHaveValue('Morning');
+  await expect.poll(() => sheet.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return Math.abs(rect.top + rect.height / 2 - innerHeight / 2);
+  })).toBeLessThan(1);
+  await page.keyboard.press('Escape');
+  await expect(edit).toBeFocused();
+});
+
+test('Zoom drill-down filters by publisher and returns focus through the library breadcrumb', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto(`${url}#zoom`);
+  await expect(activeExtra(page)).toHaveAttribute('href', '#zoom');
+  await expect(page.getByRole('button', { name: 'Drill-down' })).toHaveAttribute('aria-pressed', 'true');
+  const main = page.getByRole('main');
+  const trail = main.getByRole('navigation', { name: 'Library breadcrumb' });
+  const publisher = main.getByRole('button', { name: /^Northstar Press 3 series/ });
+  const series = main.getByRole('button', { name: /^Signal \/ Noise/ });
+  await publisher.press('Enter');
+  await expect(trail.getByRole('heading', { name: 'Northstar Press' })).toBeFocused();
+  await expect(main.getByRole('button', { name: /Paper City/ })).toHaveCount(0);
+  await series.press('Enter');
+  const issues = main.getByRole('list', { name: 'Signal / Noise issues' });
+  await expect(issues.getByRole('listitem')).toHaveCount(8);
+  await expect(issues.getByRole('listitem', { name: /Missing/ })).toHaveText(['#3 Missing', '#4 Missing']);
+  await expect(main).toContainText('Library total: 71 issues · 25 unread');
+  await trail.getByRole('button', { name: 'Northstar Press' }).press('Enter');
+  await expect(series).toBeFocused();
+  await series.press('Enter');
+  await trail.getByRole('button', { name: 'Library' }).press('Enter');
+  await expect(publisher).toBeFocused();
+});
+
+test('Density keeps the selected series in view and preserves its issues across modes', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`${url}#zoom`);
+  const main = page.getByRole('main');
+  const button = (name: string) => main.getByRole('button', { name, exact: true });
+  await main.getByRole('button', { name: /^Northstar Press/ }).click();
+  const title = main.getByRole('button', { name: /^Signal \/ Noise/ });
+  await title.click();
+  await button('Density').click();
+  await button('Less detail').click();
+  await expect(title).toHaveAttribute('aria-pressed', 'true');
+  await expect(button('Less detail')).toBeDisabled();
+  await button('More detail').click();
+  await button('More detail').click();
+  await expect(title).toBeInViewport();
+  await expect(main.getByRole('list', { name: / issues$/ })).toHaveCount(9);
+  const issues = main.getByRole('list', { name: 'Signal / Noise issues' });
+  await expect(issues.getByRole('listitem', { name: /Missing/ })).toHaveText(['#3 Missing', '#4 Missing']);
+  await button('Drill-down').click();
+  await expect(main.getByRole('heading', { name: 'Signal / Noise' })).toBeVisible();
+  await button('Reset').click();
+  await expect(main.getByRole('heading', { name: 'Library' })).toBeVisible();
+});
+
+test('Original tabs keep the selected series within a multi-series publisher', async ({ page }) => {
+  await page.goto(`${url}#zoom`);
+  const main = page.getByRole('main');
+  await main.getByRole('button', { name: 'Original tabs' }).click();
+  const series = main.getByRole('button', { name: /Signal \/ Noise/ });
+  await series.click();
+  await main.getByRole('button', { name: 'Publishers' }).click();
+  await expect(main.getByRole('button', { name: /Northstar Press.*28 issues/ })).toHaveAttribute('aria-pressed', 'true');
+  await main.getByRole('button', { name: 'Details' }).click();
+  await expect(main.getByRole('heading', { name: 'Signal / Noise' })).toBeVisible();
+  await expect(main).toContainText('71 issues · 25 unread');
+  await main.getByRole('button', { name: 'Series', exact: true }).click();
+  await expect(series).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('Dropdown playground stages multiple filters and discards unapplied changes', async ({ page }) => {
@@ -762,11 +1174,10 @@ test('Turn alerts keeps independent switches open and only plays requested sampl
 });
 
 test('TopNav follows history and keeps the playground session separate', async ({ page }) => {
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   const search = page.getByRole('region', { name: 'Exploration A' }).getByLabel('Search cards');
   await search.fill('Justice');
-  const navigation = page.getByRole('link', { name: 'Navigation', exact: true });
-  await navigation.click();
+  await chooseExtra(page, '#navigation');
   const studio = page.getByRole('main', { name: 'Navigation review' });
   await expect(studio.getByRole('combobox')).toHaveCount(1);
   await expect(studio.getByLabel('Navigation type')).toBeVisible();
@@ -774,7 +1185,7 @@ test('TopNav follows history and keeps the playground session separate', async (
   await expect(links.getByRole('link', { name: 'Library' })).toHaveAttribute('aria-current', 'page');
   await links.getByRole('link', { name: 'Reading list' }).press('Enter');
   await expect(page).toHaveURL(url + '#navigation/reading-list');
-  await expect(navigation).toHaveAttribute('aria-current', 'page');
+  await expect(activeExtra(page)).toHaveAttribute('href', '#navigation');
   await expect(studio.getByRole('heading', { name: 'Reading list' })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(url + '#navigation');
@@ -801,7 +1212,7 @@ test('TopNav follows history and keeps the playground session separate', async (
   await links.getByRole('link', { name: 'Activity' }).click();
   await expect(studio.getByRole('heading', { name: 'Activity' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByLabel('More studios').selectOption('#styles');
+  await chooseExtra(page, '#styles');
   await expect(search).toHaveValue('Justice');
 });
 
@@ -1078,7 +1489,7 @@ test('Momentum anticipates switch and tab choices without moving targets or comm
 
 test('Motion compares synchronized controls and stops playback for reduced motion', async ({ page }) => {
   await page.goto(`${url}#navigation`);
-  await page.getByRole('link', { name: 'Motion', exact: true }).click();
+  await chooseExtra(page, '#motion');
   await showMotion(page, 'Indicator');
   const slow = page.getByRole('switch', { name: 'Slow motion' });
   const play = page.getByRole('button', { name: 'Play both' });
@@ -1249,13 +1660,11 @@ test('motion samples mirror user choices, including collapsed navigation and dra
 
 test('studio preserves edits across preset tabs without losing the style lab session', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   const a = page.getByRole('region', { name: 'Exploration A' });
   await a.getByLabel('Search cards').fill('Justice');
-  const more = page.getByRole('combobox', { name: 'More studios' });
-  await more.selectOption('#interactions');
-  await expect(more).toHaveAttribute('aria-current', 'page');
-  await expect(more).toHaveValue('#interactions');
+  await chooseExtra(page, '#interactions');
+  await expect(activeExtra(page)).toHaveAttribute('href', '#interactions');
   const controls = page.getByRole('region', { name: 'Interactive controls' });
   await controls.getByRole('tab', { name: 'Focus' }).press('ArrowRight');
   const tab = controls.getByRole('tab', { name: 'Break' });
@@ -1478,7 +1887,7 @@ test('studio retains pressed cues under reduced motion on mobile', async ({ page
 });
 
 test('copying appearance settings keeps the current scene, edits and keyboard controls', async ({ page }) => {
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   await page.getByRole('banner').getByLabel('Dark mode').check();
   await page.getByLabel('Scene', { exact: true }).selectOption('components');
   const b = page.getByRole('region', { name: 'Exploration B' });
@@ -1509,7 +1918,7 @@ test('copying appearance settings keeps the current scene, edits and keyboard co
 });
 
 test('named favorites persist, restore either side, and can be removed', async ({ page }) => {
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   const darkMode = page.getByRole('banner').getByLabel('Dark mode');
   await darkMode.press('Space');
   await expect(page.locator('.lab')).toHaveAttribute('data-theme', 'dark');
@@ -1554,7 +1963,7 @@ test('named favorites persist, restore either side, and can be removed', async (
 test('every scene remains usable on a narrow viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   for (const scene of ['components', 'deck', 'draft', 'comics', 'updates']) {
     await page.getByLabel('Scene', { exact: true }).selectOption(scene);
     for (const side of ['A', 'B']) {
@@ -1567,7 +1976,7 @@ test('every scene remains usable on a narrow viewport', async ({ page }) => {
 
 test('Obando UI keeps add keys tactile and species selection separate from drafting', async ({ page }) => {
   await page.setViewportSize({ width: 1500, height: 960 });
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   const b = page.getByRole('region', { name: 'Scrollable preview B' });
   const add = b.getByRole('button', { name: 'Add For Justice!' });
   const depth = () => add.evaluate(el => getComputedStyle(el, '::after').boxShadow);
@@ -1616,7 +2025,7 @@ test('Obando UI keeps add keys tactile and species selection separate from draft
 });
 
 test('Obando UI distinguishes selected series, checked updates and momentary menu presses', async ({ page }) => {
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   const scene = page.getByLabel('Scene', { exact: true });
   const b = page.getByRole('region', { name: 'Scrollable preview B' });
   await scene.selectOption('comics');
@@ -1658,7 +2067,7 @@ test('Obando UI distinguishes selected series, checked updates and momentary men
 });
 
 test('sample workflows change only their own pane and require explicit confirmations', async ({ page }) => {
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   const a = page.getByRole('region', { name: 'Exploration A', exact: true });
   const b = page.getByRole('region', { name: 'Exploration B', exact: true });
   await a.getByRole('button', { name: 'Add For Justice!', exact: true }).click();
@@ -1703,7 +2112,7 @@ test('sample workflows change only their own pane and require explicit confirmat
 
 test('dark component overlays, keyboard return, and reduced-motion changes', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1100 });
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   await page.getByLabel('Scene', { exact: true }).selectOption('components');
   await page.getByRole('banner').getByLabel('Dark mode').press('Space');
   const b = page.getByRole('region', { name: 'Exploration B', exact: true });
@@ -1731,7 +2140,7 @@ test('dark component overlays, keyboard return, and reduced-motion changes', asy
 
 test('unreadable favorites survive startup and edits until explicit replacement', async ({ page }) => {
   const future = JSON.stringify({ version: 999, favorites: [{ name: 'Keep this' }] });
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   await page.evaluate(([key, data]) => localStorage.setItem(key, data), [STORAGE_KEY, future]);
   await page.reload();
   const replace = page.getByRole('button', { name: 'Replace unreadable data' });
@@ -1746,7 +2155,7 @@ test('unreadable favorites survive startup and edits until explicit replacement'
 
 test('stale tabs cannot overwrite a newer favorite', async ({ page, context }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   const stale = await context.newPage();
   await stale.goto(`${url}#showcase`);
   await expect(stale.getByLabel('Sample app')).toBeVisible();
@@ -1765,15 +2174,14 @@ test('stale tabs cannot overwrite a newer favorite', async ({ page, context }) =
 test('Back closes the previous modal and a new comparison scene starts at the top', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 740 });
   await page.goto(`${url}#feedback`);
-  const more = page.getByLabel('More studios');
-  await more.selectOption('#styles');
+  await chooseExtra(page, '#styles');
   const a = page.getByRole('region', { name: 'Scrollable preview A' });
   await a.getByRole('button', { name: 'Save deck' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.goBack();
   await expect(page.locator('dialog:modal')).toHaveCount(0);
   await page.getByRole('button', { name: 'Reset samples' }).click();
-  await more.selectOption('#styles');
+  await chooseExtra(page, '#styles');
   await a.evaluate(el => el.scrollTop = el.scrollHeight);
   await page.getByLabel('Scene', { exact: true }).selectOption('draft');
   await expect.poll(() => a.evaluate(el => el.scrollTop)).toBe(0);
@@ -1801,7 +2209,7 @@ test('storage failures are visible without blocking comparison', async ({ page }
   await page.addInitScript(() => {
     Storage.prototype.setItem = () => { throw new DOMException('Storage blocked for test', 'QuotaExceededError'); };
   });
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   await page.getByRole('banner').getByLabel('Dark mode').press('Space');
   await expect(page.getByRole('status').filter({ hasText: 'Could not persist' })).toBeVisible();
   await (await showControl(page, 'Favorite name B')).fill('Unsynced direction');
@@ -1825,7 +2233,7 @@ test('legacy favorites remain intact when used as a motion baseline', async ({ p
       favorites: [{ id: 'saved-baseline', name: 'Baseline', scene: 'updates', config }]
     })
   });
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   await expect(await showControl(page, 'Motion A')).toHaveValue('natural');
   await expect(await showControl(page, 'Motion B')).toHaveValue('natural');
   await expect(page.getByRole('banner').getByLabel('Dark mode')).toBeChecked();
@@ -1864,7 +2272,7 @@ test('previous scroll comparisons and mouse favorites migrate to the new motion 
       favorites: [{ id: 'legacy', name: 'Legacy', scene: 'deck', config: { ...config, theme: 'dark', motion: 'pointer' } }]
     })
   });
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   await expect(page.locator('.lab-preview[data-theme="light"]')).toHaveCount(2);
   await expect(page.getByLabel('Motion A', { exact: true })).toHaveValue('deep');
   await expect(page.getByLabel('Motion B', { exact: true })).toHaveValue('natural');
@@ -1876,7 +2284,7 @@ test('previous scroll comparisons and mouse favorites migrate to the new motion 
 
 test('fixed, deep and natural backgrounds respond only to their own frame and live speed', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1100 });
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   const a = page.getByRole('region', { name: 'Exploration A', exact: true });
   const b = page.getByRole('region', { name: 'Exploration B', exact: true });
   const viewport = b.locator('.lab-viewport');
@@ -1926,7 +2334,7 @@ test('v3 foreground feedback favorites can pair with parallax without changing t
       favorites: [{ id: 'legacy', name: 'Amber', scene: 'deck', theme: 'dark', config }]
     })
   });
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   await page.getByLabel('Saved baseline', { exact: true }).selectOption('legacy');
   await page.getByRole('button', { name: 'Compare from baseline' }).click();
   await expect(page.getByLabel('Grid speed B', { exact: true })).toHaveValue('25');
@@ -1937,7 +2345,7 @@ test('v3 foreground feedback favorites can pair with parallax without changing t
 });
 
 test('magnetic face follows the pointer while its hit target stays put and the open menu stays down', async ({ page }) => {
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   await page.getByLabel('Scene', { exact: true }).selectOption('components');
   const b = page.getByRole('region', { name: 'Scrollable preview B' });
   const button = b.getByRole('button', { name: 'Session actions' });
@@ -1968,7 +2376,7 @@ test('magnetic face follows the pointer while its hit target stays put and the o
 });
 
 test('magnetic controls remain recessed only while open, checked or selected', async ({ page }) => {
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   await page.getByLabel('Scene', { exact: true }).selectOption('components');
   const b = page.getByRole('region', { name: 'Scrollable preview B' });
   const select = b.getByLabel('Session template');
@@ -1992,7 +2400,7 @@ test('magnetic controls remain recessed only while open, checked or selected', a
 
 test('illumination and foreground feedback stay local to the pointer and controls', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1100 });
-  await page.goto(url);
+  await page.goto(`${url}#styles`);
   const b = page.getByRole('region', { name: 'Exploration B', exact: true });
   const viewport = b.locator('.lab-viewport');
   const background = b.locator('.lab-background');

@@ -36,14 +36,14 @@ for (const file of ['brand/glasses.svg', 'brand/glasses-light.svg', 'brand/glass
   'dist/refined.css', 'dist/refined.js', 'dist/refined.d.ts', 'dist/interactions.js', 'dist/interactions.d.ts',
   'dist/momentum.js', 'dist/momentum.d.ts', 'dist/reorder.js', 'dist/reorder.d.ts',
   'dist/navigation.js', 'dist/navigation.d.ts', 'dist/action-menu.js', 'dist/action-menu.d.ts',
-  'dist/badge.js', 'dist/badge.d.ts',
+  'dist/badge.js', 'dist/badge.d.ts', 'dist/lift.js', 'dist/lift.d.ts',
   'dist/internal/Disclosure.svelte', 'dist/internal/Disclosure.svelte.d.ts']) {
   assert(read(file).equals(readFileSync(file)), `Packed ${file} differs from the build`);
 }
 
 const components = readdirSync('src/lib').filter(file => file.endsWith('.svelte'));
 assert(components.length, 'Expected Svelte components in src/lib');
-const expected = { parallax: ['parallax', './parallax.js'] };
+const expected = { parallax: ['parallax', './parallax.js'], lift: ['lift', './lift.js'] };
 for (const file of components) {
   read(`dist/${file}`);
   read(`dist/${file}.d.ts`);
