@@ -1,6 +1,38 @@
 import type { Config } from './model';
+import { attraction, choiceTargets } from '../src/lib/momentum';
 
 export { caretReveal, magneticPress, selectionMotion, trackFieldFocus, valueMotion } from '../src/lib/refined';
+export { reorderMotion } from '../src/lib/reorder';
+export { lineMotion, selectionTravel } from '../src/lib/momentum';
+
+export function motionAttraction(host: HTMLElement) {
+  const index = host.querySelector<HTMLElement>('.motion-index');
+  function revealExample() {
+    if (!index || index.scrollWidth <= index.clientWidth) return;
+    const active = index.querySelector('[aria-current=true]')?.getBoundingClientRect();
+    if (!active) return;
+    const bounds = index.getBoundingClientRect();
+    if (active.left < bounds.left || active.right > bounds.right) {
+      index.scrollLeft += active.left - bounds.left + (active.width - bounds.width) / 2;
+    }
+  }
+  const targets = `[data-treatment=momentum] :is(
+    ${choiceTargets}, .motion-button .ob-button, .motion-card, .motion-handle,
+    .motion-accordion button, .motion-dropdown > button, .motion-track button
+  )`;
+  const pull = attraction(host, targets, '.motion-track,.ob-tabs,.ob-radios .ob-cluster', '.motion-carousel,.motion-stepper');
+  const click = () => requestAnimationFrame(revealExample);
+  revealExample();
+  window.addEventListener('resize', revealExample);
+  index?.addEventListener('click', click);
+  return {
+    destroy() {
+      pull.destroy();
+      window.removeEventListener('resize', revealExample);
+      index?.removeEventListener('click', click);
+    }
+  };
+}
 
 type MotionSettings = { mode: Config['motion']; speed: number; pattern: Config['background'] };
 

@@ -2,7 +2,7 @@
   import { onDestroy, type Snippet } from 'svelte';
   import {
     ActionMenu, Button, Checkbox, Dialog, Drawer, FeedbackCaption, Notice, RadioGroup,
-    Select, SelectableRow, Switch, Textarea, TextField
+    Select, SelectableRow, Switch, TabGroup, Textarea, TextField
   } from '../src/lib/index';
   import { refinedHybrid } from '../src/lib/refined';
   import { initialComics, type Theme } from './model';
@@ -11,9 +11,9 @@
   let { theme }: { theme: Theme } = $props();
   const uid = $props.id();
   const categories = [
-    { label: 'Actions', content: actions },
-    { label: 'Forms', content: forms },
-    { label: 'Feedback', content: feedback }
+    { value: 'actions', label: 'Actions', content: actions },
+    { value: 'forms', label: 'Forms', content: forms },
+    { value: 'feedback', label: 'Feedback', content: feedback }
   ];
   const [orbit, paper, signal] = initialComics;
   const series = initialComics.map(comic => ({
@@ -53,7 +53,6 @@
     };
   }
 
-  let active = $state(0);
   let demo = $state(examples());
   let savedTimer = $state<number>();
   const bookmarkPhase = $derived(demo.busy ? 'sending' : savedTimer !== undefined ? 'sent' : 'idle');
@@ -85,47 +84,19 @@
     clearSaved();
     demo = examples();
   }
-
-  function navigate(event: KeyboardEvent) {
-    const last = categories.length - 1;
-    switch (event.key) {
-      case 'ArrowLeft': active = active === 0 ? last : active - 1; break;
-      case 'ArrowRight': active = active === last ? 0 : active + 1; break;
-      case 'Home': active = 0; break;
-      case 'End': active = last; break;
-      default: return;
-    }
-    event.preventDefault();
-    document.getElementById(`${uid}-tab-${active}`)?.focus();
-  }
 </script>
 
 <main class="studio">
   <header class="studio-toolbar">
     <div>
       <h2>Component reference</h2>
-      <p>Try 12 controls and see FeedbackCaption in the bookmark button.</p>
+      <p>Use TabGroup to browse the examples. Try Slider and Meter together in Foundations.</p>
     </div>
     <Button variant="secondary" onclick={resetExamples}>Reset examples</Button>
   </header>
 
   <div class="ob-refined ob-honeycomb" data-theme={theme} data-entrance={demo.entrance} use:refinedHybrid>
-    <div role="tablist" class="ob-tabs" aria-label="Component categories"
-      style:--ob-tab-count={categories.length} style:--ob-active-tab={active}>
-      {#each categories as { label }, i (label)}
-        <button type="button" role="tab" id="{uid}-tab-{i}" aria-controls="{uid}-panel-{i}"
-          aria-selected={active === i} tabindex={active === i ? 0 : -1}
-          onclick={() => active = i} onkeydown={navigate}>
-          {label}
-          <span aria-hidden="true" style:--ob-tab-index={i}>{label}</span>
-        </button>
-      {/each}
-    </div>
-    {#each categories as { label, content }, i (label)}
-      <div role="tabpanel" id="{uid}-panel-{i}" aria-labelledby="{uid}-tab-{i}" hidden={active !== i}>
-        {@render content()}
-      </div>
-    {/each}
+    <TabGroup label="Component categories" tabs={categories} />
   </div>
 </main>
 

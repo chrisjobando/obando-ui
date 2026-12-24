@@ -4,6 +4,7 @@
   import RadioGroup from '../src/lib/RadioGroup.svelte';
   import Select from '../src/lib/Select.svelte';
   import SelectableRow from '../src/lib/SelectableRow.svelte';
+  import Slider from '../src/lib/Slider.svelte';
   import Switch from '../src/lib/Switch.svelte';
   import TextField from '../src/lib/TextField.svelte';
   import { selectionMotion } from './motion';
@@ -81,11 +82,7 @@
           <Switch label="Private" bind:checked={preset.private} />
         </div>
         <RadioGroup label="Pace" name="{uid}-pace" options={paces} bind:value={preset.pace} />
-        <div class="study-range">
-          <label for="{uid}-volume">Volume<output for="{uid}-volume">{preset.volume}%</output></label>
-          <input type="range" id="{uid}-volume" min="0" max="100" aria-label="Volume"
-            aria-valuetext="{preset.volume}%" style:--volume="{preset.volume}%" bind:value={preset.volume} />
-        </div>
+        <Slider id="{uid}-volume" label="Volume" unit="%" bind:value={preset.volume} />
         <SelectableRow selected={preset.notes} aria-label="Keep notes" aria-describedby="{uid}-notes"
           onclick={() => { preset.notes = !preset.notes; preset.status = ''; }}>
           <strong>Keep notes</strong>

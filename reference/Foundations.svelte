@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Checkbox, RadioGroup, Select, Switch, Textarea, TextField } from '@chrisjobando/obando-ui/svelte';
+  import { Button, Checkbox, Meter, RadioGroup, Select, Slider, Switch, Textarea, TextField } from '@chrisjobando/obando-ui/svelte';
   import { refinedHybrid, selectionMotion } from '@chrisjobando/obando-ui/refined';
   import licenses from '../FONT-LICENSES.txt?raw';
 
@@ -110,12 +110,8 @@
       With reduced motion, the fill updates immediately.</p>
   </div>
   <div class="meter-demo">
-    <label for="meter-value">Meter value</label>
-    <output for="meter-value">{value}</output>
-    <input id="meter-value" type="range" min="0" max="100" bind:value />
-    <div class="meter-track" aria-hidden="true">
-      <span class="ob-meter-fill" style:--ob-meter-value={value / 100}></span>
-    </div>
+    <Slider id="meter-value" label="Meter value" bind:value />
+    <Meter label="Fill level" {value} unit="%" />
   </div>
 </section>
 <details class="licenses">

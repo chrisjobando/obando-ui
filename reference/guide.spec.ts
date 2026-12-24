@@ -6,6 +6,156 @@ import { pathToFileURL } from 'node:url';
 const url = pathToFileURL(resolve('guide.html')).href;
 test.use({ channel: process.env.PLAYWRIGHT_CHANNEL, offline: true });
 
+test('guide navigation examples update their own destination without leaving the guide', async ({ page }) => {
+  const example = page.locator('.example');
+  for (const name of ['TopNav', 'BottomNav', 'SideNav', 'NavDrawer']) {
+    await page.goto(`${url}#${name}`);
+    const menu = example.getByRole('button', { name: 'Menu', exact: true });
+    if (name === 'NavDrawer') await menu.press('Enter');
+    if (name === 'SideNav') await example.getByRole('button', { name: 'Collapse sidebar' }).click();
+    const link = example.getByRole('link', { name: 'Activity' });
+    await link.press('Enter');
+    if (name === 'NavDrawer') {
+      await expect(menu).toBeFocused();
+      await menu.press('Enter');
+    }
+    await expect(link).toHaveAttribute('aria-current', 'page');
+    await expect(example.locator('a[aria-current]')).toHaveCount(1);
+    await expect(page).toHaveURL(`${url}#${name}`);
+  }
+});
+
+test('Accordion keeps only the selected answer available and Tooltip dismisses with Escape', async ({ page }) => {
+  await page.goto(`${url}#Accordion`);
+  const example = page.locator('.example');
+  const first = example.getByRole('button', { name: /How long/ });
+  await first.press('Space');
+  await expect(example.getByRole('region')).toContainText('21 days');
+  await example.getByRole('button', { name: /renew/ }).press('Enter');
+  await expect(first).toHaveAttribute('aria-expanded', 'false');
+  await expect(example.getByRole('region')).toContainText('another reader');
+  await page.goto(`${url}#Tooltip`);
+  const trigger = example.getByRole('button', { name: 'Renewal limit' });
+  await trigger.focus();
+  await expect(trigger).toHaveAccessibleDescription('Renew each book up to twice.');
+  await expect(example.getByRole('tooltip')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(example.getByRole('tooltip')).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
+test('ReorderableList keeps focus and preserves the bound records when moved', async ({ page }) => {
+  await page.goto(`${url}#ReorderableList`);
+  const example = page.locator('.example');
+  const grip = example.getByRole('button', { name: 'Move Treasure Island', exact: true });
+  await grip.press('ArrowUp');
+  await expect(grip).toBeFocused();
+  await expect(example.getByRole('status')).toContainText('position 1 of 3');
+  await expect(example).toContainText('Up next: Treasure Island by Robert Louis Stevenson');
+  await example.getByRole('button', { name: 'Move Treasure Island down' }).click();
+  await expect(example).toContainText('Up next: The Secret Garden');
+});
+
+test('page, step, slide and card selections expose the chosen item immediately', async ({ page }) => {
+  const example = page.locator('.example');
+  for (const [component, name] of [
+    ['Pagination', 'Page 5'], ['Stepper', 'Borrow'], ['Carousel', 'Slide 5'], ['SelectableCard', 'Little Women']
+  ]) {
+    await page.goto(`${url}#${component}`);
+    const choice = example.getByRole('button', { name });
+    await choice.press('Space');
+    if (component === 'Pagination') await expect(choice).toHaveAttribute('aria-current', 'page');
+    else await expect(choice).toHaveAttribute('aria-pressed', 'true');
+    if (component === 'Carousel') await expect(example.getByText('The Time Machine')).toBeVisible();
+    await expect(example.locator('[aria-current=page], [aria-pressed=true]')).toHaveCount(1);
+  }
+});
+
+test('hover keeps the current section selected and only highlights inactive links', async ({ page }) => {
+  await page.goto(url + '#Foundations');
+  const nav = page.getByRole('navigation', { name: 'Reference sections' });
+  const dark = nav.getByRole('switch', { name: 'Dark mode' });
+  for (const enabled of [true, false]) {
+    await dark.setChecked(enabled);
+    for (const section of ['Foundations', 'Components']) {
+      const link = nav.getByRole('link', { name: section });
+      await link.click();
+      await expect(link).toHaveAttribute('aria-current', 'page');
+      await page.mouse.move(0, 0);
+      const selected = await link.evaluate(el => getComputedStyle(el).backgroundColor);
+      await link.hover();
+      await expect(link).toHaveCSS('background-color', selected);
+      const other = nav.locator('a:not([aria-current])');
+      const rest = await other.evaluate(el => getComputedStyle(el).backgroundColor);
+      await other.hover();
+      await expect(other).not.toHaveCSS('background-color', rest);
+    }
+  }
+});
+
+test('TabGroup skips disabled tabs and keeps focus, selection and panels linked', async ({ page }) => {
+  await page.goto(url + '#TabGroup');
+  const tabs = page.getByRole('tablist', { name: 'Project sections' });
+  const first = tabs.getByRole('tab', { name: 'Overview' });
+  await expect(first).toHaveAttribute('tabindex', '0');
+  await expect(tabs.getByRole('tab', { name: 'Files' })).toBeDisabled();
+  await first.focus();
+  for (const [key, name] of [
+    ['ArrowRight', 'Activity'], ['End', 'Members'], ['ArrowRight', 'Overview'],
+    ['ArrowLeft', 'Members'], ['Home', 'Overview']
+  ]) {
+    await page.keyboard.press(key);
+    const tab = tabs.getByRole('tab', { name, selected: true });
+    await expect(tab).toBeFocused();
+    await expect(tabs.locator('[tabindex="0"]')).toHaveCount(1);
+    const panel = page.getByRole('tabpanel', { name });
+    await expect(panel).toBeVisible();
+    await expect(tab).toHaveAttribute('aria-controls', (await panel.getAttribute('id'))!);
+  }
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('tabpanel', { name: 'Overview' })).toBeFocused();
+});
+
+test('refined tab motion synchronizes the moving highlight and stretch without delaying the panel', async ({ page }) => {
+  await page.goto(url + '#TabGroup');
+  const tabs = page.getByRole('tablist', { name: 'Project sections' });
+  const last = tabs.getByRole('tab', { name: 'Members' });
+  await last.hover();
+  await expect.poll(() => tabs.evaluate(el => parseFloat(getComputedStyle(el).getPropertyValue('--ob-lean')))).toBeGreaterThan(0);
+  await expect(tabs.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+  await last.click();
+  const timing = await tabs.evaluate(el => el.getAnimations().filter(a => !(a instanceof CSSTransition))
+    .map(a => a.effect!.getTiming().duration));
+  expect(timing).toHaveLength(2);
+  expect(timing[0]).toEqual(timing[1]);
+  await expect(page.getByRole('tabpanel', { name: 'Members' })).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await last.press('Home');
+  await expect(page.getByRole('tabpanel', { name: 'Overview' })).toBeVisible();
+  await expect.poll(() => tabs.evaluate(el => el.getAnimations().length)).toBe(0);
+});
+
+test('Slider and Meter keep their visible and accessible readings in sync', async ({ page }) => {
+  await page.goto(url + '#Slider');
+  const slider = page.getByRole('slider', { name: 'Volume' });
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveValue('45');
+  await expect(slider).toHaveAttribute('aria-valuetext', '45%');
+  await expect(page.locator('.example output')).toHaveText('45%');
+  await slider.press('End');
+  await expect(page.locator('.example output')).toHaveText('100%');
+  await page.goto(url + '#Meter');
+  const meter = page.getByRole('meter', { name: 'Storage used' });
+  await expect(meter).toHaveAttribute('aria-valuenow', '65');
+  const free = page.getByRole('button', { name: 'Free up space' });
+  await free.click();
+  await expect(meter).toHaveAttribute('aria-valuetext', '55%');
+  await expect(page.locator('.example')).toContainText('55%');
+  for (let i = 0; i < 6; i++) await free.click();
+  await expect(meter).toHaveAttribute('aria-valuenow', '0');
+  await expect(free).toBeDisabled();
+});
+
 test('one working page and exact source for every shipped component', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -24,6 +174,65 @@ test('one working page and exact source for every shipped component', async ({ p
       .toBe(source.replaceAll('\r\n', '\n'));
   }
   expect(errors).toEqual([]);
+});
+
+test('TextField hover stays in the input row and never treats the placeholder as a value', async ({ page }) => {
+  await page.goto(url + '#TextField');
+  const field = page.getByLabel('Display name');
+  const caret = page.locator('.example .ob-caret');
+  await expect(field).toHaveAttribute('placeholder', 'e.g. Alex');
+  await page.evaluate(() => document.fonts.ready);
+  for (const value of ['', 'Alex']) {
+    await page.mouse.move(0, 0);
+    if (value) {
+      await field.fill(value);
+      await field.press('Tab');
+    }
+    await field.hover();
+    await expect(caret).toBeVisible();
+    await expect(field).toHaveValue(value);
+    const box = (await field.boundingBox())!;
+    const cue = (await caret.boundingBox())!;
+    expect(Math.abs(cue.y + cue.height / 2 - box.y - box.height / 2)).toBeLessThan(1);
+    const start = await field.evaluate(el => {
+      const style = getComputedStyle(el);
+      return el.getBoundingClientRect().left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+    });
+    if (!value) {
+      expect(cue.x + cue.width).toBeLessThanOrEqual(start);
+      expect(cue.x).toBeGreaterThanOrEqual(start - 4);
+    } else {
+      expect(cue.x).toBeGreaterThan(start);
+    }
+    await field.click();
+    await expect(caret).toHaveCount(0);
+  }
+});
+
+test('Textarea hover tracks the visible final line, including wrapping and trailing newlines', async ({ page }) => {
+  await page.goto(url + '#Textarea');
+  const field = page.getByLabel('Notes');
+  const caret = page.locator('.example .ob-caret');
+  await field.evaluate(el => { el.style.font = '16px/24px monospace'; el.style.width = 'calc(10ch + 28px)'; });
+  for (const [text, line, column] of [['', 0, 0], ['first\nab', 1, 2], ['first\n', 1, 0], ['abcdefghijklm', 1, 3]] as const) {
+    await page.mouse.move(0, 0);
+    await field.fill(text);
+    await field.press('Tab');
+    await field.hover();
+    await expect(caret).toBeVisible();
+    const box = (await field.boundingBox())!;
+    const cue = (await caret.boundingBox())!;
+    expect(Math.abs(cue.x - box.x - 14 - column * (box.width - 28) / 10)).toBeLessThan(1);
+    expect(Math.abs(cue.y + cue.height / 2 - box.y - 9 - (line + .5) * 24)).toBeLessThan(1);
+    await field.click();
+    await expect(caret).toHaveCount(0);
+  }
+  await field.fill('1\n2\n3\n4\n5');
+  await field.press('Tab');
+  await field.evaluate(el => { el.scrollTop = 0; });
+  await page.mouse.move(0, 0);
+  await field.hover();
+  await expect(caret).toHaveCount(0);
 });
 
 test('the packaged feedback caption follows the button state and resets without stale timers', async ({ page }) => {

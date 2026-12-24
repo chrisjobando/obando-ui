@@ -492,16 +492,16 @@ test('featured links and More work offline on narrow screens without replacing a
   const saved = await page.evaluate(key => localStorage.getItem(key), STORAGE_KEY);
   expect(saved).toContain('Reading room');
   const more = page.getByRole('combobox', { name: 'More studios' });
-  await expect(more.locator('option')).toHaveText(['More', 'Style lab', 'Interaction studio', 'Surface studio', 'Typography']);
-  await expect(page.getByRole('navigation').getByRole('link')).toHaveText(['Showcase', 'Feedback', 'Reference']);
-  const indicator = page.getByRole('navigation');
+  await expect(more.locator('option')).toHaveText(['More', 'Feedback', 'Interaction studio', 'Reference', 'Style lab', 'Surface studio', 'Typography']);
+  const indicator = page.getByRole('navigation', { name: 'Playground' });
+  await expect(indicator.getByRole('link')).toHaveText(['Showcase', 'Navigation', 'Motion']);
   const selectedOffset = () => indicator.evaluate(el => {
     const active = el.querySelector('[aria-current="page"]')!;
     const marker = new DOMMatrixReadOnly(getComputedStyle(el, '::before').transform);
     return Math.abs(marker.m41 - (active.getBoundingClientRect().left - el.firstElementChild!.getBoundingClientRect().left));
   });
-  for (const hash of ['surfaces', 'feedback', 'typography', 'reference']) {
-    if (hash === 'surfaces' || hash === 'typography') {
+  for (const hash of ['surfaces', 'navigation', 'motion', 'feedback', 'typography', 'reference']) {
+    if (hash !== 'navigation' && hash !== 'motion') {
       await more.selectOption(`#${hash}`);
       await expect(more).toHaveAttribute('aria-current', 'page');
     } else {
@@ -522,6 +522,484 @@ test('featured links and More work offline on narrow screens without replacing a
   await expect(page.getByRole('button', { name: 'Load Reading room into A' })).toBeVisible();
   expect(await page.evaluate(key => localStorage.getItem(key), STORAGE_KEY)).toBe(saved);
   expect(errors).toEqual([]);
+});
+
+test('TopNav follows history and keeps the playground session separate', async ({ page }) => {
+  await page.goto(url);
+  const search = page.getByRole('region', { name: 'Exploration A' }).getByLabel('Search cards');
+  await search.fill('Justice');
+  const navigation = page.getByRole('link', { name: 'Navigation', exact: true });
+  await navigation.click();
+  const studio = page.getByRole('main', { name: 'Navigation review' });
+  await expect(studio.getByRole('combobox')).toHaveCount(1);
+  await expect(studio.getByLabel('Navigation type')).toBeVisible();
+  const links = studio.getByRole('navigation', { name: 'Reading Room' });
+  await expect(links.getByRole('link', { name: 'Library' })).toHaveAttribute('aria-current', 'page');
+  await links.getByRole('link', { name: 'Reading list' }).press('Enter');
+  await expect(page).toHaveURL(url + '#navigation/reading-list');
+  await expect(navigation).toHaveAttribute('aria-current', 'page');
+  await expect(studio.getByRole('heading', { name: 'Reading list' })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(url + '#navigation');
+  await expect(links.getByRole('link', { name: 'Library' })).toHaveAttribute('aria-current', 'page');
+  await page.goForward();
+  await expect(links.getByRole('link', { name: 'Reading list' })).toHaveAttribute('aria-current', 'page');
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.getByRole('banner').getByLabel('Dark mode').check();
+  const toggle = studio.getByRole('button', { name: 'Account' });
+  await toggle.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await studio.getByRole('button', { name: 'Reading preferences' }).click();
+  const preferences = page.getByRole('dialog', { name: 'Reading preferences' });
+  const row = studio.getByRole('listitem').first();
+  const height = await row.evaluate(el => el.clientHeight);
+  await preferences.getByRole('switch', { name: 'Compact layout' }).check();
+  await page.keyboard.press('Escape');
+  await expect(toggle).toBeFocused();
+  expect(await row.evaluate(el => el.clientHeight)).toBeLessThan(height);
+  await links.getByRole('link', { name: 'Activity' }).click();
+  await expect(studio.getByRole('heading', { name: 'Activity' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByLabel('More studios').selectOption('#styles');
+  await expect(search).toHaveValue('Justice');
+});
+
+test('navigation layouts keep the current page and restore focus after drawer selection', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`${url}#navigation/reading-list`);
+  const studio = page.getByRole('main', { name: 'Navigation review' });
+  const picker = studio.getByLabel('Navigation type');
+  const links = studio.getByRole('navigation', { name: 'Reading Room' });
+  await picker.selectOption('bottom');
+  await expect(links.getByRole('link', { name: 'Reading list' })).toHaveAttribute('aria-current', 'page');
+  await links.getByRole('link', { name: 'Activity' }).click();
+  await picker.selectOption('side');
+  await studio.getByRole('button', { name: 'Collapse sidebar' }).click();
+  await expect(links.getByRole('link', { name: 'Activity' })).toHaveAttribute('aria-current', 'page');
+  await links.getByRole('link', { name: 'Library' }).click();
+  await studio.getByRole('button', { name: 'Expand sidebar' }).click();
+  await picker.selectOption('drawer');
+  const menu = studio.getByRole('button', { name: 'Menu', exact: true });
+  await menu.press('Enter');
+  const drawer = studio.getByRole('dialog', { name: 'Reading Room' });
+  await expect(drawer.getByRole('button', { name: 'Close' })).toBeFocused();
+  await expect(picker).toBeEnabled();
+  await expect(picker).toBeVisible();
+  await drawer.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+  const preview = (await studio.getByRole('region', { name: 'Reading room preview' }).boundingBox())!;
+  const panel = (await drawer.boundingBox())!;
+  expect(panel.y).toBeGreaterThanOrEqual(preview.y);
+  expect(panel.y + panel.height).toBeLessThanOrEqual(preview.y + preview.height);
+  expect(panel.x).toBeGreaterThan(preview.x);
+  expect(panel.x + panel.width).toBeLessThanOrEqual(preview.x + preview.width);
+  await expect(links.getByRole('link', { name: 'Library' })).toHaveAttribute('aria-current', 'page');
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await links.getByRole('link', { name: 'Reading list' }).click();
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await studio.getByRole('button', { name: 'Dismiss navigation' }).click({ position: { x: 12, y: 60 } });
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await picker.selectOption('top');
+  await expect(drawer).toHaveCount(0);
+  await expect(links.getByRole('link', { name: 'Reading list' })).toHaveAttribute('aria-current', 'page');
+  expect(errors).toEqual([]);
+});
+
+test('Reading Room previews link destinations without navigating or moving the labels', async ({ page }) => {
+  await page.goto(`${url}#navigation`);
+  const nav = page.getByRole('navigation', { name: 'Reading Room' });
+  for (const layout of ['top', 'bottom', 'side', 'drawer']) {
+    await page.getByLabel('Navigation type').selectOption(layout);
+    if (layout === 'drawer') await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    const link = nav.getByRole('link', { name: 'Activity' });
+    await link.hover();
+    if (layout === 'top' || layout === 'bottom') {
+      await expect.poll(() => nav.evaluate(el => getComputedStyle(el, '::after').clipPath)).toContain('polygon');
+    } else {
+      await expect.poll(() => nav.evaluate(el =>
+        new DOMMatrixReadOnly(getComputedStyle(el, '::before').transform).m42)).toBeGreaterThan(0);
+    }
+    await expect(nav.getByRole('link', { name: 'Library' })).toHaveAttribute('aria-current', 'page');
+    await expect(page).toHaveURL(`${url}#navigation`);
+  }
+});
+
+function showMotion(page: Page, name: string) {
+  return page.getByRole('navigation', { name: 'Motion examples' }).getByRole('button', { name, exact: true }).click();
+}
+
+test('Motion uses one alphabetical index for both samples', async ({ page }) => {
+  await page.goto(`${url}#motion`);
+  const nav = page.getByRole('navigation', { name: 'Motion examples' });
+  await expect(nav.locator('[aria-current=true]')).toHaveText('Accordion');
+  await expect(page.getByRole('heading', { name: 'Accordion', level: 4 })).toHaveCount(2);
+  const names = await nav.getByRole('button').allTextContents();
+  expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+  await expect(page.getByRole('combobox', { name: 'Example' })).toHaveCount(0);
+  for (const name of names) {
+    await showMotion(page, name);
+    await expect(nav.locator('[aria-current=true]')).toHaveText(name);
+    await expect(page.getByRole('heading', { name, exact: true, level: 4 })).toHaveCount(2);
+  }
+  await showMotion(page, 'Dropdown');
+  await page.getByRole('button', { name: 'Play both' }).click();
+  const moving = page.getByRole('region', { name: 'Momentum' });
+  await moving.getByRole('button', { name: 'Author' }).click();
+  await expect(page.getByRole('button', { name: 'Sort by: Author', expanded: false })).toHaveCount(2);
+  await expect(moving.getByRole('button', { name: 'Sort by: Author' })).toBeFocused();
+});
+
+test('Momentum reveals and retracts panels while keeping closing content inert', async ({ page }) => {
+  await page.goto(`${url}#motion`);
+  const moving = page.getByRole('region', { name: 'Momentum' });
+  const play = page.getByRole('button', { name: 'Play both' });
+  await page.getByRole('switch', { name: 'Slow motion' }).check();
+  for (const name of ['Accordion', 'Dropdown', 'Drawer', 'NavDrawer']) {
+    await showMotion(page, name);
+    const panel = moving.locator('.motion-fold').first();
+    const drawer = name.endsWith('Drawer');
+    const position = () => panel.evaluate((el, horizontal) => horizontal
+      ? el.firstElementChild!.getBoundingClientRect().left - el.getBoundingClientRect().left
+      : el.getBoundingClientRect().height, drawer);
+    const closed = await position();
+    let open = 0;
+    for (const opening of [true, false]) {
+      await play.click();
+      await expect(panel).toHaveJSProperty('inert', !opening);
+      await panel.evaluate(el => {
+        for (const animation of el.getAnimations({ subtree: true })) {
+          animation.pause();
+          animation.currentTime = Number(animation.effect!.getTiming().duration) * .35;
+        }
+      });
+      const middle = await position();
+      await panel.evaluate(el => el.getAnimations({ subtree: true }).forEach(a => a.finish()));
+      const end = await position();
+      expect(middle, name).toBeGreaterThan(0);
+      if (opening) open = end;
+      expect(middle, name).toBeLessThan(drawer ? closed : open);
+      if (!opening) {
+        expect(end).toBeCloseTo(closed);
+        await expect(panel).toBeHidden();
+      }
+    }
+  }
+});
+
+test('opening a menu allows immediate keyboard entry and Escape returns focus during motion', async ({ page }) => {
+  await page.goto(`${url}#motion`);
+  const sample = page.getByRole('region', { name: 'Momentum' });
+  for (const [example, first] of [['Dropdown', 'Title'], ['NavDrawer', 'Books']]) {
+    await showMotion(page, example);
+    const trigger = sample.getByRole('button').first();
+    await trigger.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(sample.getByRole('button', { name: first, exact: true })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  }
+});
+
+test('Motion reorders both reading lists on drop or keyboard input, but not on Escape', async ({ page }) => {
+  await page.goto(`${url}#motion`);
+  await showMotion(page, 'Drag and drop');
+  const moving = page.getByRole('region', { name: 'Momentum' });
+  const grip = moving.getByRole('button', { name: 'Move The Secret Garden', exact: true });
+  const rows = moving.getByRole('listitem');
+  const start = (await grip.boundingBox())!;
+  const end = (await rows.last().boundingBox())!;
+  const drag = async () => {
+    await page.mouse.move(start.x + 12, start.y + 12);
+    await page.mouse.down();
+    await page.mouse.move(start.x + 12, end.y + 20, { steps: 4 });
+  };
+  await drag();
+  await expect(rows.last()).not.toHaveCSS('translate', 'none');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(rows.first()).toContainText('The Secret Garden');
+  await drag();
+  await page.mouse.up();
+  await expect(page.locator('.motion-order li:last-child')).toHaveText([/The Secret Garden/, /The Secret Garden/]);
+  await grip.press('ArrowUp');
+  await expect(grip).toBeFocused();
+  await expect(page.locator('.motion-order li:nth-child(2)')).toHaveText([/The Secret Garden/, /The Secret Garden/]);
+});
+
+test('momentum anticipates the next view without changing either selection', async ({ page }) => {
+  await page.goto(`${url}#motion`);
+  await showMotion(page, 'Indicator');
+  const links = page.getByRole('region', { name: 'Momentum' }).getByRole('group', { name: 'Reading view' });
+  await page.getByRole('region', { name: 'Solid' }).getByRole('button', { name: 'Lists' }).click();
+  await links.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished)));
+  const bounds = () => links.evaluate(el => {
+    const style = getComputedStyle(el, '::after');
+    const points = Array.from(style.clipPath.matchAll(/([\d.]+)% [\d.]+%/g), m => Number(m[1]));
+    return { left: Math.min(...points), right: Math.max(...points), offset: new DOMMatrixReadOnly(style.transform).m41 };
+  });
+  const settled = (await bounds()).offset;
+  for (const name of ['Notes', 'Books']) {
+    const button = links.getByRole('button', { name });
+    const label = button.locator('span');
+    const restingLabel = await label.boundingBox();
+    await button.hover({ position: { x: 8, y: 10 } });
+    await links.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished)));
+    expect(await label.boundingBox()).toEqual(restingLabel);
+    const { left, right, offset } = await bounds();
+    expect(right - left).toBeGreaterThan(50);
+    expect(right - left).toBeLessThan(70);
+    if (name === 'Notes') expect((left + right) / 2).toBeGreaterThan(50);
+    else expect((left + right) / 2).toBeLessThan(50);
+    expect(Math.abs(offset - settled)).toBeLessThan(1);
+    await expect(page.getByRole('button', { name: 'Lists', pressed: true })).toHaveCount(2);
+    await expect(page).toHaveURL(`${url}#motion`);
+    await page.mouse.move(0, 0);
+    await expect.poll(() => links.evaluate(el => getComputedStyle(el, '::after').clipPath)).toContain('inset');
+  }
+});
+
+test('hover marks the carousel target without selecting it or moving its dot', async ({ page }) => {
+  await page.goto(`${url}#motion`);
+  await showMotion(page, 'Carousel');
+  const sample = page.getByRole('region', { name: 'Momentum' });
+  const dot = sample.getByRole('button', { name: 'Slide 5' });
+  const ring = () => dot.evaluate(el => getComputedStyle(el, '::after').outlineStyle);
+  expect(await ring()).toBe('none');
+  await dot.hover({ position: { x: 6, y: 10 } });
+  await expect.poll(ring).toBe('solid');
+  expect(await dot.evaluate(el => getComputedStyle(el, '::after').translate)).toBe('none');
+  await expect(sample.getByRole('button', { name: 'Slide 1', pressed: true })).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect.poll(ring).toBe('none');
+});
+
+test('hovering opposite ends of the slider leaves the thumb at the same value and position', async ({ page }) => {
+  await page.goto(`${url}#motion`);
+  await showMotion(page, 'Slider & Meter');
+  const slider = page.getByRole('region', { name: 'Momentum' }).getByRole('slider');
+  // Compare the whole thumb without the shadow that fades in on hover.
+  await page.addStyleTag({ content: '.motion-range .ob-slider-input { --ob-thumb-shadow: none !important; }' });
+  const box = (await slider.boundingBox())!;
+  const hoverAt = async (x: number) => {
+    await slider.hover({ position: { x, y: box.height / 2 } });
+    await expect(slider).toHaveValue('25');
+    return slider.screenshot();
+  };
+  const left = await hoverAt(6);
+  expect(left.equals(await hoverAt(box.width - 6))).toBe(true);
+});
+
+test('Momentum anticipates switch and tab choices without moving targets or committing', async ({ page }) => {
+  await page.goto(`${url}#motion`);
+  const sample = page.getByRole('region', { name: 'Momentum' });
+  await showMotion(page, 'Switch');
+  const toggle = sample.getByRole('switch');
+  const box = (await toggle.boundingBox())!;
+  const label = (await sample.locator('label').boundingBox())!;
+  const pull = () => toggle.evaluate(el => parseFloat(getComputedStyle(el, '::before').translate));
+  await page.mouse.move(box.x + box.width - 8, label.y - 3);
+  await expect.poll(pull).toBeGreaterThan(0);
+  expect(await toggle.evaluate(el => el.matches(':hover'))).toBe(false);
+  await expect(toggle).not.toBeChecked();
+  expect(await toggle.boundingBox()).toEqual(box);
+  await page.mouse.move(0, 0);
+  await expect.poll(pull).toBe(0);
+  await toggle.click();
+  await toggle.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished)));
+  await toggle.hover({ position: { x: 5, y: 10 } });
+  await expect.poll(pull).toBeLessThan(0);
+  await expect(toggle).toBeChecked();
+
+  await showMotion(page, 'TabGroup');
+  const tabs = sample.getByRole('tablist');
+  const lean = () => tabs.evaluate(el => getComputedStyle(el, '::before').translate);
+  const rest = await lean();
+  await tabs.getByRole('tab', { name: 'Notes' }).hover();
+  await expect.poll(lean).not.toBe(rest);
+  await expect(sample.getByRole('tabpanel', { name: 'Books' })).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect.poll(lean).toBe(rest);
+});
+
+test('Motion compares synchronized controls and stops playback for reduced motion', async ({ page }) => {
+  await page.goto(`${url}#navigation`);
+  await page.getByRole('link', { name: 'Motion', exact: true }).click();
+  await showMotion(page, 'Indicator');
+  const slow = page.getByRole('switch', { name: 'Slow motion' });
+  const play = page.getByRole('button', { name: 'Play both' });
+  const momentum = page.getByRole('region', { name: 'Momentum' });
+  const solid = page.getByRole('region', { name: 'Solid' });
+  const line = momentum.getByRole('group', { name: 'Reading view' });
+  const toggle = momentum.getByRole('switch', { name: 'Reminders' });
+  const shape = (el: Element) => getComputedStyle(el, el.matches('input') ? '::before' : '::after').clipPath;
+  await slow.check();
+  await expect(toggle).toHaveCount(0);
+  await play.click();
+  await expect.poll(() => line.evaluate(shape)).toContain('polygon');
+  await expect(page.getByRole('button', { name: 'Lists', pressed: true })).toHaveCount(2);
+  await solid.getByRole('button', { name: 'Books' }).press('Enter');
+  await expect(page.getByRole('button', { name: 'Books', pressed: true })).toHaveCount(2);
+  await showMotion(page, 'Switch');
+  await expect(line).toHaveCount(0);
+  await expect(toggle).not.toBeChecked();
+  await play.click();
+  await expect.poll(() => toggle.evaluate(shape)).toContain('polygon');
+  await expect(page.getByRole('switch', { name: 'Reminders', checked: true })).toHaveCount(2);
+  expect(await solid.getByRole('switch').evaluate(shape)).toBe('none');
+  await toggle.press('Space');
+  await expect(solid.getByRole('switch')).not.toBeChecked();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(slow).toBeDisabled();
+  await expect.poll(() => toggle.evaluate(shape)).toBe('none');
+  await play.click();
+  await expect(toggle).toBeChecked();
+  expect(await momentum.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+  await showMotion(page, 'Indicator');
+  await expect.poll(() => line.evaluate(shape)).toBe('none');
+  await expect(page.getByRole('button', { name: 'Books', pressed: true })).toHaveCount(2);
+  await page.goBack();
+  await expect(page.getByLabel('Navigation type')).toBeVisible();
+  await expect(slow).toHaveCount(0);
+});
+
+test('skipping a tab stretches the momentum marker farther without delaying the new panel', async ({ page }) => {
+  await page.goto(`${url}#motion`);
+  await showMotion(page, 'TabGroup');
+  await page.getByRole('switch', { name: 'Slow motion' }).check();
+  const solid = page.getByRole('region', { name: 'Solid' });
+  const moving = page.getByRole('region', { name: 'Momentum' });
+  const jump = async (name: string) => {
+    await solid.getByRole('tab', { name }).click();
+    await expect(moving.getByRole('tabpanel', { name })).toBeVisible();
+    return moving.getByRole('tablist').evaluate(el => {
+      const animations = el.getAnimations({ subtree: true });
+      for (const animation of animations) {
+        animation.pause();
+        animation.currentTime = Number(animation.effect!.getTiming().duration) * .30;
+      }
+      const width = new DOMMatrixReadOnly(getComputedStyle(el, '::before').transform).a;
+      animations.forEach(a => a.finish());
+      return width;
+    });
+  };
+  await page.evaluate(() => { Math.random = () => 0; });
+  const adjacent = await jump('Lists');
+  await jump('Books');
+  await page.evaluate(() => { Math.random = () => .999; });
+  const repeated = await jump('Lists');
+  await jump('Books');
+  await page.evaluate(() => { Math.random = () => 0; });
+  const skipped = await jump('Notes');
+  expect(adjacent).toBeGreaterThan(1);
+  expect(repeated).toBeGreaterThan(adjacent);
+  expect(repeated - adjacent).toBeLessThan(.05);
+  expect(skipped).toBeGreaterThan(repeated);
+});
+
+test('RadioGroup hides the dot between the two facing edges', async ({ page }) => {
+  await page.goto(`${url}#motion`);
+  await showMotion(page, 'RadioGroup');
+  await page.getByRole('switch', { name: 'Slow motion' }).check();
+  await page.getByRole('region', { name: 'Solid' }).getByRole('radio', { name: 'Audio' }).check();
+  const sample = page.getByRole('region', { name: 'Momentum' });
+  await expect(sample.getByRole('radio', { name: 'Audio' })).toBeChecked();
+  const [leaving, hidden, entering, popping, settled] = await sample.evaluate(el => {
+    const animations = el.getAnimations({ subtree: true });
+    const duration = Math.max(...animations.map(a => Number(a.effect!.getComputedTiming().endTime)));
+    animations.forEach(a => a.pause());
+    return [.25, .45, .55, .8, 1].map(progress => {
+      animations.forEach(a => a.currentTime = progress * duration);
+      return Array.from(el.querySelectorAll('input'), input => {
+        const matrix = new DOMMatrixReadOnly(getComputedStyle(input, '::before').transform);
+        return { scale: matrix.a, x: matrix.m41 };
+      });
+    });
+  });
+  expect(leaving[0].x).toBeGreaterThan(0);
+  expect(leaving[0].scale).toBeGreaterThan(0);
+  expect(leaving[0].scale).toBeLessThan(1);
+  expect(hidden.map(dot => dot.scale)).toEqual([0, 0, 0]);
+  expect(entering[2].x).toBeLessThan(0);
+  expect(entering[2].scale).toBeGreaterThan(0);
+  expect(popping[2].scale).toBeGreaterThan(1);
+  expect(settled[2]).toEqual({ scale: 1, x: 0 });
+});
+
+test('Momentum stretches farther for every additional stop, even at opposite elasticity extremes', async ({ page }) => {
+  await page.goto(`${url}#motion`);
+  await page.getByRole('switch', { name: 'Slow motion' }).check();
+  const solid = page.getByRole('region', { name: 'Solid' });
+  const moving = page.getByRole('region', { name: 'Momentum' });
+  for (const example of ['Pagination', 'Carousel', 'SideNav', 'NavDrawer', 'Stepper']) {
+    await showMotion(page, example);
+    if (example === 'NavDrawer') await solid.getByRole('button', { name: 'Open drawer' }).click();
+    const stops = solid.locator('.motion-track button, .motion-drawer button');
+    const marker = moving.locator('.motion-track');
+    const jump = async (i: number, random: number) => {
+      await page.evaluate(value => { Math.random = () => value; }, random);
+      await stops.nth(i).click();
+      return marker.evaluate(el => {
+        const animations = el.getAnimations({ subtree: true });
+        for (const animation of animations) {
+          animation.pause();
+          animation.currentTime = Number(animation.effect!.getTiming().duration) * .3;
+        }
+        const matrix = new DOMMatrixReadOnly(getComputedStyle(el, '::before').transform);
+        animations.forEach(animation => animation.finish());
+        return Math.max(matrix.a, matrix.d);
+      });
+    };
+    let previous = 1;
+    const count = await stops.count();
+    expect(count).toBeGreaterThan(2);
+    for (let i = 1; i < count; i++) {
+      expect(await jump(i, 0), `${example}: ${i} stops`).toBeGreaterThan(previous);
+      previous = await jump(0, .999);
+    }
+  }
+});
+
+test('motion samples mirror user choices, including collapsed navigation and drawer dismissal', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`${url}#motion`);
+  const solid = page.getByRole('region', { name: 'Solid' });
+  const moving = page.getByRole('region', { name: 'Momentum' });
+  await showMotion(page, 'SideNav');
+  await solid.getByRole('button', { name: 'Collapse' }).click();
+  await expect(moving.getByRole('button', { name: 'Expand' })).toBeVisible();
+  for (const [example, name] of [['SideNav', 'Notes'], ['Pagination', 'Page 5'], ['Stepper', 'Borrow'], ['Carousel', 'Slide 5']]) {
+    await showMotion(page, example);
+    await moving.getByRole('button', { name }).click();
+    await expect(solid.getByRole('button', { name, pressed: true })).toBeVisible();
+    expect(await moving.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await showMotion(page, 'RadioGroup');
+  await solid.getByRole('radio', { name: 'Audio' }).check();
+  await expect(moving.getByRole('radio', { name: 'Audio' })).toBeChecked();
+  await showMotion(page, 'Slider & Meter');
+  await moving.getByRole('slider').press('End');
+  await expect(solid.getByRole('slider')).toHaveValue('100');
+  await expect(moving.getByRole('meter')).toHaveAttribute('aria-valuenow', '100');
+  await showMotion(page, 'NavDrawer');
+  const open = moving.getByRole('button', { name: 'Open drawer' });
+  await open.click();
+  await moving.getByRole('button', { name: 'Lists' }).click();
+  await expect(solid.getByRole('button', { name: 'Lists', pressed: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(open).toBeFocused();
+  await expect(solid.getByRole('button', { name: 'Open drawer' })).toBeVisible();
 });
 
 test('studio preserves edits across preset tabs without losing the style lab session', async ({ page }) => {
@@ -1374,7 +1852,7 @@ test('reference field focus choices keep edits and the caret in place', async ({
   const atRest = await title.boundingBox();
   const noteShadow = await note.evaluate(el => getComputedStyle(el).boxShadow);
   await note.hover();
-  await expect(page.locator('.ob-caret')).toHaveCount(0);
+  await expect(page.locator('.ob-caret')).toBeVisible();
   await expect(note).toHaveCSS('box-shadow', noteShadow);
   await title.click();
   await expect(title).toHaveCSS('box-shadow', /0px 2px 0px 0px inset$/);
@@ -1470,7 +1948,7 @@ test('Obando UI releases 2px button presses and keeps lighter checked insets', a
   }
 });
 
-test('reference exercises all twelve components and preserves edits between categories', async ({ page }) => {
+test('reference preserves edits between component categories', async ({ page }) => {
   await page.goto(`${url}#reference`);
   const panel = page.getByRole('tabpanel');
   const headings = () => panel.getByRole('heading', { level: 3 });

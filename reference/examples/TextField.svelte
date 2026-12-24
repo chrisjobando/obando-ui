@@ -10,7 +10,7 @@
   event.preventDefault();
   checked = true;
 }}>
-  <TextField label="Display name" required bind:value={name} {error}
+  <TextField label="Display name" placeholder="e.g. Alex" required bind:value={name} {error}
     hint="Use the name you want to display." oninput={() => checked = false} />
   <div class="ob-cluster">
     <Button type="submit">Check name</Button>

@@ -1,0 +1,85 @@
+import { motionPreference, type Playback } from './momentum.js';
+
+type ReorderSettings = Playback & {
+  move: (from: number, to: number) => void;
+  dragging: (active: boolean) => void;
+};
+
+export function reorderMotion(list: HTMLOListElement, settings: ReorderSettings) {
+  const controller = new AbortController();
+  const options = { signal: controller.signal };
+  let drag: {
+    pointer: number; origin: number; from: number; to: number;
+    rows: HTMLElement[]; boxes: DOMRect[];
+  } | undefined;
+
+  function cancel() {
+    if (!drag) return;
+    const { rows, pointer } = drag;
+    drag = undefined;
+    if (list.hasPointerCapture(pointer)) list.releasePointerCapture(pointer);
+    list.removeAttribute('data-dragging');
+    for (const row of rows) {
+      row.style.removeProperty('translate');
+      row.removeAttribute('data-held');
+    }
+    // The pointer already previewed the reorder. Skip the keyboard FLIP on this drop.
+    if (settings.enabled) requestAnimationFrame(() => { if (!drag) settings.dragging(false); });
+  }
+
+  list.addEventListener('pointerdown', event => {
+    if (drag || !event.isPrimary || event.button !== 0 || !(event.target instanceof Element)) return;
+    const row = event.target.closest('button')?.closest('li');
+    if (row?.firstElementChild !== event.target.closest('button')) return;
+    if (!row) return;
+    const rows = Array.from(list.querySelectorAll<HTMLLIElement>(':scope > li'));
+    const from = rows.indexOf(row);
+    if (from < 0) return;
+    drag = { pointer: event.pointerId, origin: event.clientY, from, to: from, rows, boxes: rows.map(item => item.getBoundingClientRect()) };
+    list.setPointerCapture(event.pointerId);
+    list.dataset.dragging = '';
+    row.dataset.held = '';
+    if (settings.enabled) settings.dragging(true);
+  }, options);
+
+  list.addEventListener('pointermove', event => {
+    if (!drag || drag.pointer !== event.pointerId) return;
+    const { boxes, rows, from, origin } = drag;
+    const offset = event.clientY - origin;
+    const center = boxes[from].top + boxes[from].height / 2 + offset;
+    const target = boxes.findIndex(box => center < box.bottom);
+    const to = target === -1 ? rows.length - 1 : target;
+    drag.to = to;
+    rows[from].style.translate = `0 ${offset}px`;
+    if (!settings.enabled || !matchMedia(motionPreference).matches) return;
+    // Measure once at pickup so animated neighbours never affect the drop index.
+    const stride = boxes[from].height + (boxes.length > 1 ? boxes[1].top - boxes[0].bottom : 0);
+    rows.forEach((item, i) => {
+      if (i === from) return;
+      const shift = i > from && i <= to ? -stride : i < from && i >= to ? stride : 0;
+      item.style.translate = `0 ${shift}px`;
+    });
+  }, options);
+
+  list.addEventListener('pointerup', event => {
+    if (!drag || event.pointerId !== drag.pointer) return;
+    const { from, to } = drag;
+    const box = list.getBoundingClientRect();
+    if (list.children[from] === drag.rows[from] && list.children[to] === drag.rows[to] &&
+      from !== to && event.clientX >= box.left && event.clientX <= box.right &&
+      event.clientY >= box.top && event.clientY <= box.bottom) {
+      settings.move(from, to);
+    }
+    cancel();
+  }, options);
+  list.addEventListener('lostpointercapture', cancel, options);
+  list.addEventListener('pointercancel', cancel, options);
+  window.addEventListener('keydown', event => { if (event.key === 'Escape') cancel(); }, options);
+  window.addEventListener('blur', cancel, options);
+  window.addEventListener('resize', cancel, options);
+  matchMedia(motionPreference).addEventListener('change', cancel, options);
+  return {
+    update(next: ReorderSettings) { settings = next; },
+    destroy() { controller.abort(); cancel(); }
+  };
+}

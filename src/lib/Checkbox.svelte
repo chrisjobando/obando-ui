@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { HTMLInputAttributes } from 'svelte/elements';
+  import { switchMotion } from './momentum.js';
 
   type Props = Omit<HTMLInputAttributes, 'type' | 'children' | 'checked' | 'indeterminate' | 'role'> & {
     label: string;
@@ -11,6 +12,7 @@
 </script>
 
 <label class="ob-choice">
-  <input {...attrs} type="checkbox" bind:checked bind:indeterminate />
+  <input {...attrs} type="checkbox" bind:checked bind:indeterminate
+    use:switchMotion={attrs.role === 'switch' ? checked : undefined} />
   <span>{label}</span>
 </label>

@@ -17,7 +17,7 @@
 </script>
 
 <dialog bind:this={element} aria-labelledby={uid} class="ob-dialog" data-placement={placement}
-  onclose={() => { if (!element.open) open = false; }}>
+  onclose={event => { if (!event.currentTarget.open) open = false; }}>
   <div class="ob-dialog-heading">
     <h2 id={uid}>{title}</h2>
     <button type="button" class="ob-button" data-variant="secondary" onclick={() => open = false}>Close</button>
