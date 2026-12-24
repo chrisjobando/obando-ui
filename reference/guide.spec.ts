@@ -110,6 +110,24 @@ test('ReorderableList keeps focus and preserves the bound records when moved', a
   await expect(example).toContainText('Up next: The Secret Garden');
 });
 
+test('ReorderableList accepts arrow keys immediately after cancelling a drag', async ({ page }) => {
+  await page.goto(`${url}#ReorderableList`);
+  const example = page.locator('.example');
+  const grip = example.getByRole('button', { name: 'Move The Secret Garden', exact: true });
+  await grip.hover();
+  await page.mouse.down();
+  await expect(example.getByRole('list')).toHaveAttribute('data-dragging', '');
+  // Send both keys in one frame, before the drag animation has settled.
+  await grip.evaluate(button => {
+    for (const key of ['Escape', 'ArrowDown']) {
+      button.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    }
+  });
+  await page.mouse.up();
+  await expect(example.getByRole('status')).toContainText('The Secret Garden moved to position 2 of 3');
+  await expect(grip).toBeFocused();
+});
+
 test('page, step, slide and card selections expose the chosen item immediately', async ({ page }) => {
   const example = page.locator('.example');
   for (const [component, name] of [

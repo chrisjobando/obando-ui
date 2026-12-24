@@ -54,17 +54,17 @@ Copy `style.css`, `ibm-plex-sans.woff2` and `outfit.woff2` from `dist/` into a d
 
 ### Local package archive
 
-Obando UI isn't published to npm. [Download and verify a release archive](docs/releasing.md#verify-and-install-the-archive) or run these commands in the **library** checkout after installing dependencies. Use the version from [package.json](package.json) (shown for `0.5.1`):
+Obando UI isn't published to npm. [Download and verify a release archive](docs/releasing.md#verify-and-install-the-archive) or run these commands in the **library** checkout after installing dependencies. Use the version from [package.json](package.json) (shown for `0.5.2`):
 
 ```sh
-pnpm pack --out obando-ui-0.5.1.tgz
-pnpm verify:pack obando-ui-0.5.1.tgz
+pnpm pack --out obando-ui-0.5.2.tgz
+pnpm verify:pack obando-ui-0.5.2.tgz
 ```
 
 Packing rebuilds `dist/` but doesn't include `guide.html`. If you already have the matching `.tgz` from [project-starter](https://github.com/chrisjobando/project-starter/tree/main/vendor), skip packing. Copy the archive into your **app's** `vendor/` directory and run this from the app root:
 
 ```sh
-pnpm add ./vendor/obando-ui-0.5.1.tgz
+pnpm add ./vendor/obando-ui-0.5.2.tgz
 ```
 
 Keep the archive with the app so other checkouts can install it. Import the stylesheet once in your root layout or bundler entry:
@@ -94,7 +94,14 @@ With Svelte `^5.57.1` and the stylesheet loaded, import components from `@chrisj
 
 Run `pnpm lab:dev` and open `http://127.0.0.1:4187/lab.html` to try Obando UI without changing the library defaults. `pnpm build` also generates `style-lab.html`, a standalone offline copy beside the component reference. To build just the playground, use `pnpm lab:build`.
 
-The header features **Showcase**, **Navigation** and **Motion**. **More** lists **Dropdown**, **Feedback**, **Interaction studio**, **Reference**, **Style lab**, **Surface studio**, **Turn alerts** and **Typography** alphabetically. The dropdown shows the active studio name when one of these is open. All views are available offline.
+The header features **Showcase**, **Navigation** and **Motion**. **More** lists **Dropdown**, **Feedback**, **Interaction studio**, **Reference**, **Style lab**, **Surface studio**, **Test bench**, **Turn alerts** and **Typography** alphabetically. The dropdown shows the active studio name when one of these is open. All views are available offline.
+
+Open **More → Test bench** (`style-lab.html#test-bench`) to try four independent examples. **Reset all examples** restores the starting data without changing your theme or saved comparisons.
+
+- [ReorderableList](lab/ShortlistStudy.svelte): use `itemContent(item, index)` for status and actions alongside the grip. Keep `label` short for move buttons and announcements. The app manages focus after removing an item.
+- [Accordion](lab/ValidationStudy.svelte): submit the empty form with the section closed. The form validates, sets `open` to the invalid section ID, then waits for `tick()` before focusing the field. Keep native `<details>` for independent disclosures that don't need controlled expansion.
+- [Select](lab/SelectStudy.svelte): repeat an add command, then choose an unavailable game to see the last successful choice restored.
+- [Dropdown](lab/StickyStudy.svelte): keep the trigger and sticky bar in the same local stacking context. Use `bind:open` to raise the trigger's container above the bar only while expanded. Raising the panel alone cannot move it above a sibling of its parent stacking context.
 
 Open **More → Dropdown** (`style-lab.html#dropdown`) to filter a reading list. Check **Available** and **Favorites** together, then **Apply** to see the matching books. **Clear all** clears the draft choices. Escape or clicking outside discards unapplied edits in this example. Turn on **Slow motion** to watch the chevron reverse when you toggle the panel.
 
@@ -219,7 +226,7 @@ For custom triggers, choice labels and accordion summaries, keep the snippet non
 | `Carousel` | Provide `label`, `slides` with `label` and `content` snippets, and zero-based `bind:index`. | Slide controls are keyboard accessible. Nothing advances automatically. |
 | `Accordion` | Pass `items` with unique `id`, `label` and `content` snippet. An optional noninteractive `summary` snippet can show a count or icon. `bind:open` holds the open ID or `undefined`. | Enter or Space toggles a single section. Closed sections stay mounted but inert. |
 | `SelectableCard` | Pass `selected`, `onclick` and noninteractive children. | Enter or Space activates the button; the pressed state reflects `selected`. |
-| `ReorderableList` | Pass `label` and `bind:items` with stable unique `id` and `label`. Extra fields stay attached. | Drag the grip, use Up or Down on it, or activate a move button. Escape cancels a drag. The app persists the reordered array. |
+| `ReorderableList` | Pass `label` and `bind:items` with stable unique `id` and `label`. Extra fields stay attached. The optional `itemContent(item, index)` snippet replaces the visible label, not the movement controls. | Drag the grip, use Up or Down on it, or activate a move button. Escape cancels a drag. The app persists the reordered array. |
 | `Tooltip` | Provide a visible `label` and short `text`. Do not put links or essential instructions in a tooltip. | Hover, focus or tap to reveal it. Escape dismisses it without moving focus. |
 | `Button` | Primary by default; use `variant="secondary"` for alternatives. Pass `type="submit"` explicitly. | Native Enter/Space activation. `busy` disables repeat clicks; provide descriptive busy text. |
 | `FeedbackCaption` | Put inside a `Button` with `phase` and a visible `label`. `effect` defaults to `spinner`; `progress` and `label` are alternatives. | `sending` shows progress; `sent` shows a check unless using `label`. The application controls timing, disabled state, status announcements and recovery. |
@@ -231,7 +238,7 @@ For custom triggers, choice labels and accordion summaries, keep the snippet non
 | `Checkbox` | For independent choices or explicit confirmation. Use `bind:checked` and optional `bind:indeterminate`. A `content` snippet can illustrate the accessible `label`. | Space toggles the native checkbox. A mixed mark does not change the form value; only checked controls submit. |
 | `RadioGroup` | One selection from unique `{ value, label, disabled?, content? }` options. Give each group a distinct `name`, a `label` and `bind:value`. Use `segmented` for compact choices such as [theme icons](reference/examples/RadioGroup.svelte). | Native fieldset and legend; arrow keys move within the group. `required` and `error` apply to the group. Keep `content` noninteractive and free of IDs: the moving fill uses a decorative copy. |
 | `Switch` | Use a stable `label` and `bind:checked` for a setting that changes immediately. | A binary native checkbox with switch semantics. Space toggles it. The thumb moves even without color; reduced motion removes the transition. |
-| `Select` | Single string `bind:value` and unique `{ value, label, disabled? }` options. | Native keyboard and touch selection. Browsers without customizable selects keep the OS popup. |
+| `Select` | Single string `bind:value` and unique `{ value, label, disabled? }` options. `onchange` receives the native event after the binding updates. Assign the prompt or last accepted value to the binding to reset or reject a choice. | Native keyboard and touch selection. Browsers without customizable selects keep the OS popup. |
 | `SelectableRow` | Controlled `selected` boolean and `onclick`. Supply text or spans, not nested buttons. | In forced colors, an inset selection edge and checkmark stay distinct from the dashed keyboard focus outline without resizing the row. |
 | `ActionMenu` | Short list of `{ label, run, disabled? }` actions with distinct labels. Add `chevron` for a disclosure arrow that animates with refined styling. | Native buttons, Tab, arrows, Escape and outside dismissal. The menu fits the visible space inside scrolling or clipped containers and scrolls internally when needed. |
 | `Dropdown` | Use a `label` and custom content for related controls such as filters. Optionally `bind:open` or set `disabled`. A noninteractive `trigger` snippet can show an avatar inside the button; set `chevron={false}` to omit the arrow. See [examples](reference/examples/Dropdown.svelte). | Enter or Space toggles the panel. Tab moves through native controls. Changing a choice leaves it open. Escape or the snippet's `close()` restores trigger focus; clicking or focusing outside dismisses it. The app owns draft and applied values. |

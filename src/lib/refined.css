@@ -491,7 +491,7 @@ select.ob-control > .ob-select-face {
       transform-origin: 2rem top;
       animation: ob-tip var(--ob-menu) var(--ob-ease);
     }
-    & .ob-order[data-dragging] li:not([data-held]) { transition: translate var(--ob-select) var(--ob-ease); }
+    & .ob-order[data-dragging] > li:not([data-held]) { transition: translate var(--ob-select) var(--ob-ease); }
     & .ob-card > span { transition: transform var(--ob-menu) var(--ob-ease), box-shadow var(--ob-menu); }
     & .ob-card:enabled:not([aria-pressed=true],:active) > span {
       transform: translateY(calc(-1px * var(--ob-proximity,0)));

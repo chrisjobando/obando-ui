@@ -8,12 +8,13 @@ type ReorderSettings = Playback & {
 export function reorderMotion(list: HTMLOListElement, settings: ReorderSettings) {
   const controller = new AbortController();
   const options = { signal: controller.signal };
+  let releaseFrame: number | undefined;
   let drag: {
     pointer: number; origin: number; from: number; to: number;
     rows: HTMLElement[]; boxes: DOMRect[];
   } | undefined;
 
-  function cancel() {
+  function finish(dropped: boolean) {
     if (!drag) return;
     const { rows, pointer } = drag;
     drag = undefined;
@@ -23,8 +24,19 @@ export function reorderMotion(list: HTMLOListElement, settings: ReorderSettings)
       row.style.removeProperty('translate');
       row.removeAttribute('data-held');
     }
-    // The pointer already previewed the reorder. Skip the keyboard FLIP on this drop.
-    if (settings.enabled) requestAnimationFrame(() => { if (!drag) settings.dragging(false); });
+    if (dropped && settings.enabled) {
+      // Suppress FLIP through the DOM update for a previewed drop, never for Escape.
+      releaseFrame = requestAnimationFrame(() => {
+        releaseFrame = undefined;
+        settings.dragging(false);
+      });
+    } else {
+      settings.dragging(false);
+    }
+  }
+
+  function cancel() {
+    finish(false);
   }
 
   list.addEventListener('pointerdown', event => {
@@ -35,11 +47,15 @@ export function reorderMotion(list: HTMLOListElement, settings: ReorderSettings)
     const rows = Array.from(list.querySelectorAll<HTMLLIElement>(':scope > li'));
     const from = rows.indexOf(row);
     if (from < 0) return;
+    if (releaseFrame !== undefined) {
+      cancelAnimationFrame(releaseFrame);
+      releaseFrame = undefined;
+    }
     drag = { pointer: event.pointerId, origin: event.clientY, from, to: from, rows, boxes: rows.map(item => item.getBoundingClientRect()) };
     list.setPointerCapture(event.pointerId);
     list.dataset.dragging = '';
     row.dataset.held = '';
-    if (settings.enabled) settings.dragging(true);
+    settings.dragging(settings.enabled);
   }, options);
 
   list.addEventListener('pointermove', event => {
@@ -65,12 +81,11 @@ export function reorderMotion(list: HTMLOListElement, settings: ReorderSettings)
     if (!drag || event.pointerId !== drag.pointer) return;
     const { from, to } = drag;
     const box = list.getBoundingClientRect();
-    if (list.children[from] === drag.rows[from] && list.children[to] === drag.rows[to] &&
+    const dropped = list.children[from] === drag.rows[from] && list.children[to] === drag.rows[to] &&
       from !== to && event.clientX >= box.left && event.clientX <= box.right &&
-      event.clientY >= box.top && event.clientY <= box.bottom) {
-      settings.move(from, to);
-    }
-    cancel();
+      event.clientY >= box.top && event.clientY <= box.bottom;
+    finish(dropped);
+    if (dropped) settings.move(from, to);
   }, options);
   list.addEventListener('lostpointercapture', cancel, options);
   list.addEventListener('pointercancel', cancel, options);
@@ -80,6 +95,13 @@ export function reorderMotion(list: HTMLOListElement, settings: ReorderSettings)
   matchMedia(motionPreference).addEventListener('change', cancel, options);
   return {
     update(next: ReorderSettings) { settings = next; },
-    destroy() { controller.abort(); cancel(); }
+    destroy() {
+      controller.abort();
+      cancel();
+      if (releaseFrame !== undefined) {
+        cancelAnimationFrame(releaseFrame);
+        settings.dragging(false);
+      }
+    }
   };
 }
