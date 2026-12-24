@@ -1,23 +1,36 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import type { HTMLDialogAttributes } from 'svelte/elements';
 
-  const uid = $props.id();
-  let { title, open = $bindable(false), children, placement = 'center' }: {
+  type Props = Pick<HTMLDialogAttributes, 'oncancel' | 'onclose'> & {
     title: string;
     open?: boolean;
+    element?: HTMLDialogElement;
     children: Snippet;
     placement?: 'center' | 'end';
-  } = $props();
-  let element: HTMLDialogElement;
+  };
+  const uid = $props.id();
+  let { title, open = $bindable(false), element = $bindable(), children, placement = 'center',
+    oncancel, onclose }: Props = $props();
 
-  $effect(() => {
-    if (open && !element.open) element.showModal();
-    if (!open && element.open) element.close();
-  });
+  function expose(node: HTMLDialogElement) {
+    element = node;
+    return () => { element = undefined; };
+  }
+
+  function syncOpen(node: HTMLDialogElement) {
+    if (open && !node.open) node.showModal();
+    if (!open && node.open) node.close();
+  }
 </script>
 
-<dialog bind:this={element} aria-labelledby={uid} class="ob-dialog" data-placement={placement}
-  onclose={event => { if (!event.currentTarget.open) open = false; }}>
+<dialog {@attach expose} {@attach syncOpen} aria-labelledby={uid} class="ob-dialog" data-placement={placement}
+  {oncancel} onclose={event => {
+    // A queued close event can arrive after the dialog has reopened.
+    if (event.currentTarget.open) return;
+    open = false;
+    onclose?.(event);
+  }}>
   <div class="ob-dialog-heading">
     <h2 id={uid}>{title}</h2>
     <button type="button" class="ob-button" data-variant="secondary" onclick={() => open = false}>Close</button>

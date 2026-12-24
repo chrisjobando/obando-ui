@@ -1,10 +1,9 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import type { ComponentProps } from 'svelte';
   import Dialog from './Dialog.svelte';
 
-  let { title, open = $bindable(false), children }: {
-    title: string; open?: boolean; children: Snippet;
-  } = $props();
+  type Props = Omit<ComponentProps<typeof Dialog>, 'placement'>;
+  let { title, open = $bindable(false), element = $bindable(), children, oncancel, onclose }: Props = $props();
 </script>
 
-<Dialog {title} bind:open placement="end" {children} />
+<Dialog {title} bind:open bind:element {oncancel} {onclose} placement="end" {children} />

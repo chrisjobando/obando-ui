@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { STORAGE_KEY } from './model';
@@ -148,6 +148,32 @@ test('showcase blends only changed deck values and interrupts a previous count c
   await app.getByRole('button', { name: 'Remove For Justice!' }).press('Enter');
   await expect(quantity).toHaveText('1');
   await expect(app.locator('[data-previous]')).toHaveCount(0);
+});
+
+test('hidden deck totals never replay a stale count when shown again', async ({ page }) => {
+  await page.goto(`${url}#showcase`);
+  const app = page.getByRole('region', { name: 'App preview' });
+  const stat = app.locator('.lab-stat');
+  const total = stat.locator('.ob-value');
+  await stat.evaluate(el => {
+    el.style.setProperty('--ob-select', '10s');
+    el.style.display = 'none';
+  });
+  await app.getByRole('button', { name: 'Add For Justice!' }).click();
+  await expect(total).toHaveText('7');
+  await expect(total).not.toHaveAttribute('data-previous');
+  await stat.evaluate(el => el.style.removeProperty('display'));
+  await expect(total.locator('span')).toHaveCSS('animation-name', 'none');
+
+  await app.getByRole('button', { name: 'Remove For Justice!' }).click();
+  await expect(total).toHaveAttribute('data-previous', '7');
+  await expect(total.locator('span')).toHaveCSS('animation-name', 'ob-label-in');
+  await stat.evaluate(el => el.style.display = 'none');
+  await expect(total).not.toHaveAttribute('data-previous');
+  await expect(total).not.toHaveAttribute('data-direction');
+  await stat.evaluate(el => el.style.removeProperty('display'));
+  await expect(total).toHaveText('6');
+  await expect(total.locator('span')).toHaveCSS('animation-name', 'none');
 });
 
 test('draft slots and unread badges keep the current label while the previous one fades', async ({ page }) => {
@@ -427,14 +453,31 @@ test('paired submits show spinner and check by default, allow independent feedba
   await expect(second.getByRole('button', { name: 'Sending…' })).toBeDisabled();
 });
 
+async function openMenuWithLift(trigger: Locator, distance: number) {
+  const menu = trigger.locator('..').locator('.ob-menu');
+  await expect(menu).toHaveCSS('display', 'none');
+  // A closed menu has no layout box. Read its entrance before a short transition can finish.
+  await menu.evaluate(el => {
+    function recordLift(event: TransitionEvent) {
+      if (event.target !== el || event.propertyName !== 'transform') return;
+      el.removeEventListener('transitionrun', recordLift);
+      const effect = el.getAnimations().find(a => a instanceof CSSTransition && a.transitionProperty === 'transform')?.effect;
+      if (effect instanceof KeyframeEffect) {
+        el.dataset.initialLift = String(new DOMMatrixReadOnly(String(effect.getKeyframes()[0].transform)).m42);
+      }
+    }
+    el.addEventListener('transitionrun', recordLift);
+  });
+  await trigger.press('Enter');
+  await expect(menu).toHaveAttribute('data-initial-lift', String(-distance));
+}
+
 test('feedback transitions keep menu and modal focus usable with and without motion', async ({ page }) => {
   await page.goto(`${url}#feedback`);
   for (const [name, duration, travel] of [['Subtle lift', '0.16s', 3], ['Soft lift', '0.22s', 6]] as const) {
     const sample = page.getByRole('region', { name });
-    const closed = sample.locator('.ob-menu');
-    await expect.poll(() => closed.evaluate(el => Math.abs(new DOMMatrixReadOnly(getComputedStyle(el).transform).m42))).toBe(travel);
     const trigger = sample.getByRole('button', { name: 'List actions' });
-    await trigger.press('Enter');
+    await openMenuWithLift(trigger, travel);
     const menu = sample.getByRole('group', { name: 'List actions' });
     expect(await menu.evaluate(el => getComputedStyle(el).transitionDuration.split(',')[0])).toBe(duration);
     await expect(menu.getByRole('button', { name: 'Preview list' })).toBeFocused();
@@ -492,7 +535,7 @@ test('featured links and More work offline on narrow screens without replacing a
   const saved = await page.evaluate(key => localStorage.getItem(key), STORAGE_KEY);
   expect(saved).toContain('Reading room');
   const more = page.getByRole('combobox', { name: 'More studios' });
-  await expect(more.locator('option')).toHaveText(['More', 'Feedback', 'Interaction studio', 'Reference', 'Style lab', 'Surface studio', 'Typography']);
+  await expect(more.locator('option')).toHaveText(['More', 'Dropdown', 'Feedback', 'Interaction studio', 'Reference', 'Style lab', 'Surface studio', 'Turn alerts', 'Typography']);
   const indicator = page.getByRole('navigation', { name: 'Playground' });
   await expect(indicator.getByRole('link')).toHaveText(['Showcase', 'Navigation', 'Motion']);
   const selectedOffset = () => indicator.evaluate(el => {
@@ -500,7 +543,7 @@ test('featured links and More work offline on narrow screens without replacing a
     const marker = new DOMMatrixReadOnly(getComputedStyle(el, '::before').transform);
     return Math.abs(marker.m41 - (active.getBoundingClientRect().left - el.firstElementChild!.getBoundingClientRect().left));
   });
-  for (const hash of ['surfaces', 'navigation', 'motion', 'feedback', 'typography', 'reference']) {
+  for (const hash of ['surfaces', 'navigation', 'motion', 'dropdown', 'turn-alerts', 'feedback', 'typography', 'reference']) {
     if (hash !== 'navigation' && hash !== 'motion') {
       await more.selectOption(`#${hash}`);
       await expect(more).toHaveAttribute('aria-current', 'page');
@@ -522,6 +565,113 @@ test('featured links and More work offline on narrow screens without replacing a
   await expect(page.getByRole('button', { name: 'Load Reading room into A' })).toBeVisible();
   expect(await page.evaluate(key => localStorage.getItem(key), STORAGE_KEY)).toBe(saved);
   expect(errors).toEqual([]);
+});
+
+test('Dropdown playground stages multiple filters and discards unapplied changes', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${url}#dropdown`);
+  const studio = page.getByRole('main', { name: 'Dropdown playground' });
+  const trigger = studio.getByRole('button', { name: /^Filters/ });
+  const items = studio.getByRole('listitem');
+  const available = studio.getByRole('checkbox', { name: 'Available' });
+  const favorites = studio.getByRole('checkbox', { name: 'Favorites' });
+  await expect(items).toHaveCount(6);
+  await available.check();
+  await favorites.check();
+  await expect(items).toHaveCount(6);
+  await studio.getByRole('button', { name: 'Apply' }).click();
+  await expect(trigger).toHaveAccessibleName('Filters (2)');
+  await expect(trigger).toBeFocused();
+  await expect(items).toHaveCount(2);
+  await trigger.click();
+  await studio.getByRole('button', { name: 'Clear all' }).click();
+  await expect(available).not.toBeChecked();
+  await page.keyboard.press('Escape');
+  await trigger.click();
+  await expect(available).toBeChecked();
+  await expect(favorites).toBeChecked();
+  await studio.getByRole('button', { name: 'Clear all' }).click();
+  await studio.getByRole('heading', { name: 'Dropdown', exact: true }).click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await trigger.click();
+  await expect(favorites).toBeChecked();
+  await studio.getByRole('button', { name: 'Clear all' }).click();
+  await studio.getByRole('button', { name: 'Apply' }).click();
+  await expect(items).toHaveCount(6);
+  await expect(trigger).toHaveAccessibleName('Filters');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('Dropdown chevron anticipates hover and reverses without moving the button', async ({ page }) => {
+  await page.goto(`${url}#dropdown`);
+  const studio = page.getByRole('main', { name: 'Dropdown playground' });
+  const trigger = studio.getByRole('button', { name: 'Filters', exact: true });
+  const arrow = trigger.locator('.ob-chevron');
+  await studio.getByRole('switch', { name: 'Slow motion' }).check();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(arrow).toHaveCSS('rotate', '45deg');
+  const resting = await trigger.boundingBox();
+  await trigger.hover();
+  await expect(arrow).toHaveCSS('translate', '0px');
+  await trigger.click();
+  await expect(arrow).toHaveCSS('transition-duration', '0.64s, 0.64s');
+  await expect.poll(() => arrow.evaluate(el => parseFloat(getComputedStyle(el).rotate))).toBeGreaterThan(90);
+  await trigger.press('Escape');
+  await expect(arrow).toHaveCSS('rotate', '45deg');
+  expect(await trigger.boundingBox()).toEqual(resting);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await trigger.press('Space');
+  await expect(arrow).toHaveCSS('rotate', '225deg');
+  await expect(arrow).toHaveCSS('transition-duration', '0s');
+  await expect(studio.getByRole('group', { name: 'Filters' })).toHaveCSS('transition-duration', /^0s/);
+});
+
+test('Turn alerts keeps independent switches open and only plays requested samples', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (when) {
+      start.call(this, when);
+      const body = document.body;
+      body.dataset.pings = String(Number(body.dataset.pings ?? 0) + 1);
+    };
+  });
+  await page.goto(`${url}#turn-alerts`);
+  const studio = page.getByRole('main', { name: 'Turn alerts playground' });
+  const trigger = studio.getByRole('button', { name: 'Turn alerts', exact: true });
+  const simulate = studio.getByRole('button', { name: 'Simulate turn' });
+  await simulate.click();
+  await expect(page.locator('body')).not.toHaveAttribute('data-pings');
+  const before = await simulate.boundingBox();
+  await trigger.press('Enter');
+  const sound = studio.getByRole('switch', { name: 'Turn sound' });
+  const alerts = studio.getByRole('switch', { name: 'Browser alerts' });
+  await page.keyboard.press('Tab');
+  await expect(sound).toBeFocused();
+  expect(await simulate.boundingBox()).toEqual(before);
+  await page.keyboard.press('Space');
+  await expect(sound).toBeChecked();
+  await expect(alerts).not.toBeChecked();
+  await expect(page.locator('body')).toHaveAttribute('data-pings', '1');
+  await alerts.check();
+  await expect(sound).toBeChecked();
+  await expect(alerts).toBeChecked();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await simulate.click();
+  await expect(studio.getByRole('status')).toContainText('Simulated browser alert');
+  await expect(page.locator('body')).toHaveAttribute('data-pings', '2');
+  await trigger.click();
+  await sound.uncheck();
+  await expect(alerts).toBeChecked();
+  await simulate.click();
+  await expect(studio.getByRole('status')).toContainText('Simulated browser alert');
+  await expect(page.locator('body')).toHaveAttribute('data-pings', '2');
+  await studio.getByRole('button', { name: 'Reset' }).click();
+  await simulate.click();
+  await expect(studio.getByRole('status')).toHaveText('Turn 1.');
+  await expect(page.locator('body')).toHaveAttribute('data-pings', '2');
 });
 
 test('TopNav follows history and keeps the playground session separate', async ({ page }) => {
@@ -1964,8 +2114,7 @@ test('reference preserves edits between component categories', async ({ page }) 
   await panel.getByLabel('Simulate busy').check();
   await expect(panel.getByRole('button', { name: 'Saving…' })).toBeDisabled();
   const move = panel.getByRole('button', { name: 'Move to shelf' });
-  await expect(panel.locator('.ob-menu')).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, -3)');
-  await move.press('Enter');
+  await openMenuWithLift(move, 3);
   await expect(panel.getByRole('button', { name: 'Up next' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(move).toBeFocused();

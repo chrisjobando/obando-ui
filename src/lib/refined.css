@@ -34,6 +34,50 @@
   inherits: true;
   initial-value: 0px;
 }
+@property --ob-segment-start {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@property --ob-segment-end {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+/* Clip the contrasting copy to the same moving edges as the fill. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .ob-refined:not(.ob-solid) .ob-segments:not([data-empty=true]) {
+    & > :is([aria-pressed=true],label:has(:checked)) { background: transparent; color: var(--ob-text); }
+    & > .ob-segment-ink {
+      --ob-segment-start: var(--ob-selected);
+      --ob-segment-end: calc(var(--ob-segments) - 1 - var(--ob-selected));
+      --step: calc((100% + var(--ob-key-gap)) / var(--ob-segments));
+      --glide: calc(var(--ob-tab-time) + (var(--ob-step-count, 1) - 1) * var(--ob-press-time));
+      --trail: calc(var(--glide) + var(--ob-press-time));
+      --settle: cubic-bezier(.3,.05,.22,1.14);
+      --ob-lean: calc((var(--ob-hover-index, var(--ob-selected)) - var(--ob-selected)) * 3px);
+      --start: calc(var(--ob-segment-start) * var(--step) + var(--ob-lean));
+      --end: calc(var(--ob-segment-end) * var(--step) - var(--ob-lean));
+      display: grid;
+      position: absolute;
+      grid-area: 1 / 1 / 2 / -1;
+      inset: 0;
+      grid-template-columns: inherit;
+      gap: inherit;
+      pointer-events: none;
+      user-select: none;
+      background: var(--ob-accent);
+      color: var(--ob-on-accent);
+      clip-path: inset(0 var(--end) 0 var(--start) round 9px);
+      transition: --ob-segment-start var(--trail) var(--settle),
+        --ob-segment-end var(--glide) var(--settle), --ob-lean var(--ob-press) var(--ob-ease);
+      &:dir(rtl) { clip-path: inset(0 var(--start) 0 var(--end) round 9px); }
+    }
+    &[data-backward=true] > .ob-segment-ink {
+      transition-duration: var(--glide), var(--trail), var(--ob-press);
+    }
+  }
+}
 .ob-refined, .ob-refined-motion {
   --ob-recess: inset 0 var(--ob-press-depth) var(--ob-edge);
   --ob-choice-inset: inset 0 var(--ob-choice-depth) var(--ob-edge);
@@ -42,13 +86,13 @@
 :where(:root[data-theme="light"]) .ob-refined, .ob-refined[data-theme="light"] { color-scheme: light; }
 :where(:root[data-theme="dark"]) .ob-refined, .ob-refined[data-theme="dark"] { color-scheme: dark; }
 .ob-refined.ob-honeycomb {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 27.7128'%3E%3Cpath d='M8 0L16 4.6188V13.8564L8 18.4752L0 13.8564V4.6188L8 0M8 18.4752V27.7128' fill='none' stroke='%237d879b' stroke-opacity='.15' stroke-width='.5'/%3E%3C/svg%3E");
+  background-image: var(--ob-honeycomb-image, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 27.7128'%3E%3Cpath d='M8 0L16 4.6188V13.8564L8 18.4752L0 13.8564V4.6188L8 0M8 18.4752V27.7128' fill='none' stroke='%237d879b' stroke-opacity='.15' stroke-width='.5'/%3E%3C/svg%3E"));
   background-size: 16px 27.7128px;
   background-attachment: local;
   background-position: 0 var(--ob-grid-offset, 0px);
 }
 .ob-refined :is(.ob-button,.ob-row,.ob-menu)::before { content: none; }
-.ob-refined :is(.ob-surface,.ob-menu,.ob-dialog,.ob-notice) {
+.ob-refined :is(.ob-surface,.ob-menu,.ob-dropdown,.ob-dialog,.ob-notice) {
   border: 1px solid var(--ob-surface-line);
   box-shadow: 0 1px var(--ob-layer-edge);
 }
@@ -391,7 +435,7 @@ select.ob-control > .ob-select-face {
     }
     & .ob-links::after { bottom: -7px; }
     & .ob-bottom::after { top: -11px; }
-    & .ob-side :is(.ob-collapse,a) { overflow: hidden; }
+    & .ob-side :is(button,a) { overflow: hidden; }
     & :is(.ob-vertical,.ob-track) {
       --ob-lean: var(--ob-pull-x, 0px);
       --ob-travel-scale: calc(1 + min(0, var(--ob-stretch)) + var(--ob-gain, 1) * max(0, var(--ob-stretch)));
@@ -409,7 +453,7 @@ select.ob-control > .ob-select-face {
     & .ob-track:dir(rtl)::before {
       transform: translateX(calc(-1 * var(--ob-lean))) scale(var(--ob-travel-scale), var(--ob-squeeze));
     }
-    & .ob-vertical a[aria-current] {
+    & .ob-vertical :is(a,button)[aria-current] {
       color: var(--ob-focus);
       background: transparent;
       box-shadow: none;
@@ -433,6 +477,14 @@ select.ob-control > .ob-select-face {
     & .ob-clip { transition: transform var(--ob-menu) var(--ob-ease), opacity var(--ob-menu); }
     & .ob-fold[data-open=false] .ob-clip { opacity: 0; transform: translateY(-5px); }
     & .ob-chevron { transition: rotate var(--ob-menu) var(--ob-ease), translate var(--ob-menu) var(--ob-ease); }
+    & .ob-actions > .ob-button .ob-chevron {
+      transition-timing-function: cubic-bezier(.3,.05,.22,1.22), var(--ob-ease);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      & .ob-actions > .ob-button:enabled[aria-expanded=false]:hover .ob-chevron {
+        translate: 0 0;
+      }
+    }
     & .ob-accordion button[aria-expanded=false] > .ob-chevron { translate: 0 calc(-2px + 3px * var(--ob-proximity, 0)); }
     & .ob-tooltip [role=tooltip]:not([hidden]) {
       transform-origin: 2rem top;
@@ -489,13 +541,16 @@ select.ob-control > .ob-select-face {
       transition-timing-function: cubic-bezier(.3,.05,.22,1);
       &:not([open]) { transition-duration: var(--ob-menu); }
     }
-    & .ob-menu {
+    & :is(.ob-menu,.ob-dropdown) {
       transform-origin: top;
       scale: 1 .9;
       transition: scale var(--ob-menu) var(--ob-ease), transform var(--ob-menu) var(--ob-ease),
-        opacity var(--ob-menu), visibility 0s linear var(--ob-menu);
+        opacity var(--ob-menu), display var(--ob-menu) allow-discrete;
       &[data-above=true] { transform-origin: bottom; }
-      &:not([inert]) { scale: 1; transition-delay: 0s; }
+      &:not([inert]) {
+        scale: 1;
+        @starting-style { scale: 1 .9; }
+      }
     }
     @media (hover: hover) and (pointer: fine) {
       & .ob-choice input[role=switch] { --ob-pull-x: 0px; }

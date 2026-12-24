@@ -279,6 +279,274 @@ test('the packaged feedback caption follows the button state and resets without 
   await expect(submit).toBeEnabled();
 });
 
+test('SideNav commands work in collapsed mode without navigating the browser', async ({ page }) => {
+  await page.goto(url + '#SideNav');
+  await page.getByRole('checkbox', { name: 'Use commands' }).check();
+  const nav = page.getByRole('navigation', { name: 'Reading Room' });
+  await expect(nav.getByRole('link')).toHaveCount(0);
+  await expect(nav.getByRole('button', { name: 'Activity' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+  const reading = nav.getByRole('button', { name: 'Reading list' });
+  await reading.press('Space');
+  await expect(reading).toHaveAttribute('aria-current', 'page');
+  await expect(nav.locator('[aria-current]')).toHaveCount(1);
+  await expect(page).toHaveURL(url + '#SideNav');
+  await expect.poll(() => nav.evaluate(el => getComputedStyle(el, '::before').content)).not.toBe('none');
+});
+
+test('custom account triggers support native links and Escape focus return', async ({ page }) => {
+  await page.goto(url + '#Dropdown');
+  const account = page.getByRole('button', { name: 'Account' });
+  await account.press('Enter');
+  await page.keyboard.press('Tab');
+  const link = page.getByRole('link', { name: 'Loan and renewal policies' });
+  await expect(link).toBeFocused();
+  await link.press('Escape');
+  await expect(account).toBeFocused();
+  await account.click();
+  await link.click();
+  await expect(page).toHaveURL(url + '#Accordion');
+  const summary = page.getByRole('button', { name: 'Can I renew a loan? Check for holds', exact: true });
+  await expect(summary).toContainText('Check for holds');
+  await summary.press('Space');
+  await expect(summary).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('Dialog exposes native return values and Drawer can veto Escape before closing', async ({ page }) => {
+  await page.goto(url + '#Dialog');
+  const review = page.getByRole('button', { name: 'Review draft' });
+  await review.click();
+  const dialog = page.getByRole('dialog');
+  await dialog.evaluate(async (node: HTMLDialogElement) => {
+    const closed = new Promise(resolve => node.addEventListener('close', resolve, { once: true }));
+    node.close();
+    node.showModal();
+    await closed;
+  });
+  await expect(dialog).toBeVisible();
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect(page.locator('.example [role=status]')).toHaveText('Approved');
+  await expect(review).toBeFocused();
+  await page.goto(url + '#Drawer');
+  const details = page.getByRole('button', { name: 'View details' });
+  await details.click();
+  await page.getByRole('checkbox', { name: 'Keep open on Escape' }).check();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to files' }).click();
+  await expect(page.locator('.example [role=status]')).toHaveText('Details closed');
+  await expect(details).toBeFocused();
+});
+
+test('segmented radios keep native selection and align the moving copy with the icons', async ({ page }) => {
+  await page.goto(url + '#RadioGroup');
+  const theme = page.getByRole('group', { name: 'Theme preference' });
+  const system = theme.getByRole('radio', { name: 'System' });
+  const dark = theme.getByRole('radio', { name: 'Dark' });
+  await expect(theme.getByRole('radio')).toHaveCount(3);
+  await expect(system).toBeChecked();
+  await system.press('ArrowLeft');
+  await expect(dark).toBeFocused();
+  await expect(dark).toBeChecked();
+  await expect(system).not.toBeChecked();
+  const icons = await theme.locator('svg').evaluateAll(nodes => nodes.map(el => {
+    const rect = el.getBoundingClientRect();
+    return [rect.x, rect.y, rect.width, rect.height];
+  }));
+  expect(icons).toHaveLength(6);
+  expect(icons.slice(3)).toEqual(icons.slice(0, 3));
+  const ink = theme.locator('.ob-segment-ink');
+  await expect(ink).toHaveCSS('transition-duration', '0.31s, 0.25s, 0.1s');
+  await page.emulateMedia({ forcedColors: 'active' });
+  await expect(ink).toBeHidden();
+  await expect(theme.locator('label:has(:checked)')).toHaveCSS('border-top-width', '2px');
+  await page.getByRole('radio', { name: 'Indigo' }).check();
+  await expect(dark).toBeChecked();
+});
+
+test('Preview responds to container width and keeps its labels stationary during travel', async ({ page }) => {
+  await page.goto(url + '#Preview');
+  const preview = page.locator('.ob-preview');
+  const group = preview.getByRole('group', { name: 'View mode' });
+  const mobile = group.getByRole('button', { name: 'Mobile' });
+  const desktop = group.getByRole('button', { name: 'Desktop' });
+  const size = preview.getByRole('status', { name: 'Preview size' });
+  await expect(desktop).toHaveAttribute('aria-pressed', 'true');
+  for (const width of [640, 639, 390, 384, 383]) {
+    await preview.evaluate((el, width) => { el.style.width = `${width}px`; }, width);
+    const bar = (await preview.boundingBox())!;
+    const buttons = (await group.boundingBox())!;
+    expect(bar.height).toBe(52);
+    expect(buttons.width).toBe(width < 384 ? 154 : 298);
+    expect(buttons.x - bar.x).toBeCloseTo((width - buttons.width) / 2);
+    expect((await size.boundingBox())!.width > 1).toBe(width >= 640);
+    expect(await mobile.locator('.ob-preview-label').isVisible()).toBe(width >= 384);
+  }
+  await preview.evaluate(el => el.style.removeProperty('width'));
+  const before = await mobile.boundingBox();
+  const ink = group.locator('.ob-segment-ink');
+  await mobile.hover();
+  await expect(ink).toHaveCSS('--ob-lean', '-6px');
+  await expect(desktop).toHaveAttribute('aria-pressed', 'true');
+  await desktop.press('ArrowRight');
+  await expect(mobile).toBeFocused();
+  await expect(mobile).toHaveAttribute('aria-pressed', 'true');
+  await expect(size).toHaveText('390 × 844');
+  expect(await mobile.boundingBox()).toEqual(before);
+  await mobile.press('Control+ArrowRight');
+  await expect(mobile).toHaveAttribute('aria-pressed', 'true');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mobile.press('ArrowRight');
+  await expect(size).toHaveText('768 × 1024');
+  await expect(ink).toBeHidden();
+  await expect(group.getByRole('button', { pressed: true })).toHaveAccessibleName('Tablet');
+});
+
+test('honeycomb accepts the packaged same-origin tile without data image permission', async ({ page }) => {
+  const violations: string[] = [];
+  page.on('console', message => { if (message.type() === 'error') violations.push(message.text()); });
+  await page.route('https://preview.test/**', route => {
+    if (route.request().url().endsWith('/honeycomb.svg')) {
+      return route.fulfill({ path: resolve('dist', 'honeycomb.svg'), contentType: 'image/svg+xml' });
+    }
+    return route.fulfill({
+      contentType: 'text/html',
+      headers: { 'Content-Security-Policy': "img-src 'self'" },
+      body: `<style>${readFileSync(resolve('dist', 'refined.css'), 'utf8')}</style>
+        <body class="ob-refined ob-honeycomb" style="--ob-honeycomb-image:url('/honeycomb.svg')"></body>`
+    });
+  });
+  const tile = page.waitForResponse('https://preview.test/honeycomb.svg');
+  await page.goto('https://preview.test/');
+  expect((await tile).ok()).toBe(true);
+  await expect(page.locator('body')).toHaveCSS('background-image', 'url("https://preview.test/honeycomb.svg")');
+  expect(violations).toEqual([]);
+});
+
+test('Dropdown leaves controls interactive and dismisses without stealing outside focus', async ({ page }) => {
+  await page.goto(url + '#Dropdown');
+  const trigger = page.getByRole('button', { name: 'Filters', exact: true });
+  const panel = page.getByRole('group', { name: 'Filters' });
+  await trigger.press('Enter');
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Tab');
+  const available = panel.getByRole('checkbox', { name: 'Available' });
+  await expect(available).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(available).toBeChecked();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(panel).toHaveCount(0);
+
+  await trigger.press('Space');
+  await expect(available).toBeChecked();
+  await panel.getByRole('button', { name: 'Apply' }).click();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('.example [role=status]')).toContainText('Available');
+  await trigger.click();
+  const outside = page.getByRole('button', { name: 'Copy code' });
+  await outside.focus();
+  await expect(outside).toBeFocused();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('ActionMenu stays inside nested preview bounds without scrolling the trigger', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(url + '#ActionMenu');
+  const frame = page.locator('.example');
+  const trigger = frame.getByRole('button', { name: 'Sort by' });
+  const popup = frame.getByRole('group', { name: 'Sort by' });
+  await frame.evaluate(el => {
+    el.style.cssText = 'position:fixed;left:525px;top:104px;width:390px;height:844px;overflow:clip;transform-origin:top left';
+    el.querySelector<HTMLElement>('.ob-cluster')!.style.cssText =
+      'position:relative;display:block;width:100%;height:100%;overflow:auto';
+  });
+  const host = frame.locator('.ob-actions');
+  for (const [left, top, scale] of [[258.72, 671.39, 1], [185.45, 483.59, 1], [185.45, 760, .75]]) {
+    await frame.evaluate((el, scale) => el.style.transform = `scale(${scale})`, scale);
+    await host.evaluate((el, [left, top]) => {
+      el.style.position = 'absolute';
+      el.style.left = `${left}px`;
+      el.style.top = `${top}px`;
+    }, [left, top]);
+    const scrollport = frame.locator('.ob-cluster');
+    expect(await scrollport.evaluate(el => [el.scrollWidth, el.scrollHeight])).toEqual([390, 844]);
+    const start = await trigger.boundingBox();
+    await trigger.press('Enter');
+    await expect(popup.getByRole('button').first()).toBeFocused();
+    const bounds = (await frame.boundingBox())!;
+    const box = (await popup.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(bounds.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width);
+    expect(box.y).toBeGreaterThanOrEqual(bounds.y);
+    expect(box.y + box.height).toBeLessThanOrEqual(bounds.y + bounds.height);
+    expect(await trigger.boundingBox()).toEqual(start);
+    expect(await scrollport.evaluate(el => [el.scrollWidth, el.scrollHeight])).toEqual([390, 844]);
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+  }
+
+  // The outer clip can be narrower than the scrolling content inside it.
+  await host.evaluate(el => { el.style.left = '64px'; el.style.top = '90px'; });
+  await frame.locator('.ob-cluster').evaluate(el => el.style.width = '390px');
+  await trigger.press('Enter');
+  await frame.evaluate(el => { el.style.width = '180px'; el.style.height = '190px'; });
+  await expect.poll(() => popup.evaluate(el => {
+    const bounds = el.closest('.example')!.getBoundingClientRect();
+    const rect = el.getBoundingClientRect();
+    return rect.left >= bounds.left && rect.right <= bounds.right &&
+      rect.top >= bounds.top && rect.bottom <= bounds.bottom && el.scrollHeight > el.clientHeight;
+  })).toBe(true);
+  await page.keyboard.press('ArrowDown');
+  await expect(popup.getByRole('button', { name: 'Alphabetical' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+});
+
+test('ActionMenu chevron follows the disclosure without changing its accessible name', async ({ page }) => {
+  await page.goto(url + '#ActionMenu');
+  const trigger = page.getByRole('button', { name: 'Sort by', exact: true });
+  const chevron = trigger.locator('.ob-chevron');
+  await expect(chevron).toHaveCSS('rotate', '45deg');
+  await chevron.evaluate(el => el.style.setProperty('--ob-menu', '5s'));
+  await trigger.press('Enter');
+  await expect.poll(() => chevron.evaluate(el => el.getAnimations().some(
+    a => a instanceof CSSTransition && a.transitionProperty === 'rotate'))).toBe(true);
+  await chevron.evaluate(el => el.getAnimations().forEach(a => a.finish()));
+  await expect(chevron).toHaveCSS('rotate', '225deg');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.getByRole('button', { name: 'Alphabetical' }).press('Enter');
+  await expect(chevron).toHaveCSS('rotate', '45deg');
+  await expect(chevron).toHaveCSS('transition-duration', '0s');
+  await expect(trigger).toBeFocused();
+  await expect(page.locator('.example [role=status]')).toHaveText('Order: Alphabetical');
+});
+
+test('select label motion survives a controlled echo but never replays a hidden change', async ({ page }) => {
+  await page.goto(url + '#Select');
+  const picker = page.getByLabel('File type');
+  const face = picker.locator('.ob-select-face');
+  const previous = face.locator('[aria-hidden=true]');
+  await picker.evaluate(el => el.style.setProperty('--ob-select', '10s'));
+  await picker.selectOption('images');
+  await expect(previous).toHaveText('All types');
+  await picker.evaluate((el: HTMLSelectElement) => { el.value = 'images'; });
+  await expect(previous).toHaveText('All types');
+  await expect(face.locator('selectedcontent')).toHaveCSS('animation-name', 'ob-label-in');
+
+  const example = page.locator('.example');
+  await example.evaluate(el => el.style.display = 'none');
+  await expect(previous).toBeEmpty();
+  await picker.evaluate((el: HTMLSelectElement) => { el.value = 'docs'; });
+  await expect(face.locator('selectedcontent')).toHaveText('Documents');
+  await expect(face).not.toHaveAttribute('data-swap');
+  await example.evaluate(el => el.style.removeProperty('display'));
+  await expect(face.locator('selectedcontent')).toHaveCSS('animation-name', 'none');
+});
+
 test('guide examples use the shared opt-in behaviors without playground CSS', async ({ page }) => {
   await page.goto(url + '#Select');
   const picker = page.getByLabel('File type');

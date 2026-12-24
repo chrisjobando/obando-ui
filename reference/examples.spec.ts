@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 const guide = pathToFileURL(resolve('guide.html')).href;
 const components = readdirSync('dist').filter(file => file.endsWith('.svelte'));
 const triggers = new Map([
-  ['ActionMenu', 'Sort by'], ['Dialog', 'Review draft'], ['Drawer', 'View details']
+  ['ActionMenu', 'Sort by'], ['Dropdown', 'Filters'], ['Dialog', 'Review draft'], ['Drawer', 'View details']
 ]);
 const sizes = {
   desktop: { width: 1280, height: 800 },
@@ -25,7 +25,7 @@ async function visit(page: Page, name: string) {
 
 async function openOverlay(page: Page, name: string, trigger: string) {
   await page.getByRole('button', { name: trigger }).press('Enter');
-  const overlay = name === 'ActionMenu'
+  const overlay = name === 'ActionMenu' || name === 'Dropdown'
     ? page.getByRole('group', { name: trigger })
     : page.getByRole('dialog');
   await expect(overlay).toBeVisible();

@@ -8,7 +8,7 @@ export const elasticity = () => .9 + Math.random() * .2;
 
 export const choiceTargets = `.ob-tabs[role=tablist] [role=tab], .ob-radios .ob-choice, .ob-choice input[role=switch],
   .ob-choice:has(input[type=checkbox]:not([role=switch])), .ob-card, .ob-accordion button[aria-expanded],
-  .ob-vertical > a, .ob-track > button`;
+  .ob-vertical > :is(a,button), .ob-track > button`;
 
 export function attraction(host: HTMLElement, targets = choiceTargets,
   tracks = '.ob-tabs[role=tablist],.ob-radios .ob-cluster,.ob-vertical,.ob-track', dots = '.ob-carousel,.ob-stepper') {
@@ -258,6 +258,41 @@ export function radioMotion(host: HTMLElement, value: string | undefined) {
       ], options);
     },
     destroy() { preference.removeEventListener('change', cancel); cancel(); }
+  };
+}
+
+/** Keep the leading edge ahead of the trailing edge in either direction. */
+export function segmentMotion(host: HTMLElement, index: number) {
+  const fine = matchMedia(`${motionPreference} and (hover: hover) and (pointer: fine)`);
+  function clear() {
+    host.style.removeProperty('--ob-hover-index');
+  }
+  function hover(event: PointerEvent) {
+    if (!fine.matches || event.pointerType === 'touch' || !(event.target instanceof Element)) return clear();
+    const option = event.target.closest('button,label');
+    if (option?.parentElement !== host || option.matches(':disabled,:has(input:disabled)')) return clear();
+    host.style.setProperty('--ob-hover-index', String(Array.from(host.children).indexOf(option)));
+  }
+  host.addEventListener('pointerover', hover);
+  host.addEventListener('keydown', clear);
+  host.addEventListener('pointerleave', clear);
+  host.addEventListener('pointercancel', clear);
+  fine.addEventListener('change', clear);
+  return {
+    update(next: number) {
+      const delta = next - index;
+      host.dataset.backward = String(delta < 0);
+      host.style.setProperty('--ob-step-count', String(Math.max(1, Math.abs(delta))));
+      index = next;
+    },
+    destroy() {
+      host.removeEventListener('pointerover', hover);
+      host.removeEventListener('keydown', clear);
+      host.removeEventListener('pointerleave', clear);
+      host.removeEventListener('pointercancel', clear);
+      fine.removeEventListener('change', clear);
+      clear();
+    }
   };
 }
 
