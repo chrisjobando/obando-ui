@@ -619,15 +619,23 @@ test('Reading Room previews link destinations without navigating or moving the l
   const nav = page.getByRole('navigation', { name: 'Reading Room' });
   for (const layout of ['top', 'bottom', 'side', 'drawer']) {
     await page.getByLabel('Navigation type').selectOption(layout);
-    if (layout === 'drawer') await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    if (layout === 'drawer') {
+      await page.getByRole('button', { name: 'Menu', exact: true }).click();
+      const drawer = page.getByRole('dialog', { name: 'Reading Room' });
+      await drawer.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+    }
     const link = nav.getByRole('link', { name: 'Activity' });
+    await link.scrollIntoViewIfNeeded();
+    const resting = await link.boundingBox();
     await link.hover();
+    await expect(link).toBeInViewport();
     if (layout === 'top' || layout === 'bottom') {
       await expect.poll(() => nav.evaluate(el => getComputedStyle(el, '::after').clipPath)).toContain('polygon');
     } else {
       await expect.poll(() => nav.evaluate(el =>
         new DOMMatrixReadOnly(getComputedStyle(el, '::before').transform).m42)).toBeGreaterThan(0);
     }
+    expect(await link.boundingBox()).toEqual(resting);
     await expect(nav.getByRole('link', { name: 'Library' })).toHaveAttribute('aria-current', 'page');
     await expect(page).toHaveURL(`${url}#navigation`);
   }

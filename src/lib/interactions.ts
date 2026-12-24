@@ -138,9 +138,10 @@ export function caretReveal(host: HTMLElement, enabled = true) {
     const style = getComputedStyle(input);
     const start = parseFloat(style.borderInlineStartWidth) + parseFloat(style.paddingInlineStart);
     const endPadding = parseFloat(style.paddingInlineEnd);
-    // Textarea clientWidth excludes its scrollbar; native inputs can exclude padding too.
+    // Keep the fractional wrap width while subtracting the borders and scrollbar.
     const width = input instanceof HTMLTextAreaElement
-      ? input.clientWidth - parseFloat(style.paddingInlineStart) - endPadding
+      ? input.getBoundingClientRect().width - (input.offsetWidth - input.clientWidth)
+        - parseFloat(style.paddingInlineStart) - endPadding
       : input.offsetWidth - start - endPadding - parseFloat(style.borderInlineEndWidth);
     let x = 0;
     caret.style.top = '';
