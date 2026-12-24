@@ -235,6 +235,27 @@ test('Textarea hover tracks the visible final line, including wrapping and trail
   await expect(caret).toHaveCount(0);
 });
 
+test('Textarea hover preserves fractional widths at the native wrap boundary', async ({ page }) => {
+  await page.goto(url + '#Textarea');
+  const field = page.getByLabel('Notes');
+  for (const size of [15, 16.25, 17]) {
+    await page.mouse.move(0, 0);
+    await field.fill('abcdefghijklm');
+    await field.evaluate((el, size) => {
+      el.style.font = `${size}px/24px monospace`;
+      el.style.width = 'calc(10ch + 28px)';
+    }, size);
+    await field.press('End');
+    await field.press('ArrowUp');
+    const column = await field.evaluate(el => (el as HTMLTextAreaElement).selectionStart);
+    await field.press('Tab');
+    await field.hover();
+    const box = (await field.boundingBox())!;
+    const cue = (await page.locator('.example .ob-caret').boundingBox())!;
+    expect(Math.abs(cue.x - box.x - 14 - column * (box.width - 28) / 10)).toBeLessThan(1);
+  }
+});
+
 test('the packaged feedback caption follows the button state and resets without stale timers', async ({ page }) => {
   await page.clock.install();
   await page.goto(url + '#FeedbackCaption');

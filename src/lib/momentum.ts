@@ -100,7 +100,10 @@ export function attraction(host: HTMLElement, targets = choiceTargets,
     if (!current?.matches(tracks) && !current?.matches('input[role=switch]')) clear();
   }, options);
   for (const event of ['pointerup', 'pointerleave', 'pointercancel', 'keydown']) host.addEventListener(event, clear, options);
-  window.addEventListener('scroll', clear, { ...options, capture: true });
+  window.addEventListener('scroll', () => {
+    // A scroll and fresh pointer move can share a frame. Paint uses the new bounds.
+    if (!frame) clear();
+  }, { ...options, capture: true });
   window.addEventListener('blur', clear, options);
   window.addEventListener('resize', clear, options);
   fine.addEventListener('change', clear, options);
