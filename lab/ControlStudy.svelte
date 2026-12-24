@@ -8,7 +8,6 @@
   import TextField from '../src/lib/TextField.svelte';
   import { selectionMotion } from './motion';
 
-  let { refined }: { refined: boolean } = $props();
   const uid = $props.id();
   const sounds = ['Rain', 'Waves', 'Chimes'].map(label => ({ label, value: label }));
   const paces = ['Calm', 'Steady', 'Quick'].map(label => ({ label, value: label }));
@@ -75,8 +74,7 @@
       <form class="study-form" novalidate onsubmit={apply} oninput={() => preset.status = ''}>
         <div class="study-pair">
           <TextField id="{uid}-name" label="Preset name" required maxlength={40} error={nameError} bind:value={preset.name} />
-          <Select label="Sound" options={sounds} bind:value={preset.sound}
-            {@attach refined ? selectionMotion : undefined} />
+          <Select label="Sound" options={sounds} bind:value={preset.sound} {@attach selectionMotion} />
         </div>
         <div class="study-pair">
           <Checkbox label="Reminders" bind:checked={preset.reminders} />

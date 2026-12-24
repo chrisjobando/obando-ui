@@ -16,7 +16,7 @@
   import { cards, initialComics, initialUpdates, scenes, species, type SceneId, type Side } from './model';
   import { selectionMotion, valueMotion } from './motion';
 
-  let { scene, side, refined }: { scene: SceneId; side?: Side; refined: boolean } = $props();
+  let { scene, side }: { scene: SceneId; side?: Side } = $props();
   const uid = $props.id();
   const showcase = $derived(side === undefined);
   const appName = $derived(showcase && scene === 'components'
@@ -195,7 +195,7 @@
   }
 </script>
 
-{#snippet changingValue(value: string | number)}<span class="ob-value" use:valueMotion={refined ? value : undefined}><span>{value}</span></span>{/snippet}
+{#snippet changingValue(value: string | number)}<span class="ob-value" use:valueMotion={value}><span>{value}</span></span>{/snippet}
 
 <div class="lab-scene">
   <header class="lab-appbar">
@@ -208,14 +208,14 @@
     <div class="lab-scene-heading"><div><p class="lab-eyebrow">DECK WORKSHOP</p><h3>Friendly neighborhood Justice</h3><p>Spider-Man · Justice · Sample deck</p></div><span class="lab-stat">{@render changingValue(deckCount)}<small>cards</small></span></div>
     <div class="lab-hero-strip lab-texture"><div class="lab-identity" aria-hidden="true">SM<span>01</span></div><div><strong>Spider-Man</strong><p>A little control. A well-timed rescue.</p><span class="lab-tag">Justice</span> <span class="lab-tag">Owned collection</span></div></div>
     <div class="lab-deck-settings">
-      <Select {@attach refined ? selectionMotion : undefined} label="Players" bind:value={players} options={[1, 2, 3, 4].map(n => ({ value: String(n), label: `${n} ${n === 1 ? 'player' : 'players'}` }))} />
-      <Select {@attach refined ? selectionMotion : undefined} label="Add cards to" bind:value={destination} options={[{ value: 'deck', label: 'Main deck' }, { value: 'sideboard', label: 'Sideboard' }]} />
+      <Select {@attach selectionMotion} label="Players" bind:value={players} options={[1, 2, 3, 4].map(n => ({ value: String(n), label: `${n} ${n === 1 ? 'player' : 'players'}` }))} />
+      <Select {@attach selectionMotion} label="Add cards to" bind:value={destination} options={[{ value: 'deck', label: 'Main deck' }, { value: 'sideboard', label: 'Sideboard' }]} />
     </div>
     <div class="lab-workspace-split">
       <section class="lab-catalog" aria-label="Card collection">
         <div class="lab-section-label"><h4>Your collection</h4><span>{filteredCards.length} cards</span></div>
         <TextField label="Search cards" type="search" placeholder="Find a card…" bind:value={search} />
-        <div class="lab-filter-row"><Select {@attach refined ? selectionMotion : undefined} label="Aspect" bind:value={aspect} options={[{ value: 'all', label: 'All aspects' }, { value: 'justice', label: 'Justice' }, { value: 'basic', label: 'Basic' }, { value: 'aggression', label: 'Aggression' }]} /><Checkbox label="Owned only" bind:checked={onlyOwned} /></div>
+        <div class="lab-filter-row"><Select {@attach selectionMotion} label="Aspect" bind:value={aspect} options={[{ value: 'all', label: 'All aspects' }, { value: 'justice', label: 'Justice' }, { value: 'basic', label: 'Basic' }, { value: 'aggression', label: 'Aggression' }]} /><Checkbox label="Owned only" bind:checked={onlyOwned} /></div>
         <div class="lab-card-list">
           {#each filteredCards as card (card.name)}
             <div class="lab-card-row">
@@ -243,16 +243,14 @@
             <div><strong>{card.name}</strong><small>{card.kind}</small></div>
             <span class="lab-quantity">{@render changingValue(quantities[card.name])}×</span>
             <Button
-              class={refined ? 'lab-raised lab-remove-card' : undefined}
+              class="lab-raised lab-remove-card"
               variant="secondary"
               aria-label="Remove {card.name}"
               onclick={() => removeCard(card.name)}
             >
-              {#if refined}
-                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                  <path d="M3 9h12" />
-                </svg>
-              {:else}−{/if}
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M3 9h12" />
+              </svg>
             </Button>
           </div>
         {:else}<p class="lab-muted">An open slot for a new idea. Add a card to get started.</p>{/each}
@@ -300,16 +298,12 @@
         </div>
         <div class="lab-draft-actions">
           <strong aria-live="polite">{selectedSpecies.name} · {turnLabel}</strong>
-          {#if refined}
-            <Button variant="secondary" class="lab-raised lab-bookmark" aria-label="Shortlist" aria-pressed={candidateShortlisted} onclick={toggleShortlist}>
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill={candidateShortlisted ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
-                <path d="M3 14V3a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v11l-5-3.5Z" />
-              </svg>
-              <span class="lab-bookmark-label">Shortlist</span>
-            </Button>
-          {:else}
-            <button class="lab-text-button" onclick={toggleShortlist}>{candidateShortlisted ? 'Remove from shortlist' : 'Add to shortlist'}</button>
-          {/if}
+          <Button variant="secondary" class="lab-raised lab-bookmark" aria-label="Shortlist" aria-pressed={candidateShortlisted} onclick={toggleShortlist}>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill={candidateShortlisted ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+              <path d="M3 14V3a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v11l-5-3.5Z" />
+            </svg>
+            <span class="lab-bookmark-label">Shortlist</span>
+          </Button>
           <Button disabled={!candidateAvailable || currentPlayer !== 0} onclick={() => draftPick()}>Draft {selectedSpecies.name}</Button>
         </div>
         <p class="lab-footnote">Species are unique across this sample series. No multiplayer connection.</p>
@@ -320,10 +314,10 @@
   {:else if scene === 'comics'}
     <div class="lab-scene-heading">
       <div><p class="lab-eyebrow">LIBRARY OVERVIEW</p><h3>A little order for your panels.</h3><p>{comics.length} series · {comics.reduce((sum, item) => sum + item.issues, 0)} issues · {@render changingValue(unreadTotal)} unread</p></div>
-      <Button class={refined ? 'lab-raised lab-review-import' : undefined} variant="secondary" disabled={imported} onclick={() => show('import')}>{imported ? 'Sample imported' : 'Review import'}</Button>
+      <Button class="lab-raised lab-review-import" variant="secondary" disabled={imported} onclick={() => show('import')}>{imported ? 'Sample imported' : 'Review import'}</Button>
     </div>
     <TextField label="Search library" type="search" placeholder="Find a series…" bind:value={comicSearch} />
-    <div class="lab-filter-row"><Checkbox label="Unread only" bind:checked={unreadOnly} /><Select {@attach refined ? selectionMotion : undefined} label="Sort library" bind:value={comicSort} options={[{ value: 'title', label: 'Title A–Z' }, { value: 'unread', label: 'Most unread' }]} /></div>
+    <div class="lab-filter-row"><Checkbox label="Unread only" bind:checked={unreadOnly} /><Select {@attach selectionMotion} label="Sort library" bind:value={comicSort} options={[{ value: 'title', label: 'Title A–Z' }, { value: 'unread', label: 'Most unread' }]} /></div>
     <div class="lab-library-list" aria-label="Comic series">
       {#each visibleComics as item (item.id)}<SelectableRow selected={comic?.id === item.id} onclick={() => selectedComic = item.id}><span class="lab-comic-row"><span class="lab-comic-cover" aria-hidden="true">{item.initials}<small>{item.year}</small></span><span><strong>{item.title}</strong><small>{item.publisher}</small><span class="lab-comic-counts">{item.issues} issues · {@render changingValue(item.unread)} unread · Gaps: {item.gaps}</span></span></span></SelectableRow>{:else}<Notice kind="empty">No matching series. Clear search or turn off “Unread only” to see your library.</Notice>{/each}
     </div>
@@ -332,14 +326,14 @@
 
   {:else if scene === 'updates'}
     <div class="lab-scene-heading"><div><p class="lab-eyebrow">REVIEW BEFORE YOU RUN</p><h3>Your update queue, considered.</h3><p>A sample desktop review. Nothing gets installed.</p></div></div>
-    <div class={['lab-tabs', { 'study-tabs': refined }]} role="group" aria-label="Update Hub views"
-      style:--tab-count={refined ? tabs.length : undefined}
-      style:--active-tab={refined ? tabs.findIndex(item => item.value === tab) : undefined}>
-      {#if refined}<span class="study-indicator" aria-hidden="true"></span>{/if}
+    <div class="lab-tabs study-tabs" role="group" aria-label="Update Hub views"
+      style:--tab-count={tabs.length}
+      style:--active-tab={tabs.findIndex(item => item.value === tab)}>
+      <span class="study-indicator" aria-hidden="true"></span>
       {#each tabs as item, i (item.value)}
         <button type="button" class="lab-tab" aria-pressed={tab === item.value} onclick={() => tab = item.value}>
           {item.label}
-          {#if refined}<span class="study-tab-ink" aria-hidden="true" style:--tab-index={i}>{item.label}</span>{/if}
+          <span class="study-tab-ink" aria-hidden="true" style:--tab-index={i}>{item.label}</span>
         </button>
       {/each}
     </div>
@@ -362,14 +356,14 @@
       <TextField id="{uid}-session-name" label="Session name" bind:value={projectName} maxlength={80} error={submitted && !projectName.trim() ? 'A session name is required.' : undefined} />
       <Textarea label="Session notes" rows={3} bind:value={notes} hint="A little context for the people you invite." />
       {#snippet sessionTemplate()}
-        <Select {@attach refined ? selectionMotion : undefined} label="Session template" bind:value={template} options={[{ value: 'workshop', label: 'Workshop' }, { value: 'game', label: 'Game night' }, { value: 'review', label: 'Design review' }]} />
+        <Select {@attach selectionMotion} label="Session template" bind:value={template} options={[{ value: 'workshop', label: 'Workshop' }, { value: 'game', label: 'Game night' }, { value: 'review', label: 'Design review' }]} />
       {/snippet}
       {#if showcase}
         {@render sessionTemplate()}
       {:else}
         <div class="lab-two-fields">
           {@render sessionTemplate()}
-          <Select {@attach refined ? selectionMotion : undefined} label="Preview state" bind:value={previewState} options={[{ value: 'ready', label: 'Ready' }, { value: 'loading', label: 'Loading example' }, { value: 'empty', label: 'Empty example' }, { value: 'error', label: 'Error example' }, { value: 'success', label: 'Success example' }]} />
+          <Select {@attach selectionMotion} label="Preview state" bind:value={previewState} options={[{ value: 'ready', label: 'Ready' }, { value: 'loading', label: 'Loading example' }, { value: 'empty', label: 'Empty example' }, { value: 'error', label: 'Error example' }, { value: 'success', label: 'Success example' }]} />
         </div>
       {/if}
       <div class="lab-form-heading"><span class="lab-step">02</span><h4>Make it yours</h4></div>
@@ -389,7 +383,7 @@
 
   <Dialog title={modalTitle} bind:open={modal}>
     <div class="lab-dialog-content">
-      {#if modalKind === 'deck'}<p>Keep this sample direction?</p><dl class="lab-review-list"><div><dt>Hero / aspect</dt><dd>Spider-Man / Justice</dd></div><div><dt>Composition</dt><dd>{deckCount} cards · {sideboard.length} sideboard</dd></div><div><dt>Table</dt><dd>{players} players</dd></div></dl><Notice>No account or real deck save. This confirms your sample workflow only.</Notice>
+      {#if modalKind === 'deck'}<p>Save this sample deck?</p><dl class="lab-review-list"><div><dt>Hero / aspect</dt><dd>Spider-Man / Justice</dd></div><div><dt>Composition</dt><dd>{deckCount} cards · {sideboard.length} sideboard</dd></div><div><dt>Table</dt><dd>{players} players</dd></div></dl><Notice>No account or real deck save. This confirms your sample workflow only.</Notice>
       {:else if modalKind === 'clear'}<p>{showcase ? 'This removes all cards and sideboard choices from the sample deck.' : `This removes all cards and sideboard choices in Exploration ${side}. The other pane is unchanged.`}</p>
       {:else if modalKind === 'import'}<p>Review 3 synthetic issues before adding them to the sample library.</p><div class="lab-import-summary"><strong>Low Tide Dispatch #1–3</strong><small>Small Hours · 2026 · 3 new / 0 duplicates</small></div><Notice>No file picker, folder scan, or real import will run.</Notice>
       {:else if modalKind === 'updates'}<p>Approve only the sample updates you’ve selected.</p><ul class="lab-approval-list">{#each approvedUpdates as item (item.id)}<li><strong>{item.name}</strong><span>{item.from} → {item.to}</span><small>{item.source}</small></li>{/each}</ul><Notice>Confirm simulates completion. No software is downloaded, installed, or launched.</Notice>

@@ -16,19 +16,19 @@
 </script>
 
 <h1>Foundations</h1>
-<p class="description">Try the combined form or switch themes to compare the two palettes. The base components need only <code>style.css</code>. Refined Hybrid is opt-in.</p>
+<p class="description">Try the form and toggle Dark mode to compare the light and dark palettes. The base components need only <code>style.css</code>.</p>
 <div class="foundation-grid">
   <section class="ob-surface ob-stack">
     <h2>Type &amp; color</h2>
     <strong class="specimen-title">Outfit</strong>
     <p>IBM Plex Sans for body text, labels and controls.</p>
     <div class="swatch">Base light: Lavender #C6ADF7 · Base dark: Violet #BCA3FF</div>
-    <p>Refined Hybrid uses lavender in both themes. Use <code>--ob-accent</code> with <code>--ob-on-accent</code> for fills and text. Use <code>--ob-focus</code> for focus rings.</p>
+    <p>The preview controls use lavender in both light and dark modes. Use <code>--ob-accent</code> with <code>--ob-on-accent</code> for fills and text. Use <code>--ob-focus</code> for focus rings.</p>
   </section>
   <section class="ob-surface ob-stack">
     <h2>Spacing &amp; motion</h2>
     <p>Leave 12px between rows and 24px between sections. Controls are at least 44px tall.</p>
-    <p>For Refined Hybrid, load <code>refined.css</code> after the base styles. Add <code>class="ob-refined"</code> and <code>use:refinedHybrid</code> to the controls’ wrapper.</p>
+    <p>To match the previews, load the optional <code>refined.css</code> after <code>style.css</code>. Add <code>class="ob-refined"</code> and <code>use:refinedHybrid</code> to the controls’ wrapper.</p>
     <p>Tab shows the focus ring. Use arrows to change a selection and Space to toggle a choice. Reduced motion removes movement but keeps focus and selection visible.</p>
   </section>
 </div>
@@ -93,7 +93,7 @@
       Svelte runs the returned cleanup function on removal.</p>
   </section>
   <section class="ob-surface ob-stack">
-    <h2>Refined Hybrid depth</h2>
+    <h2>Depth &amp; blur</h2>
     <dl class="tokens">
       <dt><code>--ob-press-depth</code></dt><dd>2px</dd>
       <dt><code>--ob-choice-depth</code></dt><dd>1px</dd>

@@ -15,24 +15,6 @@ export const motionModes = [
   { value: 'illuminate', label: 'Hover illumination' }
 ] as const;
 export type MotionMode = typeof motionModes[number]['value'];
-export const currentInteractions = [
-  { value: 'refined', label: 'Refined Hybrid' },
-  { value: 'subtle', label: 'Subtle tactile' },
-  { value: 'hybrid', label: 'Hybrid' }
-] as const;
-export const interactionModes = [
-  ...currentInteractions,
-  { value: 'original', label: 'Original' },
-  { value: 'offset', label: 'Offset' },
-  { value: 'edge', label: 'Bottom edge' },
-  { value: 'keycap', label: 'Keycap' },
-  { value: 'magnetic', label: 'Magnetic press' },
-  { value: 'mixed', label: 'Shadow + tint' },
-  { value: 'soft', label: 'Soft shadow' },
-  { value: 'tint', label: 'Tint only' },
-  { value: 'ring', label: 'Accent ring' }
-] as const;
-export type InteractionMode = typeof interactionModes[number]['value'];
 const DEFAULT_SPEED = 20;
 export type Config = {
   background: 'none' | 'dots' | 'mesh' | 'open' | 'clusters';
@@ -41,15 +23,14 @@ export type Config = {
   secondary: 'outlined' | 'text';
   density: 'comfortable' | 'compact';
   motion: MotionMode;
-  interaction: InteractionMode;
   speed: number;
 };
-export const refinedHybrid = {
+export const defaultConfig = {
   background: 'mesh', surfaceDots: 2, accent: 'violet', secondary: 'text',
-  density: 'comfortable', motion: 'deep', speed: 25, interaction: 'refined'
+  density: 'comfortable', motion: 'deep', speed: 25
 } as const satisfies Config;
 export type Favorite = { id: string; name: string; scene: SceneId; theme: Theme; config: Config };
-export const LAB_VERSION = 4;
+export const LAB_VERSION = 5;
 export type SavedLab = { version: typeof LAB_VERSION; scene: SceneId; theme: Theme; configs: Record<Side, Config>; favorites: Favorite[] };
 export const STORAGE_KEY = 'obando-ui.design-lab.v1';
 export const sides: Side[] = ['A', 'B'];
@@ -71,10 +52,7 @@ export function compareConfigs(config: Omit<Config, 'motion'>): Record<Side, Con
   };
 }
 export function defaults(): Record<Side, Config> {
-  return {
-    A: { ...refinedHybrid },
-    B: { ...refinedHybrid, interaction: 'subtle' }
-  };
+  return { A: { ...defaultConfig }, B: { ...defaultConfig } };
 }
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -90,8 +68,7 @@ export function isConfig(value: unknown): value is Config {
     && oneOf(value.accent, accents.map(item => item.value))
     && oneOf(value.secondary, ['outlined', 'text'])
     && oneOf(value.density, ['comfortable', 'compact'])
-    && oneOf(value.motion, motionModes.map(item => item.value))
-    && oneOf(value.interaction, interactionModes.map(item => item.value));
+    && oneOf(value.motion, motionModes.map(item => item.value));
 }
 function legacyMotion(mode: unknown, version: 1 | 2): MotionMode | 'feedback' | null {
   if (version === 1) return typeof mode === 'boolean' ? 'natural' : null;
@@ -104,26 +81,25 @@ function legacyMotion(mode: unknown, version: 1 | 2): MotionMode | 'feedback' | 
     default: return null;
   }
 }
-function normalizeConfig(value: unknown, version: 1 | 2 | 3 | 4, theme: unknown): { theme: Theme; config: Config } | null {
+function normalizeConfig(value: unknown, version: 1 | 2 | 3 | 4 | typeof LAB_VERSION, theme: unknown): { theme: Theme; config: Config } | null {
   const paneTheme = version === 1 || version === 2;
   if (!record(value) || (!paneTheme && 'theme' in value)) return null;
   const savedTheme = paneTheme ? value.theme : theme;
   if (savedTheme !== 'light' && savedTheme !== 'dark') return null;
 
   const savedMotion = paneTheme ? legacyMotion(value.motion, version) : value.motion;
-  const legacyFeedback = version !== LAB_VERSION && savedMotion === 'feedback';
-  const motion = legacyFeedback ? 'natural' : savedMotion;
-  const interaction = version === LAB_VERSION ? value.interaction : legacyFeedback ? 'ring' : 'original';
+  const motion = version <= 3 && savedMotion === 'feedback' ? 'natural' : savedMotion;
   const speed = paneTheme ? DEFAULT_SPEED : value.speed;
   const { background, surfaceDots, accent, secondary, density } = value;
-  const config = { background, surfaceDots, accent, secondary, density, motion, interaction, speed };
+  // Version 4 also stored an interaction preset. Keep only the independent settings.
+  const config = { background, surfaceDots, accent, secondary, density, motion, speed };
   return isConfig(config) ? { theme: savedTheme, config } : null;
 }
 export function isScene(value: unknown): value is SceneId {
   return oneOf(value, scenes.map(item => item.value));
 }
 export function parseSaved(value: unknown): SavedLab | null {
-  if (!record(value) || (value.version !== 1 && value.version !== 2 && value.version !== 3 && value.version !== LAB_VERSION)
+  if (!record(value) || (value.version !== 1 && value.version !== 2 && value.version !== 3 && value.version !== 4 && value.version !== LAB_VERSION)
     || !isScene(value.scene) || !record(value.configs)
     || !Array.isArray(value.favorites)
     || value.favorites.length > 100) return null;
@@ -150,9 +126,8 @@ export function parseSaved(value: unknown): SavedLab | null {
 }
 export function summary({ theme, config }: Favorite): string {
   const mode = motionModes.find(item => item.value === config.motion)?.label;
-  const interaction = interactionModes.find(item => item.value === config.interaction)?.label;
   const speed = config.motion === 'deep' ? ` ${config.speed}%` : '';
-  return `${theme} · ${config.background} · ${config.accent} · ${config.surfaceDots}% surface dots · ${config.secondary} · ${config.density} · ${mode}${speed} · ${interaction}`;
+  return `${theme} · ${config.background} · ${config.accent} · ${config.surfaceDots}% surface dots · ${config.secondary} · ${config.density} · ${mode}${speed}`;
 }
 export const cards = [
   { name: 'For Justice!', aspect: 'Justice', kind: 'Event', cost: 2, owned: 3 },

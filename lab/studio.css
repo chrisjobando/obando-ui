@@ -11,52 +11,14 @@
 .studio-tools { align-items: end; }
 .studio-tools .ob-field { min-width: 136px; }
 .studio-tools .ob-field:first-child { min-width: 164px; }
-.studio-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(12px, 1.2vw, 18px);
-  padding-bottom: 24px;
-}
+.lab main:has(> .interaction-grid) { max-width: 744px; }
+.interaction-grid { padding-bottom: 24px; }
 .studio-column {
   --pad: clamp(14px, 1.15vw, 18px);
-  --control-rest: 1px;
-  --control-lift: 3px;
-  --small-lift: -1px;
-  --row-pull: .5;
   --thumb-size: 20px;
   --track: color-mix(in srgb, var(--ob-muted) 27%, var(--ob-surface));
   padding: var(--pad);
   background: var(--ob-surface);
-}
-.studio-column[data-direction="mechanical"] {
-  --button-rest: 3px;
-  --button-lift: -3px;
-  --button-pull: 1.25;
-  --control-rest: 2px;
-  --control-lift: 4px;
-  --small-lift: -2px;
-  --row-pull: 1;
-  --thumb-size: 22px;
-  --lab-recess: inset 0 3px var(--lab-edge), inset 0 5px 5px rgb(12 16 35 / 18%);
-}
-.lab-preview[data-direction="subtle"] {
-  --button-rest: 1px;
-  --button-lift: -1px;
-  --button-pull: .4;
-  --control-rest: 0px;
-  --control-lift: 1px;
-  --small-lift: -.5px;
-  --row-pull: .25;
-  --thumb-size: 18px;
-  --lab-recess: inset 0 1px 2px color-mix(in srgb, var(--ob-focus) 34%, transparent);
-}
-.lab-preview[data-direction="hybrid"] {
-  --small-lift: -1px;
-  --row-pull: .5;
-}
-.lab-preview[data-direction="hybrid"] .ob-row {
-  --control-rest: 0px;
-  --control-lift: 1px;
 }
 .lab-preview[data-direction="refined"] {
   --button-rest: 1.5px;
@@ -127,8 +89,6 @@
   transition: transform var(--slide-time) var(--slide-ease);
 }
 .study-indicator:dir(rtl) { transform: translateX(calc(var(--active-tab) * -100%)); }
-.studio-column[data-direction="mechanical"] .study-tabs { --slide-time: var(--ob-menu); }
-.studio-column[data-direction="hybrid"] .study-tabs { --slide-ease: cubic-bezier(.22,.85,.32,1.06); }
 .study-tab-ink { display: none; }
 /* Reveal dark ink only where the moving accent passes over each label. */
 [data-tab-style="segment"] .study-tab-ink {
@@ -222,17 +182,7 @@
     outline: none;
   }
 }
-.lab-preview[data-direction] select.ob-control {
-  --control-rest: 0px;
-  --control-lift: 2px;
-}
 .lab-preview[data-direction] select.ob-control:focus-visible { outline-width: 2px; outline-offset: 2px; }
-.lab-preview[data-direction="refined"] select.ob-control { --control-lift: 1.5px; }
-.studio-column[data-direction="mechanical"] .study-form select.ob-control {
-  --control-rest: 1px;
-  --control-lift: 3px;
-}
-.lab-preview[data-direction="subtle"] select.ob-control { --control-lift: 1px; }
 @supports (appearance: base-select) {
   .lab-preview[data-direction] select.ob-control {
     position: relative;
@@ -374,17 +324,7 @@
   .study-range input { appearance: auto; }
   .study-tabs :is([aria-selected="true"],[aria-pressed="true"]) { outline: 2px solid Highlight; outline-offset: -2px; }
 }
-@media (min-width: 1360px) {
-  .studio-grid[data-earlier="true"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-@media (min-width: 721px) and (max-width: 1359px) {
-  .studio-grid[data-earlier="true"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 999px) {
-  .studio-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 @media (max-width: 720px) {
-  .studio-grid { grid-template-columns: 1fr; max-width: 680px; margin: auto; }
   .studio-toolbar { max-width: 680px; margin-inline: auto; }
 }
 @container lab-preview (max-width: 330px) {
