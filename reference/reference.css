@@ -25,10 +25,45 @@ code { font: .875rem/1.65 Consolas, monospace; }
 .masthead [aria-current] { color:var(--ob-on-accent);background:var(--ob-accent);box-shadow:var(--ob-recess); }
 .masthead .ob-choice { margin-inline-start:var(--ob-space-2); }
 .book { display:grid; grid-template-columns:222px minmax(0,1fr);gap:clamp(24px,5vw,80px);max-width:1268px;padding:32px 24px 64px;margin:auto; }
-.index { align-self:start;position:sticky;top:10px;overflow:auto;max-height:calc(100dvh - 22px);padding:6px;scrollbar-width:thin; }
+.index {
+  align-self:start;
+  position:sticky;
+  top:10px;
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  max-height:max(15rem,calc(100dvh - 112px));
+}
+.index-search { flex:none; padding:6px 6px 12px; }
 .index-title { font-size:1.125rem; margin-bottom:12px; }
-.index h2 { font:600 .825rem var(--ob-body); color:var(--ob-muted);margin:18px 0 5px 12px;letter-spacing:0; }
-.index a { margin:2px 0;border:1px solid transparent; }
+.index-groups { overflow:auto; padding:6px; scrollbar-width:thin; scroll-padding-block:6px; }
+.index-group + .index-group { margin-top:2px; }
+.index-group:has(.index-toggle[aria-expanded=true]) + .index-group { margin-top:var(--ob-space-6); }
+.index-toggle {
+  display:flex;
+  align-items:center;
+  gap:var(--ob-space-2);
+  width:100%;
+  min-height:44px;
+  padding:8px 12px;
+  font:650 .875rem/1.4 var(--ob-body);
+  color:var(--ob-text);
+  text-align:start;
+  background:transparent;
+  border:0;
+  border-radius:8px;
+}
+.index-toggle:enabled:hover { background:color-mix(in srgb,var(--ob-accent) 15%,transparent); }
+.index-toggle:disabled { cursor:default; opacity:1; }
+.index-toggle:disabled .ob-chevron { visibility:hidden; }
+.index-count { color:var(--ob-muted); font-size:.8125rem; font-weight:500; font-variant-numeric:tabular-nums; }
+.index-toggle .ob-chevron { margin-inline-start:auto; color:var(--ob-muted); }
+.index-links { margin-top:6px; padding-inline-start:12px; }
+@media (pointer:fine) {
+  .index-toggle { min-height:40px; }
+}
+.index a { border:1px solid transparent; }
+.index a + a { margin-top:2px; }
 .index a[aria-current] { border-color:var(--ob-focus);background:color-mix(in srgb,var(--ob-accent) 19%,var(--ob-surface));box-shadow:var(--ob-recess); }
 .index a[aria-current]::after { content:"✓";margin-left:auto;color:var(--ob-focus); }
 .index p { margin-top:16px; }

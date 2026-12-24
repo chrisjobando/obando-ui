@@ -1,10 +1,64 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const url = pathToFileURL(resolve('guide.html')).href;
 test.use({ channel: process.env.PLAYWRIGHT_CHANNEL, offline: true });
+
+async function chooseComponent(page: Page, name: string) {
+  const link = page.locator(`.index a[href="#${name}"]`);
+  const group = page.locator('.index-group').filter({ has: page.locator(`a[href="#${name}"]`) });
+  if (!await link.isVisible()) await group.getByRole('button').click();
+  await link.click();
+}
+
+test('component index groups match Explore, expand on navigation and keep search visible', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(url + '#Preview');
+  const index = page.locator('.index');
+  const groups = index.locator('.index-group');
+  const search = index.getByRole('searchbox');
+  const desktop = await groups.evaluateAll(sections => sections.map(section => ({
+    label: section.querySelector('button')!.firstChild!.textContent!.trim(),
+    names: Array.from(section.querySelectorAll('a'), link => link.textContent!.trim())
+  })));
+  expect(desktop.map(item => item.label)).toEqual([
+    'Actions', 'Data display', 'Feedback', 'Forms', 'Navigation', 'Overlays', 'Utilities'
+  ]);
+  for (const { names } of desktop) expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'en')));
+  await expect(index.getByRole('link', { name: 'Preview' })).toBeInViewport();
+  const forms = index.getByRole('button', { name: /^Forms/ });
+  await forms.press('Space');
+  await expect(index.getByRole('link', { name: 'TextField' })).toBeVisible();
+  await expect(index.getByRole('link', { name: 'Preview' })).toBeVisible();
+  const start = await search.boundingBox();
+  await index.locator('.index-groups').evaluate(el => el.scrollTop = el.scrollHeight);
+  expect(await search.boundingBox()).toEqual(start);
+  await search.fill('a');
+  await expect(index.getByRole('link').first()).toBeInViewport();
+  await expect(search).toBeFocused();
+  await search.fill('selectable');
+  await expect(index.getByRole('link')).toHaveText(['SelectableCard', 'SelectableRow']);
+  await expect(index.locator('.index-count')).toHaveText('2');
+  await search.fill('not a component');
+  await index.getByRole('button', { name: 'Clear search' }).click();
+  await expect(search).toBeFocused();
+  await expect(forms).toHaveAttribute('aria-expanded', 'true');
+  await chooseComponent(page, 'TextField');
+  await expect(page.locator('h1')).toHaveText('TextField');
+  await index.getByRole('button', { name: /^Utilities/ }).click();
+  await page.goBack();
+  await expect(index.locator('a[aria-current=page]')).toHaveText('Preview');
+  await expect(index.locator('a[aria-current=page]')).toBeInViewport();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const explore = page.getByRole('combobox', { name: 'Explore' });
+  await expect(explore).toBeVisible();
+  expect(await explore.locator('optgroup').evaluateAll(options => options.map(group => ({
+    label: group.getAttribute('label'),
+    names: Array.from(group.querySelectorAll('option'), option => option.textContent!.trim())
+  })))).toEqual(desktop);
+});
 
 test('guide navigation examples update their own destination without leaving the guide', async ({ page }) => {
   const example = page.locator('.example');
@@ -165,7 +219,7 @@ test('one working page and exact source for every shipped component', async ({ p
   await expect(page.locator('.index a')).toHaveCount(components.length);
   for (const file of components) {
     const name = file.replace('.svelte', '');
-    await page.locator(`.index a[href="#${name}"]`).click();
+    await chooseComponent(page, name);
     await expect(page.locator('h1')).toHaveText(name);
     await expect(page.locator('.example > *').first()).toBeVisible();
     await expect(page.locator('.keyboard')).not.toBeEmpty();
@@ -277,6 +331,149 @@ test('the packaged feedback caption follows the button state and resets without 
   await expect(submit).toHaveAccessibleName('Saved');
   await page.clock.fastForward(1400);
   await expect(submit).toBeEnabled();
+});
+
+test('forced colors distinguish row selection from focus without moving the next target', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+  await page.goto(url + '#SelectableRow');
+  const example = page.locator('.example');
+  const rows = example.locator('.ob-row');
+  const row = rows.first();
+  await row.evaluate(async el => {
+    await document.fonts.ready;
+    el.after(el.cloneNode(true));
+  });
+  const geometry = () => rows.evaluateAll(nodes => nodes.map(el => {
+    const { y, width, height } = el.getBoundingClientRect();
+    return [y, width, height];
+  }));
+  for (const height of ['64px', 'auto']) {
+    await row.locator('.ob-row-content').evaluate((el, height) => {
+      el.style.height = height;
+      if (height === 'auto') el.textContent = 'A long review entry with multiple versions and sources. '.repeat(8);
+    }, height);
+    const resting = await geometry();
+    await row.press('Space');
+    await expect(row).toHaveAttribute('aria-pressed', 'true');
+    await expect(row).toHaveCSS('outline-style', 'dashed');
+    await expect(row.locator('.ob-indicator svg')).toHaveCSS('opacity', '1');
+    expect(await geometry()).toEqual(resting);
+    await page.keyboard.press('Tab');
+    await expect(rows.last()).toBeFocused();
+    await expect(rows.last()).toHaveCSS('outline-style', 'dashed');
+    expect(await row.evaluate(el => getComputedStyle(el, '::after').borderTopWidth)).toBe('2px');
+    await row.press('Space');
+    await expect(row).toHaveAttribute('aria-pressed', 'false');
+    expect(await geometry()).toEqual(resting);
+  }
+});
+
+test('SideNav keeps counts visible and can omit the collapse control without losing state', async ({ page }) => {
+  await page.goto(url + '#SideNav');
+  const example = page.locator('.example');
+  const nav = example.getByRole('navigation', { name: 'Reading Room' });
+  const fixed = example.getByRole('checkbox', { name: 'Fixed sidebar' });
+  const mark = example.getByRole('button', { name: 'Mark one read' });
+  const label = nav.locator('.ob-nav-label').first();
+  const badge = nav.locator('.ob-badge[data-kind=count]');
+  await expect(nav.getByRole('link', { name: 'Library 17', exact: true })).toBeVisible();
+  await example.getByRole('button', { name: 'Collapse sidebar' }).click();
+  await expect(label).toBeHidden();
+  await expect(badge).toBeVisible();
+  await mark.click();
+  await expect(badge).toHaveText('16');
+  await expect(nav.getByRole('link', { name: 'Library 16', exact: true })).toBeVisible();
+  await fixed.check();
+  await expect(label).toBeVisible();
+  await expect(example.getByRole('button', { name: /sidebar/ })).toHaveCount(0);
+  await example.getByRole('checkbox', { name: 'Use commands' }).check();
+  await expect(example.getByRole('button', { name: /sidebar/ })).toHaveCount(0);
+  await expect(nav.getByRole('button', { name: 'Library 16', exact: true })).toBeVisible();
+  await fixed.uncheck();
+  await expect(example.getByRole('button', { name: 'Expand sidebar' })).toBeVisible();
+  await expect(badge).toBeVisible();
+  await mark.evaluate((button: HTMLButtonElement) => {
+    for (let i = 0; i < 16; i++) button.click();
+  });
+  await expect(badge).toHaveText('0');
+  await expect(nav.getByRole('button', { name: 'Library 0', exact: true })).toHaveAttribute('title', 'Library 0');
+  await expect(mark).toBeDisabled();
+});
+
+test('SideNav counts stay circular without clipping large values in either layout', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(url + '#SideNav');
+  const example = page.locator('.example');
+  const badge = example.locator('.ob-badge[data-kind=count]');
+  const navIcon = example.locator('.ob-vertical svg').first();
+  const large = example.getByRole('checkbox', { name: 'Large count' });
+  await page.evaluate(() => document.fonts.ready);
+  const initial = (await badge.boundingBox())!;
+  expect(initial.width).toBe(initial.height);
+  for (const collapsed of [false, true]) {
+    if (collapsed) {
+      await example.getByRole('checkbox', { name: 'Use commands' }).check();
+      await example.getByRole('button', { name: 'Collapse sidebar' }).click();
+    }
+    const small = (await badge.boundingBox())!;
+    const icon = (await navIcon.boundingBox())!;
+    if (collapsed) {
+      expect(small.y).toBeLessThan(icon.y);
+      expect(small.x + small.width / 2).toBeGreaterThan(icon.x + icon.width);
+    }
+    await large.check();
+    await expect(badge).toHaveText('99+');
+    const item = example.getByRole(collapsed ? 'button' : 'link', { name: 'Library 99+ (12345 total)' });
+    await expect(item).toHaveAttribute('title', 'Library 99+ (12345 total)');
+    const box = (await badge.boundingBox())!;
+    expect(box).toEqual(small);
+    expect(box.width).toBe(box.height);
+    expect(await badge.evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const text = range.getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
+      return text.left > rect.left && text.right < rect.right && text.top > rect.top && text.bottom < rect.bottom;
+    })).toBe(true);
+    await large.uncheck();
+    await expect(badge).toHaveText('17');
+  }
+});
+
+test('Badge keeps its target stable and conveys counts, dots and labels without extra controls', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url + '#Badge');
+  const example = page.locator('.example');
+  const inbox = example.getByRole('button', { name: /^Inbox/ });
+  const count = inbox.locator('.ob-badge');
+  await expect(count).toHaveText('17');
+  await page.evaluate(() => document.fonts.ready);
+  const before = await count.boundingBox();
+  await inbox.hover();
+  await expect(inbox).toBeVisible();
+  await example.getByRole('button', { name: 'Large count' }).click();
+  await expect(count).toHaveText('99+');
+  await expect(inbox).toHaveAccessibleName('Inbox 99+ (12345 total)');
+  expect(await count.boundingBox()).toEqual(before);
+  const alerts = example.getByRole('button', { name: 'Alerts, new activity' });
+  await expect(alerts.locator('.ob-badge[data-kind=dot]')).toBeVisible();
+  await alerts.press('Enter');
+  await expect(example.getByRole('group', { name: 'Alerts, new activity' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(alerts).toBeFocused();
+  await expect(example.getByRole('button', { name: 'Auto-renewal New' })).toBeVisible();
+  const holds = example.getByRole('tab', { name: 'Holds 2' });
+  const badgeOffset = () => holds.evaluate(tab =>
+    tab.querySelector('.ob-badge')!.getBoundingClientRect().left - tab.getBoundingClientRect().left
+  );
+  const offset = await badgeOffset();
+  await holds.click();
+  await expect(example.getByRole('tabpanel')).toContainText('ready for pickup');
+  expect(await badgeOffset()).toBe(offset);
+  const activity = example.getByRole('link', { name: 'Activity 3' });
+  await activity.click();
+  await expect(activity).toHaveAttribute('aria-current', 'page');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test('SideNav commands work in collapsed mode without navigating the browser', async ({ page }) => {
@@ -557,7 +754,7 @@ test('guide examples use the shared opt-in behaviors without playground CSS', as
   await expect(picker.locator('selectedcontent')).toHaveCSS('animation-name', 'ob-label-in');
   await picker.evaluate(el => el.getAnimations({ subtree: true }).forEach(animation => animation.finish()));
   await expect(picker.locator('[aria-hidden=true]')).toBeEmpty();
-  await page.locator('.index a[href="#Dialog"]').click();
+  await chooseComponent(page, 'Dialog');
   await page.getByRole('button', { name: 'Review draft' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toHaveCSS('animation-name', 'ob-dialog-lift');
@@ -584,7 +781,7 @@ test('reset, copy and keyboard overlays', async ({ page }) => {
   await page.getByRole('button', { name: 'Copy code' }).click();
   await expect(page.locator('body')).toHaveAttribute('data-copied', await page.locator('.source code').innerText());
   for (const [name, trigger] of [['ActionMenu', 'Sort by'], ['Dialog', 'Review draft'], ['Drawer', 'View details']]) {
-    await page.locator(`.index a[href="#${name}"]`).click();
+    await chooseComponent(page, name);
     const button = page.getByRole('button', { name: trigger });
     await button.press('Enter');
     if (name === 'ActionMenu') {

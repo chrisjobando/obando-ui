@@ -1,12 +1,14 @@
 # Obando UI
 
-Obando UI is the component library for the **Obando Design System**. It includes standalone CSS and 29 optional, typed Svelte 5 components for navigation, forms, actions, overlays and feedback. The stylesheet supports light and dark modes, responsive layouts and two locally hosted fonts. You don't need SvelteKit, Tailwind or a theme provider.
+Obando UI is the component library for the **Obando Design System**. It includes standalone CSS and 30 optional, typed Svelte 5 components for navigation, forms, actions, overlays and feedback. The stylesheet supports light and dark modes, responsive layouts and two locally hosted fonts. You don't need SvelteKit, Tailwind or a theme provider.
 
 **[Open the interactive guide](https://ui.chrisobando.dev/)** · [Companion app: project-starter](https://github.com/chrisjobando/project-starter) · [Contributing](CONTRIBUTING.md)
 
 [![Obando UI in dark mode: the Button example after one click, with keyboard guidance and the Svelte source.](docs/guide.png)](https://ui.chrisobando.dev/#Button)
 
 Try **Add one**, then **Reset**. **Copy code** gives you the same [Svelte example](reference/examples/Button.svelte) the guide runs. Open [Foundations](https://ui.chrisobando.dev/#Foundations) to try a complete form in light and dark modes.
+
+The component index lists seven categories alphabetically, with components sorted by name in each. On desktop, expand any combination of categories or search by name or category. The search field stays visible as the list scrolls. On smaller screens, **Explore** uses the same groups and order.
 
 ## Build from source
 
@@ -52,17 +54,17 @@ Copy `style.css`, `ibm-plex-sans.woff2` and `outfit.woff2` from `dist/` into a d
 
 ### Local package archive
 
-Obando UI isn't published to npm. [Download and verify a release archive](docs/releasing.md#verify-and-install-the-archive) or run these commands in the **library** checkout after installing dependencies. Use the version from [package.json](package.json) (shown for `0.5.0`):
+Obando UI isn't published to npm. [Download and verify a release archive](docs/releasing.md#verify-and-install-the-archive) or run these commands in the **library** checkout after installing dependencies. Use the version from [package.json](package.json) (shown for `0.5.1`):
 
 ```sh
-pnpm pack --out obando-ui-0.5.0.tgz
-pnpm verify:pack obando-ui-0.5.0.tgz
+pnpm pack --out obando-ui-0.5.1.tgz
+pnpm verify:pack obando-ui-0.5.1.tgz
 ```
 
 Packing rebuilds `dist/` but doesn't include `guide.html`. If you already have the matching `.tgz` from [project-starter](https://github.com/chrisjobando/project-starter/tree/main/vendor), skip packing. Copy the archive into your **app's** `vendor/` directory and run this from the app root:
 
 ```sh
-pnpm add ./vendor/obando-ui-0.5.0.tgz
+pnpm add ./vendor/obando-ui-0.5.1.tgz
 ```
 
 Keep the archive with the app so other checkouts can install it. Import the stylesheet once in your root layout or bundler entry:
@@ -188,6 +190,14 @@ Pass the current route from your app, including on Back and Forward. Links navig
 
 For desktop views that must not change the URL, use [SideNav in command mode](reference/examples/SideNav.svelte). Set `mode="commands"`, supply unique `{ id, label, icon?, disabled? }` items and the current ID, and update the view in `onCommand(item, event)`. The sidebar renders native buttons; existing link-based navigation is unchanged.
 
+For a fixed rail or a sidebar inside a drawer, set `collapsible={false}`. This hides the toggle and keeps labels visible without overwriting `bind:collapsed`. Both links and commands accept an optional numeric `count`. Omit it to hide the badge. The circle stays the same size for zero, two digits and `99+`. Above 99, the accessible name and tooltip retain the full number. Try **Large count** in the SideNav example.
+
+### Badges
+
+Use one of `<Badge count={17} />`, `<Badge dot="New activity" />` or `<Badge label="New" />`. Place a badge beside text in `ob-badged-label` or wrap a noninteractive icon with `Badge` to overlay its upper trailing corner. Keep the parent control's accessible name descriptive, including badge information if you supply an explicit label.
+
+Navigation items and `TabGroup` tabs accept `badge: { count: 17 }`, `badge: { dot: 'New activity' }` or `badge: { label: 'New' }`. `SideNav` prefers `badge` over its `count` shorthand. Collapsed sidebars put counts and dots on the icon and reduce text labels to a dot. See the [Badge example](reference/examples/Badge.svelte) for a button, dropdown trigger, accordion summary, tabs and bottom navigation.
+
 ### Preview toolbar
 
 Use [Preview](reference/examples/Preview.svelte) in a local development shell. Bind `mode` (`mobile`, `tablet` or `desktop`) and pass the unscaled CSS `width` and `height` of your app viewport plus an optional `scale` ratio. The host owns the presets, frame, demo data and persistence. Resize the same frame instead of remounting the app.
@@ -202,7 +212,7 @@ For custom triggers, choice labels and accordion summaries, keep the snippet non
 | --- | --- | --- |
 | `TopNav` | Place the navigation links in a header. Keep labels short. | Tab and Enter operate real links. The underline tracks `current`. |
 | `BottomNav` | Place a few destinations below the main content, with optional icons. | Uses the same keyboard contract as `TopNav`. It does not fix itself to the viewport. |
-| `SideNav` | Use `bind:collapsed` to control the sidebar beside the page. | The toggle changes width; link names remain accessible when collapsed. |
+| `SideNav` | Use `bind:collapsed` for a collapsible sidebar or `collapsible={false}` for a fixed one. | Counts remain visible when collapsed. Links and commands keep their accessible names. |
 | `NavDrawer` | Place the trigger inside a `position: relative` container with room for the panel. Use `bind:open` and make covered siblings inert while open. | Close, Escape, the shade or selecting a destination dismisses the panel. The surrounding page stays available. |
 | `Pagination` | Pass `label`, `count` and one-based `bind:page`. Update the result set in your app. | A small window of pages and previous/next controls keeps large lists manageable. |
 | `Stepper` | Pass `label`, string `steps` and zero-based `bind:index`. | Each step is a button. The app controls the content for that stage. |
@@ -222,7 +232,7 @@ For custom triggers, choice labels and accordion summaries, keep the snippet non
 | `RadioGroup` | One selection from unique `{ value, label, disabled?, content? }` options. Give each group a distinct `name`, a `label` and `bind:value`. Use `segmented` for compact choices such as [theme icons](reference/examples/RadioGroup.svelte). | Native fieldset and legend; arrow keys move within the group. `required` and `error` apply to the group. Keep `content` noninteractive and free of IDs: the moving fill uses a decorative copy. |
 | `Switch` | Use a stable `label` and `bind:checked` for a setting that changes immediately. | A binary native checkbox with switch semantics. Space toggles it. The thumb moves even without color; reduced motion removes the transition. |
 | `Select` | Single string `bind:value` and unique `{ value, label, disabled? }` options. | Native keyboard and touch selection. Browsers without customizable selects keep the OS popup. |
-| `SelectableRow` | Controlled `selected` boolean and `onclick`. Supply text or spans, not nested buttons. | `aria-pressed`, checkmark and inset indicate selection. Focus is independent of selection. |
+| `SelectableRow` | Controlled `selected` boolean and `onclick`. Supply text or spans, not nested buttons. | In forced colors, an inset selection edge and checkmark stay distinct from the dashed keyboard focus outline without resizing the row. |
 | `ActionMenu` | Short list of `{ label, run, disabled? }` actions with distinct labels. Add `chevron` for a disclosure arrow that animates with refined styling. | Native buttons, Tab, arrows, Escape and outside dismissal. The menu fits the visible space inside scrolling or clipped containers and scrolls internally when needed. |
 | `Dropdown` | Use a `label` and custom content for related controls such as filters. Optionally `bind:open` or set `disabled`. A noninteractive `trigger` snippet can show an avatar inside the button; set `chevron={false}` to omit the arrow. See [examples](reference/examples/Dropdown.svelte). | Enter or Space toggles the panel. Tab moves through native controls. Changing a choice leaves it open. Escape or the snippet's `close()` restores trigger focus; clicking or focusing outside dismisses it. The app owns draft and applied values. |
 | `Dialog` | `title` and `bind:open` for focused tasks. Use `bind:element` for native access, `oncancel` to intercept Escape with `event.preventDefault()`, and `onclose` for cleanup. | Native modal focus management, Close and Escape. Keep it mounted; toggling `open` controls visibility. |
@@ -351,11 +361,11 @@ pnpm test:visual # Windows only
 
 `check:pack` builds `dist` through `prepack`, creates `obando-ui.tgz` and checks the files inside it. To check an existing archive without rebuilding, run `pnpm verify:pack path/to/archive.tgz` from the same checkout. The remaining checks reuse `dist`, so start with `check:pack` after changing the library.
 
-`test:guide` runs the offline guide interaction tests and axe scans of all 29 component examples on light desktop and dark mobile, including the open action menu, dropdown, dialog and drawer. On Linux, add `--with-deps` to the Playwright install command to install system dependencies.
+`test:guide` runs the offline guide interaction tests and axe scans of all 30 component examples on light desktop and dark mobile, including the open action menu, dropdown, dialog and drawer. On Linux, add `--with-deps` to the Playwright install command to install system dependencies.
 
 Run `test:visual` **on Windows** with Playwright's bundled Chromium, as in CI. It compares each example (overlays open) with checked-in light and dark screenshots at desktop and mobile widths. For an intentional change, run `pnpm test:visual --update-snapshots=changed`, review the changed PNGs under `reference/examples.spec.ts-snapshots`, then rerun without the update flag. Don't generate baselines on another OS.
 
-To review a pull request without building locally, open its **Library CI** run in GitHub Actions. Under **Artifacts**, download **obando-ui-guide**, unzip it and open `guide.html` in a browser. The guide runs offline. The Chromium suite checks all 29 component examples in that same file.
+To review a pull request without building locally, open its **Library CI** run in GitHub Actions. Under **Artifacts**, download **obando-ui-guide**, unzip it and open `guide.html` in a browser. The guide runs offline. The Chromium suite checks all 30 component examples in that same file.
 
 For browser failures, unzip the **playwright-report** artifact and run `pnpm exec playwright show-report path/to/extracted-folder`. Open the failing test for the axe rule and affected element or the expected, actual and diff images.
 

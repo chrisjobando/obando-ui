@@ -1,7 +1,10 @@
+import type { BadgeValue } from './badge.js';
+
 export type NavigationItem = {
   label: string;
   href: string;
   icon?: string;
+  badge?: BadgeValue;
 };
 
 export type NavigationProps = {
@@ -16,10 +19,20 @@ export type NavigationCommand = {
   label: string;
   icon?: string;
   disabled?: boolean;
+  badge?: BadgeValue;
+  count?: number;
 };
 
+type SideNavLink = NavigationItem & { count?: number };
+
 export type SideNavProps = (
-  | (NavigationProps & { mode?: 'links' })
+  | {
+      mode?: 'links';
+      label: string;
+      items: readonly SideNavLink[];
+      current: string;
+      onNavigate?: (item: SideNavLink, event: MouseEvent) => void;
+    }
   | {
       mode: 'commands';
       label: string;
@@ -27,7 +40,7 @@ export type SideNavProps = (
       current: string;
       onCommand: (item: NavigationCommand, event: MouseEvent) => void;
     }
-) & { collapsed?: boolean };
+) & { collapsed?: boolean; collapsible?: boolean };
 
 export function isNavigationClick(event: MouseEvent) {
   return !event.defaultPrevented && event.button === 0 &&

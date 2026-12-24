@@ -9,5 +9,5 @@
 
 <nav class="ob-bottom" aria-label={label} style:--ob-current={index}
   use:lineMotion={{ index, enabled: true, slow: false }}>
-  {@render navigationLinks(items, index, onNavigate)}
+  {@render navigationLinks(items, index, onNavigate, undefined, true)}
 </nav>

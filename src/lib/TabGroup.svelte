@@ -1,10 +1,12 @@
 <script lang="ts">
   import { tick, type Snippet } from 'svelte';
+  import Badge from './Badge.svelte';
+  import type { BadgeValue } from './badge.js';
   import { tabMotion } from './momentum.js';
 
   type Props = {
     label: string;
-    tabs: readonly { value: string; label: string; disabled?: boolean; content: Snippet }[];
+    tabs: readonly { value: string; label: string; badge?: BadgeValue; disabled?: boolean; content: Snippet }[];
     value?: string;
   };
   const uid = $props.id();
@@ -37,11 +39,18 @@
 <div role="tablist" class="ob-tabs" aria-label={label} use:tabMotion={active}
   style:--ob-tab-count={tabs.length} style:--ob-active-tab={active}>
   {#each tabs as tab, i (tab.value)}
+    {#snippet tabLabel()}
+      {#if tab.badge}
+        <span class="ob-badged-label">{tab.label} <Badge {...tab.badge} /></span>
+      {:else}
+        {tab.label}
+      {/if}
+    {/snippet}
     <button type="button" role="tab" id="{uid}-tab-{i}" aria-controls="{uid}-panel-{i}"
       aria-selected={active === i} tabindex={active === i ? 0 : -1} disabled={tab.disabled}
       onclick={() => value = tab.value} onkeydown={event => navigate(event, i)}>
-      {tab.label}
-      <span aria-hidden="true" style:--ob-tab-index={i}>{tab.label}</span>
+      {@render tabLabel()}
+      <span aria-hidden="true" style:--ob-tab-index={i}>{@render tabLabel()}</span>
     </button>
   {/each}
 </div>

@@ -9,20 +9,20 @@ const sources = import.meta.glob<string>('./examples/*.svelte', {
 const entries = [
   ['Button', 'Actions', 'Trigger a single action. Reserve the filled style for the primary choice.', 'Tab to a button. Enter or Space activates it. Disabled buttons are skipped.'],
   ['ActionMenu', 'Actions', 'Offer a short list of related actions without giving each its own button.', 'Enter opens the list. Use Tab or ↑ and ↓ to move. Escape dismisses and returns focus.'],
-  ['Dropdown', 'Actions', 'Group related controls in a floating panel. Unlike an action menu, the panel stays open while you change options.', 'Enter or Space toggles the panel. Tab to a checkbox and press Space to toggle it. Apply closes the panel. Escape returns focus to the trigger.'],
-  ['SelectableRow', 'Actions', 'Toggle a whole row without nesting interactive controls inside it.', 'Use Tab to focus the row and Space or Enter to toggle it. A checkmark indicates selection.'],
-  ['SelectableCard', 'Actions', 'Select a richer option such as a book with its author. Keep all content inside the card noninteractive.', 'Tab to a card. Enter or Space chooses it. The pressed state identifies the selection.'],
-  ['ReorderableList', 'Actions', 'Let readers set a priority order. Drag a grip or use the move buttons. The bound list stores the new order.', 'Focus a grip and press Up or Down. Escape cancels a drag. The move buttons also work with Enter or Space.'],
-  ['Accordion', 'Actions', 'Reveal related sections one at a time. Opening another section closes the previous one without losing its content.', 'Tab between section buttons. Enter or Space opens or closes the focused section.'],
-  ['TabGroup', 'Actions', 'Switch between related panels without leaving the page. Each panel stays mounted so edits survive switching.', 'Tab enters the selected tab. Left and Right wrap past disabled tabs. Home and End select the first and last available tabs.'],
-  ['Preview', 'Actions', 'Switch between local viewport presets. The host supplies the actual unscaled dimensions and scale, and keeps the app mounted.', 'Choose Mobile, Tablet or Desktop with Enter or Space. Arrow keys move focus and select the next view, wrapping at either end.'],
+  ['Dropdown', 'Overlays', 'Group related controls in a floating panel. Unlike an action menu, the panel stays open while you change options.', 'Enter or Space toggles the panel. Tab to a checkbox and press Space to toggle it. Apply closes the panel. Escape returns focus to the trigger.'],
+  ['SelectableRow', 'Data display', 'Toggle a whole row without nesting interactive controls inside it.', 'Use Tab to focus the row and Space or Enter to toggle it. A checkmark indicates selection.'],
+  ['SelectableCard', 'Data display', 'Select a richer option such as a book with its author. Keep all content inside the card noninteractive.', 'Tab to a card. Enter or Space chooses it. The pressed state identifies the selection.'],
+  ['ReorderableList', 'Data display', 'Let readers set a priority order. Drag a grip or use the move buttons. The bound list stores the new order.', 'Focus a grip and press Up or Down. Escape cancels a drag. The move buttons also work with Enter or Space.'],
+  ['Accordion', 'Data display', 'Reveal related sections one at a time. Opening another section closes the previous one without losing its content.', 'Tab between section buttons. Enter or Space opens or closes the focused section.'],
+  ['TabGroup', 'Navigation', 'Switch between related panels without leaving the page. Each panel stays mounted so edits survive switching.', 'Tab enters the selected tab. Left and Right wrap past disabled tabs. Home and End select the first and last available tabs.'],
+  ['Preview', 'Utilities', 'Switch between local viewport presets. The host supplies the actual unscaled dimensions and scale, and keeps the app mounted.', 'Choose Mobile, Tablet or Desktop with Enter or Space. Arrow keys move focus and select the next view, wrapping at either end.'],
   ['TopNav', 'Navigation', 'Use a compact row of page links in a header. The underline follows the current destination, not the last hover.', 'Tab to a link and press Enter to visit it. This example updates the preview without leaving the guide.'],
   ['BottomNav', 'Navigation', 'Keep a few frequent destinations within reach on narrow screens. Pair each icon with a short label.', 'Tab between links and press Enter to select a destination. The example keeps you in the guide.'],
   ['SideNav', 'Navigation', 'Keep destinations visible beside content. Use links for URLs or command buttons for local app views.', 'Tab to the sidebar toggle and use Enter or Space to resize it. Activate a link with Enter, or a command with Enter or Space.'],
   ['NavDrawer', 'Navigation', 'Open navigation within a positioned section. Unlike a modal Drawer, the rest of the page stays available.', 'Open Menu with Enter. Tab to a destination and press Enter. Escape or Close returns focus to Menu.'],
   ['Pagination', 'Navigation', 'Choose a numbered page of results. The active page is one-based. The application supplies the results.', 'Use Tab to reach a page and Enter or Space to select it. Use the previous and next controls for larger sets.'],
   ['Stepper', 'Navigation', 'Move directly between stages in a short workflow. The highlighted step tracks the current stage, not completion.', 'Tab to a step and press Enter or Space to choose it.'],
-  ['Carousel', 'Navigation', 'Show one slide at a time. The dots select slides without autoplay or a timer.', 'Use Tab to reach a slide control. Enter or Space displays its content.'],
+  ['Carousel', 'Data display', 'Show one slide at a time. The dots select slides without autoplay or a timer.', 'Use Tab to reach a slide control. Enter or Space displays its content.'],
   ['TextField', 'Forms', 'Collect a single line of input. A specific error replaces the hint when validation fails.', 'Tab enters the field. Press Enter to submit this form and check the value.'],
   ['Textarea', 'Forms', 'Collect text that may span multiple lines. Keep instructions outside the placeholder.', 'Enter adds a line. Tab moves to the next control.'],
   ['Select', 'Forms', 'Choose one value from a fixed list. The optional selectionMotion attachment enhances supported native dropdowns. Other pickers keep their native behavior.', 'Tab to the control, use the arrow keys to choose, and Escape to dismiss the open list.'],
@@ -34,6 +34,7 @@ const entries = [
   ['Drawer', 'Overlays', 'Show supporting details without navigating away from the current view.', 'Enter opens the drawer. Tab stays inside; Escape closes it and returns focus.'],
   ['Tooltip', 'Overlays', 'Offer a short optional explanation for a labeled control. Keep essential instructions in the page itself.', 'Tab to show the tip. Press Escape to dismiss it or Tab to move away.'],
   ['Notice', 'Feedback', 'Communicate progress, results or a problem in context. Use an alert only for errors.', 'Notices are announced without moving focus. Use the state selector to try each message.'],
+  ['Badge', 'Feedback', 'Show a count, a dot for new activity or a short status label. Place it beside text or on the corner of an icon.', 'Badges do not take focus. Use Tab to reach the associated control and Enter or Space to activate a button.'],
   ['Meter', 'Feedback', 'Show a measurement within known limits. Use Slider instead when people should edit the value.', 'The meter is read-only. Activate the example button to change the reading.'],
   ['FeedbackCaption', 'Feedback', 'Show progress and results inside a Button. Set label to a string and phase to idle, sending, sent, complete, failed or cancelled. Choose spinner, progress or label for effect.', 'Tab to Save draft and press Enter or Space. The demo announces progress and resets automatically. Nothing is sent or stored.']
 ] as const;
@@ -42,4 +43,4 @@ export const catalog = entries.map(([name, group, description, keyboard]) => {
   const key = `./examples/${name}.svelte`;
   if (!(name in library) || !demos[key] || !sources[key]) throw new Error(`Missing ${name} example`);
   return { name, group, description, keyboard, demo: demos[key], source: sources[key].trim() };
-});
+}).sort((a, b) => a.group.localeCompare(b.group, 'en') || a.name.localeCompare(b.name, 'en'));
