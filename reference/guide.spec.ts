@@ -26,6 +26,52 @@ test('one working page and exact source for every shipped component', async ({ p
   expect(errors).toEqual([]);
 });
 
+test('the packaged feedback caption follows the button state and resets without stale timers', async ({ page }) => {
+  await page.clock.install();
+  await page.goto(url + '#FeedbackCaption');
+  const example = page.locator('.example');
+  const submit = example.getByRole('button');
+  await submit.press('Enter');
+  await expect(submit).toBeDisabled();
+  await expect(submit).toHaveAttribute('aria-busy', 'true');
+  await expect(submit.locator('.ob-feedback-spinner')).toBeVisible();
+  await page.clock.fastForward(1000);
+  await expect(submit).toHaveAccessibleName('Saved');
+  await expect(submit.locator('svg')).toBeVisible();
+  await page.getByRole('button', { name: 'Reset' }).click();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await submit.click();
+  await expect(submit.locator('.ob-feedback-spinner')).toBeHidden();
+  await expect(submit).toHaveAccessibleName('Saving…');
+  await page.clock.fastForward(1000);
+  await expect(submit).toHaveAccessibleName('Saved');
+  await page.clock.fastForward(1400);
+  await expect(submit).toBeEnabled();
+});
+
+test('guide examples use the shared opt-in behaviors without playground CSS', async ({ page }) => {
+  await page.goto(url + '#Select');
+  const picker = page.getByLabel('File type');
+  await picker.evaluate(el => el.style.setProperty('--ob-select', '5s'));
+  await picker.selectOption('images');
+  await expect(picker.locator('selectedcontent')).toHaveText('Images');
+  await expect(picker.locator('[aria-hidden=true]')).toHaveText('All types');
+  await expect(picker.locator('selectedcontent')).toHaveCSS('animation-name', 'ob-label-in');
+  await picker.evaluate(el => el.getAnimations({ subtree: true }).forEach(animation => animation.finish()));
+  await expect(picker.locator('[aria-hidden=true]')).toBeEmpty();
+  await page.locator('.index a[href="#Dialog"]').click();
+  await page.getByRole('button', { name: 'Review draft' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toHaveCSS('animation-name', 'ob-dialog-lift');
+  expect(await dialog.evaluate(el => getComputedStyle(el, '::backdrop').backdropFilter)).toBe('blur(2px)');
+  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: 'Foundations' }).click();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.getByRole('slider', { name: 'Meter value' }).press('End');
+  await expect(page.locator('.meter-demo output')).toHaveText('100');
+  await expect(page.locator('.ob-meter-fill')).toHaveCSS('transition-duration', '0s');
+});
+
 test('reset, copy and keyboard overlays', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', {
@@ -74,8 +120,9 @@ test('mobile examples, status changes, copy fallback and deep links', async ({ p
       await expect(page.getByRole('status').first()).toHaveText('All selected');
     }
     if (name === 'Switch') {
-      await page.getByRole('switch').click();
-      await expect(page.getByRole('switch')).not.toBeChecked();
+      const summary = page.getByRole('switch', { name: 'Show summary' });
+      await summary.click();
+      await expect(summary).not.toBeChecked();
     }
     if (name === 'Textarea') {
       await page.getByLabel('Notes').fill('abc');
@@ -102,9 +149,9 @@ test('mobile examples, status changes, copy fallback and deep links', async ({ p
   }
   await page.getByLabel('Name', {exact:true}).fill('Sketch');
   await expect(page.locator('.swatch strong')).toHaveText('Sketch');
-  const theme = page.getByRole('button', { name: 'Dark mode' });
-  await expect(theme).toHaveAttribute('aria-pressed', 'true');
+  const theme = page.getByRole('switch', { name: 'Dark mode' });
+  await expect(theme).toBeChecked();
   await theme.click();
-  await expect(theme).toHaveAttribute('aria-pressed', 'false');
+  await expect(theme).not.toBeChecked();
   await expect(page.locator('html')).toHaveAttribute('data-theme','light');
 });

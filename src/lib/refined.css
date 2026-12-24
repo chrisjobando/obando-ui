@@ -1,0 +1,351 @@
+/* Load after style.css. No controls outside the opt-in region change. */
+.ob-refined {
+  color-scheme: light dark;
+  --ob-bg: light-dark(#f6f6f2, #171d2b);
+  --ob-surface: light-dark(#fffefa, #222b3b);
+  --ob-text: light-dark(#242a3b, #f0f1f5);
+  --ob-muted: light-dark(#5a6273, #bac3d5);
+  --ob-line: light-dark(#868a9a, #8d99af);
+  --ob-accent: #c6adf7;
+  --ob-on-accent: #261936;
+  --ob-focus: light-dark(#60398e, #d0bbfa);
+  --ob-lift: light-dark(#694298, #b8a0df);
+  --ob-danger: light-dark(#a02240, #ffacc0);
+  --ob-success: light-dark(#166449, #8ad9ba);
+  --ob-dither: .02;
+  --ob-edge: light-dark(var(--ob-lift), color-mix(in srgb, var(--ob-lift) 65%, var(--ob-bg)));
+  --ob-surface-line: light-dark(#d3d5dc, #465166);
+  --ob-layer-edge: color-mix(in srgb, var(--ob-edge) 50%, var(--ob-surface));
+  color: var(--ob-text);
+  background-color: var(--ob-bg);
+}
+.ob-refined, .ob-refined-motion {
+  --ob-recess: inset 0 var(--ob-press-depth) var(--ob-edge);
+  --ob-choice-inset: inset 0 var(--ob-choice-depth) var(--ob-edge);
+  --ob-menu-travel: 3px;
+}
+:where(:root[data-theme="light"]) .ob-refined, .ob-refined[data-theme="light"] { color-scheme: light; }
+:where(:root[data-theme="dark"]) .ob-refined, .ob-refined[data-theme="dark"] { color-scheme: dark; }
+.ob-refined.ob-honeycomb {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 27.7128'%3E%3Cpath d='M8 0L16 4.6188V13.8564L8 18.4752L0 13.8564V4.6188L8 0M8 18.4752V27.7128' fill='none' stroke='%237d879b' stroke-opacity='.15' stroke-width='.5'/%3E%3C/svg%3E");
+  background-size: 16px 27.7128px;
+  background-attachment: local;
+  background-position: 0 var(--ob-grid-offset, 0px);
+}
+.ob-refined :is(.ob-button,.ob-row,.ob-menu)::before { content: none; }
+.ob-refined :is(.ob-surface,.ob-menu,.ob-dialog,.ob-notice) {
+  border: 1px solid var(--ob-surface-line);
+  box-shadow: 0 1px var(--ob-layer-edge);
+}
+.ob-refined .ob-notice { border-radius: 10px; }
+:is(.ob-refined, .ob-refined-motion) .ob-notice {
+  --ob-notice-tone: var(--ob-focus);
+  &[data-kind=success] { --ob-notice-tone: var(--ob-success); }
+  &[data-kind=error] { --ob-notice-tone: var(--ob-danger); }
+  background-color: color-mix(in srgb, var(--ob-notice-tone) 6%, var(--ob-surface));
+  border-inline-start: 2px solid var(--ob-notice-tone);
+  color: var(--ob-text);
+  & strong { color: var(--ob-notice-tone); }
+}
+:is(.ob-refined,.ob-refined-motion) .ob-dialog::backdrop { backdrop-filter: blur(var(--ob-backdrop-blur)); }
+.ob-refined :is(.ob-button,.ob-control,.ob-row,.ob-menu button,.ob-choice input):focus-visible {
+  outline-width: 2px;
+  outline-offset: 2px;
+}
+.ob-refined .ob-menu button:focus-visible { outline-offset: -2px; }
+.ob-refined .ob-dialog[data-placement=end] {
+  border-width: 0 0 0 1px;
+  box-shadow: -1px 0 var(--ob-layer-edge);
+}
+.ob-refined :is(.ob-button,.ob-row) > span { translate: none; }
+.ob-refined .ob-button:enabled:is(:hover,:active,[aria-expanded=true],[aria-pressed=true]) { box-shadow: none; }
+.ob-refined .ob-button[data-variant=secondary] {
+  background: transparent;
+  border-color: transparent;
+}
+.ob-refined .ob-button[data-variant=secondary]:enabled:is(:hover,:active,[aria-pressed=true]) {
+  background-color: color-mix(in srgb, var(--ob-text) 7%, transparent);
+}
+.ob-refined .ob-button[data-variant=secondary][aria-pressed=true] {
+  color: var(--ob-focus);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+/* The label and face move together, never the native hit target. */
+.ob-refined .ob-button:enabled:not([data-variant=secondary]) {
+  --ob-face-x: 0px;
+  --ob-face-y: 0px;
+  --ob-depth: 0 1.5px var(--ob-edge);
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    pointer-events: none;
+    border: inherit;
+    border-radius: inherit;
+    background: inherit;
+    box-shadow: var(--ob-depth);
+  }
+  &::after, & > span {
+    translate: var(--ob-face-x) var(--ob-face-y);
+    transition: translate var(--ob-select) var(--ob-ease), box-shadow var(--ob-select) var(--ob-ease);
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    &:hover:not(:active,[aria-expanded=true],[aria-pressed=true]) {
+      --ob-face-x: calc(.7 * var(--ob-pull-x, 0px));
+      --ob-face-y: calc(-1.5px + .7 * var(--ob-pull-y, 0px));
+      --ob-depth: calc(-1 * var(--ob-face-x)) calc(1.5px - var(--ob-face-y)) var(--ob-edge);
+    }
+  }
+  &:is(:active,[aria-expanded=true],[aria-pressed=true]) {
+    --ob-depth: var(--ob-recess);
+    --ob-select: var(--ob-press-time);
+  }
+}
+.ob-refined .ob-control:enabled {
+  transition-duration: var(--ob-select);
+  transition-timing-function: var(--ob-ease);
+}
+.ob-refined :is(input,textarea).ob-control:enabled {
+  background-color: var(--ob-bg);
+  box-shadow: inset 0 1px 3px rgb(12 16 35 / 14%);
+  &:focus {
+    border-color: var(--ob-focus);
+    box-shadow: var(--ob-recess);
+    outline: 2px solid var(--ob-focus);
+    outline-offset: 2px;
+  }
+  &[aria-invalid=true] { border-color: var(--ob-danger); outline-color: var(--ob-danger); }
+  @media (forced-colors: none) {
+    &[data-pointer-focus=true]:focus:not([aria-invalid=true]) { outline: none; }
+  }
+}
+.ob-refined .ob-row[aria-pressed=true] {
+  background-color: color-mix(in srgb, var(--ob-accent) 19%, var(--ob-surface));
+}
+.ob-refined .ob-row:enabled:is(:active,[aria-pressed=true]) { box-shadow: var(--ob-recess); }
+:is(.ob-refined,.ob-refined-motion) .ob-indicator svg { transform: none; transition: none; }
+:is(.ob-refined,.ob-refined-motion) .ob-row[aria-pressed=true] .ob-indicator svg { transition: opacity var(--ob-press); }
+.ob-refined .ob-menu button:enabled:is(:hover,:focus-visible) {
+  background-color: color-mix(in srgb, var(--ob-accent) 16%, var(--ob-surface));
+}
+.ob-refined .ob-menu button:enabled:active {
+  box-shadow: var(--ob-recess);
+  transition: none;
+}
+.ob-refined .ob-choice input[role=switch] { box-shadow: 0 1px var(--ob-edge); }
+.ob-refined .ob-choice input:enabled:is(:checked,:indeterminate),
+.ob-refined .ob-choice:active input:enabled { box-shadow: var(--ob-choice-inset); }
+.ob-refined select.ob-control:enabled:is(:active,:open):not([aria-invalid=true]) {
+  background: var(--ob-bg);
+  border-color: var(--ob-focus);
+  box-shadow: var(--ob-recess);
+}
+.ob-refined .ob-button[aria-busy=true]:has(.ob-feedback-caption) { box-shadow: var(--ob-recess); }
+.ob-refined .ob-button:has(.ob-feedback-caption[data-phase=sent]) { --ob-edge: var(--ob-success); }
+/* Match the six vertices of the checkmark to let the mixed bar bend into it. */
+:is(.ob-refined,.ob-refined-motion) .ob-choice input[type=checkbox]:not([role=switch]):indeterminate::before {
+  clip-path: polygon(0 62%, 0 38%, 40% 38%, 100% 38%, 100% 62%, 40% 62%);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ob-refined input.ob-control:enabled:hover:not(:focus,:read-only,[aria-invalid=true]) {
+    border-color: var(--ob-focus);
+  }
+  .ob-refined .ob-row:enabled:hover:not(:active,[aria-pressed=true]) {
+    border-color: var(--ob-focus);
+    box-shadow: calc(-.35 * var(--ob-pull-x, 0px)) 1px var(--ob-edge);
+  }
+  .ob-refined select.ob-control:enabled:hover:not(:active,:open),
+  .ob-refined .ob-choice:hover:not(:active) input:enabled:not(:checked,:indeterminate) {
+    box-shadow: 0 1.5px var(--ob-edge);
+  }
+}
+@supports (appearance: base-select) {
+  .ob-refined select.ob-control {
+    position: relative;
+    isolation: isolate;
+    &::picker(select) {
+      border-color: var(--ob-surface-line);
+      box-shadow: 0 1px var(--ob-layer-edge);
+    }
+    &::picker-icon {
+      content: '';
+      width: 7px;
+      height: 7px;
+      margin-inline-end: 3px;
+      border: solid currentColor;
+      border-width: 0 2px 2px 0;
+      rotate: 45deg;
+      translate: 0 -2px;
+      transition: rotate var(--ob-menu) var(--ob-ease), translate var(--ob-menu) var(--ob-ease);
+    }
+    &:open::picker-icon { rotate: 225deg; translate: 0 2px; }
+    & option:checked { background: var(--ob-accent); color: var(--ob-on-accent); outline-color: var(--ob-on-accent); }
+    @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+      &:enabled:not(:active,:open)::before {
+        content: '';
+        position: absolute;
+        inset: -1px;
+        z-index: -1;
+        pointer-events: none;
+        border: inherit;
+        border-radius: inherit;
+        background: var(--ob-surface);
+        transition: translate var(--ob-press) var(--ob-ease);
+      }
+      &:enabled:hover:not(:active,:open,:focus-visible) {
+        background: var(--ob-edge);
+        &::before { translate: calc(.35 * var(--ob-pull-x, 0px)) calc(-.75px + .35 * var(--ob-pull-y, 0px)); }
+      }
+    }
+  }
+}
+
+.ob-caret {
+  position: absolute;
+  grid-row: 2;
+  inset-block: 0;
+  margin-block: auto;
+  width: 2px;
+  height: 1.12em;
+  border-radius: 1px;
+  background: var(--ob-focus);
+  opacity: .7;
+  pointer-events: none;
+  user-select: none;
+}
+select.ob-control > .ob-select-face {
+  display: grid;
+  min-width: 0;
+  text-align: start;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  background: none;
+  border: 0;
+  & > * {
+    grid-area: 1 / 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  & > span { opacity: 0; }
+}
+.ob-value {
+  position: relative;
+  display: inline-grid;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.ob-refined .ob-tabs {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(var(--ob-tab-count), minmax(0, 1fr));
+  padding: 4px;
+  border-radius: 11px;
+  background: var(--ob-bg);
+  box-shadow: inset 0 0 0 1px var(--ob-line);
+  &::before {
+    content: '';
+    position: absolute;
+    grid-area: 1 / 1 / 2 / 2;
+    inset: 0;
+    z-index: -1;
+    border-radius: 8px;
+    background: var(--ob-accent);
+    box-shadow: var(--ob-recess);
+    transform: translateX(calc(var(--ob-active-tab) * 100%));
+  }
+  &:dir(rtl)::before { transform: translateX(calc(var(--ob-active-tab) * -100%)); }
+  & [role=tab] {
+    position: relative;
+    min-height: 44px;
+    padding: 6px 4px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ob-text);
+    font: 500 .875rem/1.3 var(--ob-body);
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    &[aria-selected=true] { font-weight: 700; }
+    &:focus-visible { outline: 2px solid var(--ob-focus); outline-offset: 1px; }
+    &:hover:not([aria-selected=true]) { background: color-mix(in srgb, var(--ob-accent) 14%, transparent); }
+  }
+  /* Clip the contrasting copy of each label to the moving fill. */
+  & [role=tab] > span[aria-hidden=true] {
+    --ob-start: calc((var(--ob-active-tab) - var(--ob-tab-index)) * 100%);
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: inherit;
+    color: var(--ob-on-accent);
+    pointer-events: none;
+    clip-path: inset(0 calc(-1 * var(--ob-start)) 0 var(--ob-start));
+    &:dir(rtl) { --ob-start: calc((var(--ob-tab-index) - var(--ob-active-tab)) * 100%); }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ob-caret { animation: ob-caret-reveal var(--ob-select) var(--ob-ease); }
+  .ob-select-face[data-swap] {
+    &[data-swap=fade] { --ob-shift: 0px; }
+    & > selectedcontent { animation: ob-label-in var(--ob-select) ease-out; }
+    & > span { animation: ob-label-out var(--ob-select) ease-out; }
+  }
+  .ob-value[data-previous] {
+    &[data-direction=down] { --ob-value-shift: calc(-1 * var(--ob-shift)); }
+    &::before {
+      content: attr(data-previous) / "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      user-select: none;
+      white-space: nowrap;
+      animation: ob-label-out var(--ob-select) ease-out both;
+    }
+    & > span { animation: ob-label-in var(--ob-select) ease-out; }
+  }
+  :is(.ob-refined,.ob-refined-motion) .ob-choice input[type=checkbox]:not([role=switch])::before {
+    transition: transform var(--ob-select) var(--ob-ease), clip-path var(--ob-menu) var(--ob-ease);
+  }
+  :is(.ob-refined,.ob-refined-motion) .ob-dialog[data-placement=center][open] {
+    animation: var(--ob-dialog-entry, ob-dialog-lift) var(--ob-menu) var(--ob-ease);
+  }
+  :is(.ob-refined,.ob-refined-motion) .ob-dialog[data-placement=center][open]::backdrop {
+    animation: var(--ob-dialog-dim, ob-dialog-dim) var(--ob-menu) ease-out;
+  }
+  .ob-refined .ob-tabs::before { transition: transform var(--ob-tab-time) var(--ob-ease); }
+  .ob-refined .ob-tabs [role=tab] > span[aria-hidden=true] { transition: clip-path var(--ob-tab-time) var(--ob-ease); }
+  .ob-refined .ob-row[aria-pressed=true] .ob-indicator { animation: ob-pick var(--ob-select) var(--ob-ease); }
+  .ob-refined .ob-reveal { animation: ob-reveal var(--ob-select) ease-out; }
+  @media (hover: hover) and (pointer: fine) {
+    .ob-refined .ob-cover { transition: transform var(--ob-select) var(--ob-ease); }
+    .ob-refined .ob-row:enabled:hover:not(:active,[aria-pressed=true]) .ob-cover {
+      transform: translateY(-1px) rotate(-2deg);
+    }
+  }
+}
+@keyframes ob-caret-reveal { from { opacity: 0; } }
+@keyframes ob-label-in { from { opacity: 0; translate: 0 var(--ob-value-shift, var(--ob-shift)); } }
+@keyframes ob-label-out {
+  from { opacity: 1; }
+  to { opacity: 0; translate: 0 calc(-1 * var(--ob-value-shift, var(--ob-shift))); }
+}
+@keyframes ob-dialog-lift { from { translate: 0 var(--ob-menu-travel); } }
+@keyframes ob-dialog-dim { from { opacity: 0; } }
+@keyframes ob-pick {
+  from { transform: scale(.91); }
+  60% { transform: scale(1.06); }
+  to { transform: scale(1); }
+}
+@keyframes ob-reveal {
+  from { opacity: .775; transform: translateY(var(--ob-shift)); }
+}
+@media (forced-colors: active) {
+  .ob-refined .ob-tabs [role=tab] > span[aria-hidden=true] { display: none; }
+  .ob-refined .ob-tabs [aria-selected=true] { outline: 2px solid Highlight; outline-offset: -3px; }
+}

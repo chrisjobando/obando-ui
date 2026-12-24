@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="52" viewBox="0 0 120 52" fill="none" stroke-linecap="round">
+  <style>
+    .frame { stroke: #101116; }
+    .lens { fill: #a8ccd7; fill-opacity: .55; }
+    .rims { stroke: #701f2b; }
+    @media (prefers-color-scheme: dark) {
+      .frame { stroke: #8893a6; }
+      .lens { fill: #283342; fill-opacity: 1; }
+      .rims { stroke: #debe8f; }
+    }
+  </style>
+  <path class="frame" stroke-width="3.5" d="M6 22v7M114 22v7M50 24Q60 19 70 24"/>
+  <circle class="frame lens" cx="29" cy="26" r="21" stroke-width="1.5"/>
+  <g class="rims" stroke-width="5.5">
+    <path stroke-linecap="butt" d="M40.25 8.27A21 21 0 1 0 40.25 43.73"/>
+    <circle class="lens" cx="91" cy="26" r="21"/>
+  </g>
+</svg>

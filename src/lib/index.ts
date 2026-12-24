@@ -1,4 +1,5 @@
 export { default as Button } from './Button.svelte';
+export { default as FeedbackCaption } from './FeedbackCaption.svelte';
 export { default as Checkbox } from './Checkbox.svelte';
 export { default as RadioGroup } from './RadioGroup.svelte';
 export { default as Switch } from './Switch.svelte';

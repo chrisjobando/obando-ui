@@ -1,22 +1,23 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { parallax } from '@chrisjobando/obando-ui/parallax';
+  import { onMount, tick } from 'svelte';
+  import { Button, Switch, TextField } from '@chrisjobando/obando-ui/svelte';
+  import { refinedHybrid, selectionMotion } from '@chrisjobando/obando-ui/refined';
+  import logo from '../brand/glasses.svg';
   import { catalog } from './catalog';
   import Foundations from './Foundations.svelte';
   import Patterns from './navigation/Patterns.svelte';
   import navigationSource from './navigation/Navigation.svelte?raw';
   import { version } from '../package.json';
 
+  const uid = $props.id();
   const groups = [...new Set(catalog.map(item => item.group))];
   const system = matchMedia('(prefers-color-scheme: dark)');
-  const cssImport = "import '@chrisjobando/obando-ui/style.css';";
-  let dark = $state(system.matches);
+  const initialTheme = document.documentElement.dataset.theme;
+  let dark = $state(initialTheme ? initialTheme === 'dark' : system.matches);
   let query = $state('');
   let reset = $state(0);
   let feedback = $state('');
   let timer: ReturnType<typeof setTimeout>;
-  let codeBlock = $state<HTMLElement>();
-  let main: HTMLElement;
 
   function pageName(hash: string) {
     if (hash.split('/')[0] === 'Navigation') return 'Navigation';
@@ -35,11 +36,16 @@
     hash = location.hash.slice(1);
     if (name === 'Navigation' && previous === name) return;
     feedback = '';
-    main.focus({ preventScroll: true });
+    document.getElementById(`${uid}-main`)?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
-  function changeTheme() {
-    dark = !dark;
+  async function clearSearch() {
+    query = '';
+    await tick();
+    document.getElementById(`${uid}-search`)?.focus();
+  }
+  function changeTheme(checked: boolean) {
+    dark = checked;
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   }
   onMount(() => {
@@ -63,6 +69,7 @@
     } catch {
       if (source !== exampleSource) return;
       const selection = window.getSelection();
+      const codeBlock = document.getElementById(`${uid}-code`);
       if (selection && codeBlock) {
         selection.selectAllChildren(codeBlock);
         feedback = 'Code selected. Use Ctrl+C or ⌘C.';
@@ -75,33 +82,22 @@
 <svelte:head><title>{name} · Obando UI</title></svelte:head>
 <svelte:window onhashchange={navigate} />
 
-<header class="masthead">
+<header class="masthead ob-refined ob-cluster" use:refinedHybrid>
   <div class="brand">
-    <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true">
-      <rect x="6" y="7" width="32" height="32" rx="9" fill="var(--ob-lift)" />
-      <rect x="2" y="2" width="32" height="32" rx="9" fill="var(--ob-accent)" stroke="var(--ob-line)" />
-      <circle cx="18" cy="18" r="8" fill="none" stroke="var(--ob-on-accent)" stroke-width="4" />
-    </svg>
+    <img src={logo} class="brand-glasses" alt="" width="72" height="30" />
     Obando UI <small>v{version}</small>
   </div>
-  <nav aria-label="Reference sections">
+  <nav class="ob-cluster" aria-label="Reference sections">
     <a href="#Foundations" aria-current={name === 'Foundations' ? 'page' : undefined}>Foundations</a>
     <a href="#Navigation" aria-current={name === 'Navigation' ? 'page' : undefined}>Navigation</a>
-    <button class="quiet" onclick={changeTheme} aria-pressed={dark}>
-      {#if dark}
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z"/></svg>
-      {:else}
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg>
-      {/if}
-      Dark mode
-    </button>
+    <Switch label="Dark mode" bind:checked={() => dark, changeTheme} />
   </nav>
 </header>
 
 <div class="book">
-  <nav class="index" aria-label="Component index">
+  <nav class="index ob-refined" aria-label="Component index" use:refinedHybrid>
     <div class="index-title">Components <span>{catalog.length}</span></div>
-    <input class="ob-control" type="search" placeholder="Find a component" aria-label="Find a component" bind:value={query} />
+    <TextField id="{uid}-search" type="search" label="Find a component" bind:value={query} />
     {#each groups as group (group)}
       {@const items = matches.filter(item => item.group === group)}
       {#if items.length}
@@ -112,13 +108,16 @@
       {/if}
     {/each}
     {#if !matches.length}
-      <p role="status">No matches.</p>
-      <button class="quiet" onclick={() => query = ''}>Clear search</button>
+      <div class="ob-stack">
+        <p role="status">No matches.</p>
+        <Button variant="secondary" onclick={clearSearch}>Clear search</Button>
+      </div>
     {/if}
   </nav>
-  <nav class="mobile-index" aria-label="Component index">
+  <nav class="mobile-index ob-refined" aria-label="Component index" use:refinedHybrid>
     <label for="explore">Explore</label>
-    <select id="explore" class="ob-control" value={name} onchange={(e) => location.hash = e.currentTarget.value}>
+    <select id="explore" class="ob-control" value={name} {@attach selectionMotion}
+      onchange={(e) => location.hash = e.currentTarget.value}>
       <option>Foundations</option>
       <option value="Navigation">Navigation patterns</option>
       {#each groups as group (group)}
@@ -130,19 +129,21 @@
       {/each}
     </select>
   </nav>
-  <main tabindex="-1" bind:this={main}>
+  <main id="{uid}-main" tabindex="-1">
     {#if current}
       {@const Example = current.demo}
       <div class="heading"><h1>{name}</h1><span>{current.group}</span></div>
       <p class="description">{current.description}</p>
-      <section class="live" aria-label="Live example">
-        <div class="strip"><h2>Live example</h2>
-          <button class="quiet" onclick={() => reset++}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>Reset
-          </button>
+      <section class="live ob-surface" aria-label="Live example">
+        <div class="strip ob-cluster ob-refined" use:refinedHybrid>
+          <h2>Live example</h2>
+          <Button variant="secondary" class="quiet" onclick={() => reset++}>
+            <span class="ob-cluster">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>Reset
+            </span>
+          </Button>
         </div>
-        <div class="play ob-depth">
-          <div class="ob-dots" aria-hidden="true" use:parallax></div>
+        <div class="play ob-refined ob-honeycomb" use:refinedHybrid>
           <div class="example">
             {#key `${name}:${reset}`}<Example />{/key}
           </div>
@@ -158,17 +159,31 @@
       <Foundations />
     {/if}
     {#if exampleSource}
-      <section class="source" aria-label="Svelte example">
-        <div class="strip"><h2>{name}.svelte</h2>
-          <button class="quiet" onclick={copy}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16q-1 0-1-2V5q0-2 2-2h9q2 0 2 1"/></svg>
-            Copy code
-          </button>
+      <section class="source ob-surface ob-refined" aria-label="Svelte example" use:refinedHybrid>
+        <div class="strip ob-cluster">
+          <h2>{name}.svelte</h2>
+          <Button variant="secondary" class="quiet" onclick={copy}>
+            <span class="ob-cluster">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16q-1 0-1-2V5q0-2 2-2h9q2 0 2 1"/></svg>
+              Copy code
+            </span>
+          </Button>
         </div>
         <div class="feedback" role="status">{feedback}</div>
-        <pre><code bind:this={codeBlock}>{exampleSource}</code></pre>
+        <pre><code id="{uid}-code">{exampleSource}</code></pre>
       </section>
-      <p class="installation">Import once in your app layout: <code>{cssImport}</code></p>
     {/if}
+    <div class="installation">
+      <p><strong>Base setup.</strong> Add this once to your layout script:
+        <code>import '@chrisjobando/obando-ui/style.css';</code></p>
+      {#if name !== 'Navigation'}
+        <p><strong>Refined Hybrid (optional).</strong> In your layout script, import the refined styles after
+          <code>style.css</code>: <code>import '@chrisjobando/obando-ui/refined.css';</code></p>
+        <p>To match the component previews, wrap the example in
+          <code>&lt;div class="ob-refined ob-honeycomb" use:refinedHybrid&gt;…&lt;/div&gt;</code>.
+          Omit <code>ob-honeycomb</code> to skip the grid. Import the action in the wrapper’s component script:</p>
+        <code>import {'{ refinedHybrid }'} from '@chrisjobando/obando-ui/refined';</code>
+      {/if}
+    </div>
   </main>
 </div>
