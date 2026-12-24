@@ -6,6 +6,7 @@
   import Select from '../src/lib/Select.svelte';
   import Switch from '../src/lib/Switch.svelte';
   import TextField from '../src/lib/TextField.svelte';
+  import { attraction } from '../src/lib/momentum';
   import { refinedHybrid } from '../src/lib/refined';
   import ComponentReference from './ComponentReference.svelte';
   import DropdownStudio from './DropdownStudio.svelte';
@@ -15,6 +16,7 @@
   import NavigationStudio from './NavigationStudio.svelte';
   import Scene from './Scene.svelte';
   import SurfaceStudio from './SurfaceStudio.svelte';
+  import TestBench from './TestBench.svelte';
   import TurnAlertsStudio from './TurnAlertsStudio.svelte';
   import TypographyStudio from './TypographyStudio.svelte';
   import './studies.css';
@@ -38,6 +40,7 @@
     { hash: '#reference', label: 'Reference' },
     { hash: '#styles', label: 'Style lab' },
     { hash: '#surfaces', label: 'Surface studio' },
+    { hash: '#test-bench', label: 'Test bench' },
     { hash: '#turn-alerts', label: 'Turn alerts' },
     { hash: '#typography', label: 'Typography' }
   ];
@@ -57,6 +60,9 @@
   let fullscreen = $state(!!document.fullscreenElement);
   let fullscreenError = $state('');
   const morePage = $derived(moreStudios.find(item => item.hash === page)?.hash ?? '');
+  function pullTabs(nav: HTMLElement) {
+    return attraction(nav, '.lab-nav > :is(a,select)', '.lab-nav').destroy;
+  }
   let scene = $state<SceneId>('deck');
   let theme = $state<Theme>('light');
   let configs = $state(defaults());
@@ -299,6 +305,7 @@
     <header class="lab-masthead ob-refined" data-theme={theme} use:refinedHybrid>
       <div class="lab-brand"><img src={logo} class="brand-glasses" alt="" width="72" height="30" /><div><p class="lab-eyebrow">OBANDO UI / WORKSHOP</p><h1>Design playground</h1></div></div>
       <nav class="lab-nav ob-tabs" aria-label="Playground"
+        {@attach page === '#test-bench' && pullTabs}
         style:--ob-tab-count={primaryStudios.length + 1}
         style:--ob-active-tab={morePage ? primaryStudios.length : primaryStudios.findIndex(item => item.hash === page)}>
         {#each primaryStudios as item (item.hash)}
@@ -410,6 +417,8 @@
     <InteractionStudio {theme} />
   {:else if page === '#surfaces'}
     <SurfaceStudio {theme} />
+  {:else if page === '#test-bench'}
+    <TestBench {theme} />
   {:else if page === '#turn-alerts'}
     <TurnAlertsStudio {theme} />
   {:else if page === '#feedback'}

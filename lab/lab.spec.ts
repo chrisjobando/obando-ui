@@ -535,7 +535,7 @@ test('featured links and More work offline on narrow screens without replacing a
   const saved = await page.evaluate(key => localStorage.getItem(key), STORAGE_KEY);
   expect(saved).toContain('Reading room');
   const more = page.getByRole('combobox', { name: 'More studios' });
-  await expect(more.locator('option')).toHaveText(['More', 'Dropdown', 'Feedback', 'Interaction studio', 'Reference', 'Style lab', 'Surface studio', 'Turn alerts', 'Typography']);
+  await expect(more.locator('option')).toHaveText(['More', 'Dropdown', 'Feedback', 'Interaction studio', 'Reference', 'Style lab', 'Surface studio', 'Test bench', 'Turn alerts', 'Typography']);
   const indicator = page.getByRole('navigation', { name: 'Playground' });
   await expect(indicator.getByRole('link')).toHaveText(['Showcase', 'Navigation', 'Motion']);
   const selectedOffset = () => indicator.evaluate(el => {
@@ -543,7 +543,7 @@ test('featured links and More work offline on narrow screens without replacing a
     const marker = new DOMMatrixReadOnly(getComputedStyle(el, '::before').transform);
     return Math.abs(marker.m41 - (active.getBoundingClientRect().left - el.firstElementChild!.getBoundingClientRect().left));
   });
-  for (const hash of ['surfaces', 'navigation', 'motion', 'dropdown', 'turn-alerts', 'feedback', 'typography', 'reference']) {
+  for (const hash of ['surfaces', 'navigation', 'motion', 'dropdown', 'test-bench', 'turn-alerts', 'feedback', 'typography', 'reference']) {
     if (hash !== 'navigation' && hash !== 'motion') {
       await more.selectOption(`#${hash}`);
       await expect(more).toHaveAttribute('aria-current', 'page');
@@ -565,6 +565,93 @@ test('featured links and More work offline on narrow screens without replacing a
   await expect(page.getByRole('button', { name: 'Load Reading room into A' })).toBeVisible();
   expect(await page.evaluate(key => localStorage.getItem(key), STORAGE_KEY)).toBe(saved);
   expect(errors).toEqual([]);
+});
+
+test('test bench keeps row actions independent of reordering and recovers focus after removal', async ({ page }) => {
+  await page.goto(`${url}#test-bench`);
+  const list = page.getByRole('list', { name: 'Draft shortlist' });
+  const rows = list.getByRole('listitem');
+  const preview = list.getByRole('button', { name: 'Preview Emberkit' });
+  await preview.press('ArrowUp');
+  await preview.press('Enter');
+  await expect(rows.nth(1)).toContainText('Pick 2');
+  const grip = list.getByRole('button', { name: 'Move Emberkit', exact: true });
+  await grip.press('ArrowUp');
+  await expect(grip).toBeFocused();
+  await expect(rows.first()).toContainText('Pick 1');
+  await expect(rows.first().getByRole('img', { name: 'Taken' })).toBeVisible();
+  await list.getByRole('button', { name: 'Remove Emberkit' }).click();
+  const next = list.getByRole('button', { name: 'Remove Mossfin' });
+  await expect(next).toBeFocused();
+  await next.press('Space');
+  await list.getByRole('button', { name: 'Remove Voltwing' }).press('Space');
+  await expect(page.getByText('Your shortlist is empty.')).toBeFocused();
+  await page.getByRole('button', { name: 'Reset all examples' }).click();
+  await expect(rows).toHaveCount(3);
+});
+
+test('test bench reveals an invalid field and preserves corrections in a closed accordion', async ({ page }) => {
+  await page.goto(`${url}#test-bench`);
+  const form = page.getByRole('form', { name: 'Draft room setup' });
+  const section = form.getByRole('button', { name: /^Room host/ });
+  const save = form.getByRole('button', { name: 'Save setup' });
+  await expect(section).toHaveAttribute('aria-expanded', 'false');
+  await save.press('Enter');
+  const field = form.getByRole('textbox', { name: 'Trainer name' });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAccessibleDescription('Enter a trainer name.');
+  await field.fill('Morgan');
+  await expect(form.getByRole('alert')).toHaveCount(0);
+  await section.press('Space');
+  await expect(section).toHaveAccessibleName('Room host: Morgan');
+  await save.press('Enter');
+  await expect(form.getByRole('status')).toHaveText('Draft room setup saved.');
+  await expect(section).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('test bench resets repeated commands and rolls back a focused Select after a failed load', async ({ page }) => {
+  await page.goto(`${url}#test-bench`);
+  const study = page.getByRole('region', { name: 'Select', exact: true });
+  const card = study.getByRole('combobox', { name: 'Add card' });
+  await card.focus();
+  for (const count of [1, 2]) {
+    await card.selectOption('strike');
+    await expect(card).toHaveValue('');
+    await expect(study.getByRole('status', { name: 'Deck' })).toContainText(`Strike × ${count}`);
+  }
+  const game = study.getByRole('combobox', { name: 'Game history' });
+  await game.focus();
+  await game.selectOption('2');
+  await game.selectOption('3');
+  await expect(study.getByRole('alert')).toContainText('Game 3 is unavailable');
+  await expect(game).toBeFocused();
+  await expect(game).toHaveValue('2');
+  await expect(study.getByRole('status', { name: 'Loaded game' })).toContainText('Game 2');
+  await game.evaluate((select: HTMLSelectElement) => select.add(new Option('Game 4', '4')));
+  await expect(game).toHaveValue('2');
+  await game.selectOption('1');
+  await expect(study.getByRole('alert')).toHaveCount(0);
+  await expect(game).toHaveValue('1');
+});
+
+test('test bench keeps Dropdown controls clickable over the sticky comparison bar', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${url}#test-bench`);
+  const decks = page.getByRole('region', { name: 'Deck comparison' });
+  await decks.scrollIntoViewIfNeeded();
+  await decks.evaluate(el => el.scrollTop = 80);
+  const filters = decks.getByRole('button', { name: 'Filters' });
+  await filters.click();
+  const choice = decks.getByRole('checkbox', { name: '20+ games' });
+  const bar = (await decks.getByRole('status').boundingBox())!;
+  const box = (await choice.boundingBox())!;
+  expect(box.y + box.height / 2).toBeGreaterThan(bar.y);
+  expect(box.y + box.height / 2).toBeLessThan(bar.y + bar.height);
+  await choice.check();
+  await expect(decks.getByRole('status')).toContainText('1 pick');
+  await page.keyboard.press('Escape');
+  await expect(filters).toBeFocused();
+  await expect(filters).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('Dropdown playground stages multiple filters and discards unapplied changes', async ({ page }) => {

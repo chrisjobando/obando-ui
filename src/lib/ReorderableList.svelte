@@ -1,22 +1,28 @@
 <script lang="ts" generics="Item extends { id: string | number; label: string }">
-  import { tick } from 'svelte';
+  import { tick, type Snippet } from 'svelte';
   import { flip } from 'svelte/animate';
   import { prefersReducedMotion } from 'svelte/motion';
   import { reorderMotion } from './reorder.js';
 
-  let { label, items = $bindable() }: { label: string; items: Item[] } = $props();
+  let { label, items = $bindable(), itemContent }: {
+    label: string;
+    items: Item[];
+    itemContent?: Snippet<[Item, number]>;
+  } = $props();
   const uid = $props.id();
   let list: HTMLOListElement;
   let status = $state('');
-  let reordering = $state(false);
+  let suppressFlip = false;
 
   function refinedFlip(node: Element, bounds: Parameters<typeof flip>[1]) {
-    if (reordering || prefersReducedMotion.current) return { duration: 0 };
+    if (suppressFlip || prefersReducedMotion.current) return { duration: 0 };
     const rate = Number(getComputedStyle(node).getPropertyValue('--ob-momentum'));
     return rate > 0 ? flip(node, bounds, { duration: 180 * rate }) : { duration: 0 };
   }
 
   async function moveItem(from: number, to: number) {
+    // Pointer capture ends synchronously, even when the drop still suppresses FLIP.
+    if (list.hasAttribute('data-dragging')) return;
     if (from === to || from < 0 || from >= items.length || to < 0 || to >= items.length) return;
 
     const focused = list.querySelector<HTMLButtonElement>('button:focus');
@@ -37,13 +43,13 @@
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();
-    if (!reordering) void moveItem(index, index + (event.key === 'ArrowUp' ? -1 : 1));
+    void moveItem(index, index + (event.key === 'ArrowUp' ? -1 : 1));
   }
 </script>
 
 <span id={uid} hidden>Use the up and down arrow keys to move this item.</span>
 <ol class="ob-order" aria-label={label} {@attach node => { list = node; }}
-  use:reorderMotion={{ enabled: true, slow: false, move: moveItem, dragging: (active: boolean) => { reordering = active; } }}>
+  use:reorderMotion={{ enabled: true, slow: false, move: moveItem, dragging: (active: boolean) => { suppressFlip = active; } }}>
   {#each items as item, i (item.id)}
     <li animate:refinedFlip>
       <button type="button" class="ob-grip" aria-label="Move {item.label}" aria-describedby={uid}
@@ -54,7 +60,11 @@
           <circle cx="6" cy="14" r="1.5" /><circle cx="12" cy="14" r="1.5" />
         </svg>
       </button>
-      <span>{item.label}</span>
+      {#if itemContent}
+        <div class="ob-order-content">{@render itemContent(item, i)}</div>
+      {:else}
+        <span>{item.label}</span>
+      {/if}
       <button type="button" aria-label="Move {item.label} up" aria-disabled={i === 0}
         onclick={() => moveItem(i, i - 1)}>↑</button>
       <button type="button" aria-label="Move {item.label} down" aria-disabled={i === items.length - 1}

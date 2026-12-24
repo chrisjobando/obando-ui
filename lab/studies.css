@@ -58,6 +58,14 @@
   .lab-header-actions { justify-content: flex-end; }
 }
 .lab-nav.ob-tabs { width: 30rem; max-width: 100%; }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .lab-nav.ob-tabs {
+    --ob-lean: var(--ob-pull-x, 0px);
+    transition: --ob-lean 110ms ease-out;
+  }
+  .lab-nav.ob-tabs::before { translate: var(--ob-lean) 0; }
+  .lab-nav.ob-tabs:dir(rtl)::before { translate: calc(-1 * var(--ob-lean)) 0; }
+}
 .lab-nav a, .lab-nav select.lab-more {
   min-width: 0;
   min-height: 44px;
