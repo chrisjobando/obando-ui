@@ -14,32 +14,44 @@ async function showControl(page: Page, name: string) {
   return control;
 }
 
-async function showEarlier(page: Page) {
-  await page.getByRole('switch', { name: 'Earlier explorations' }).check();
-}
-
-test('streamlined comparisons retain active older options without exposing the whole archive', async ({ page }) => {
+test('both previews and the interaction studio use one set of controls', async ({ page }) => {
   await page.goto(url);
-  const a = page.getByLabel('Interaction A', { exact: true });
-  const b = page.getByLabel('Interaction B', { exact: true });
-  await expect(a).toHaveValue('refined');
-  await expect(b).toHaveValue('subtle');
-  await expect(a.locator('option')).toHaveText(['Refined Hybrid', 'Subtle tactile', 'Hybrid']);
+  await expect(page.getByRole('switch', { name: 'Earlier explorations' })).toHaveCount(0);
+  await expect(page.getByLabel(/^Interaction [AB]$/)).toHaveCount(0);
   await expect(page.getByLabel('Saved baseline')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Compare interactions' })).toHaveCount(0);
-  await showEarlier(page);
-  await b.selectOption('keycap');
-  await page.getByRole('switch', { name: 'Earlier explorations' }).uncheck();
-  await expect(b).toHaveValue('keycap');
-  await expect(a.locator('option')).toHaveCount(3);
-  await expect(b.locator('option')).toHaveCount(4);
-  await b.selectOption('hybrid');
-  await expect(b.locator('option')).toHaveCount(3);
+  await page.getByLabel('Scene', { exact: true }).selectOption('draft');
+  await expect(page.getByRole('button', { name: 'Shortlist', exact: true })).toHaveCount(2);
   await page.getByRole('combobox', { name: 'More studios' }).selectOption('#interactions');
-  await expect(page.getByRole('region', { name: 'Mechanical' })).toBeHidden();
-  await expect(page.locator('.studio-column:visible')).toHaveCount(3);
-  await showEarlier(page);
-  await expect(page.getByRole('region', { name: 'Mechanical' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Apply preset' })).toHaveCount(1);
+  await expect(page.getByRole('switch', { name: 'Earlier explorations' })).toHaveCount(0);
+});
+
+test('saved v4 comparisons and favorites retain appearance without restoring retired interactions', async ({ page }) => {
+  const config = {
+    background: 'open', surfaceDots: 1, accent: 'blue', speed: 30,
+    secondary: 'text', density: 'compact', motion: 'deep', interaction: 'subtle'
+  };
+  const saved = JSON.stringify({
+    version: 4, scene: 'updates', theme: 'dark',
+    configs: { A: config, B: { ...config, interaction: 'hybrid', speed: 40 } },
+    favorites: [{ id: 'old', name: 'Ocean', scene: 'updates', theme: 'light', config: { ...config, interaction: 'ring' } }]
+  });
+  await page.goto(url);
+  await page.evaluate(([key, data]) => localStorage.setItem(key, data), [STORAGE_KEY, saved]);
+  await page.reload();
+  await expect(page.getByLabel('Grid speed B')).toHaveValue('40');
+  await expect(page.getByRole('banner').getByLabel('Dark mode')).toBeChecked();
+  await expect(page.locator('.lab-comparison .study-indicator')).toHaveCount(2);
+  expect(await page.evaluate(key => localStorage.getItem(key), STORAGE_KEY)).toBe(saved);
+  await page.getByRole('button', { name: 'Load Ocean into B' }).click();
+  await expect(page.getByLabel('Grid speed B')).toHaveValue('30');
+  await expect(page.getByRole('banner').getByLabel('Dark mode')).not.toBeChecked();
+  await page.reload();
+  await expect(await showControl(page, 'Accent B')).toHaveValue('blue');
+  await expect(page.getByRole('button', { name: 'Load Ocean into A' })).toBeVisible();
+  await expect(page.locator('.lab-comparison .study-indicator')).toHaveCount(2);
+  expect(await page.evaluate(key => localStorage.getItem(key), STORAGE_KEY)).not.toContain('"interaction"');
 });
 
 test('all sample workflows render offline in both comparisons', async ({ page }) => {
@@ -512,7 +524,7 @@ test('featured links and More work offline on narrow screens without replacing a
   expect(errors).toEqual([]);
 });
 
-test('studio compares independent presets without losing the style lab session', async ({ page }) => {
+test('studio preserves edits across preset tabs without losing the style lab session', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto(url);
   const a = page.getByRole('region', { name: 'Exploration A' });
@@ -521,48 +533,46 @@ test('studio compares independent presets without losing the style lab session',
   await more.selectOption('#interactions');
   await expect(more).toHaveAttribute('aria-current', 'page');
   await expect(more).toHaveValue('#interactions');
-  await showEarlier(page);
-  const mechanical = page.getByRole('region', { name: 'Mechanical' });
-  const hybrid = page.getByRole('region', { name: 'Hybrid', exact: true });
-  await mechanical.getByRole('tab', { name: 'Focus' }).press('ArrowRight');
-  const tab = mechanical.getByRole('tab', { name: 'Break' });
+  const controls = page.getByRole('region', { name: 'Interactive controls' });
+  await controls.getByRole('tab', { name: 'Focus' }).press('ArrowRight');
+  const tab = controls.getByRole('tab', { name: 'Break' });
   await expect(tab).toBeFocused();
-  await expect(mechanical.locator('.study-indicator')).toHaveCSS('box-shadow', /inset/);
-  await mechanical.getByLabel('Preset name').fill('  ');
-  await mechanical.getByRole('button', { name: 'Apply preset' }).click();
-  await expect(mechanical.getByRole('alert')).toBeVisible();
-  await mechanical.getByLabel('Preset name').fill('Afternoon');
-  await mechanical.getByLabel('Sound').selectOption('Chimes');
-  await mechanical.getByRole('slider').press('End');
-  await mechanical.getByRole('checkbox', { name: 'Reminders' }).check();
-  await mechanical.getByRole('radio', { name: 'Quick' }).check();
-  await mechanical.getByRole('switch').press('Space');
-  await mechanical.getByRole('button', { name: 'Keep notes' }).click();
-  const pin = mechanical.getByRole('button', { name: 'Pin preset' });
+  await expect(controls.locator('.study-indicator')).toHaveCSS('box-shadow', /inset/);
+  await controls.getByLabel('Preset name').fill('  ');
+  await controls.getByRole('button', { name: 'Apply preset' }).click();
+  await expect(controls.getByRole('alert')).toBeVisible();
+  await controls.getByLabel('Preset name').fill('Afternoon');
+  await controls.getByLabel('Sound').selectOption('Chimes');
+  await controls.getByRole('slider').press('End');
+  await controls.getByRole('checkbox', { name: 'Reminders' }).check();
+  await controls.getByRole('radio', { name: 'Quick' }).check();
+  await controls.getByRole('switch').press('Space');
+  await controls.getByRole('button', { name: 'Keep notes' }).click();
+  const pin = controls.getByRole('button', { name: 'Pin preset' });
   await pin.click();
   await expect(pin).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => pin.evaluate(el => getComputedStyle(el, '::after').boxShadow)).toContain('inset');
-  await mechanical.getByRole('button', { name: 'Apply preset' }).click();
-  await expect(mechanical.locator('.study-status')).toContainText('Afternoon · Chimes at 100%');
+  await controls.getByRole('button', { name: 'Apply preset' }).click();
+  await expect(controls.locator('.study-status')).toContainText('Afternoon · Chimes at 100%');
   await tab.press('Home');
-  await expect(mechanical.getByLabel('Preset name')).toHaveValue('Focus');
+  await expect(controls.getByLabel('Preset name')).toHaveValue('Focus');
   await tab.click();
-  await expect(mechanical.getByLabel('Preset name')).toHaveValue('Afternoon');
-  await expect(mechanical.getByRole('radio', { name: 'Quick' })).toBeChecked();
-  await expect(mechanical.getByRole('button', { name: 'Keep notes' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(hybrid.getByRole('radio', { name: 'Steady' })).toBeChecked();
-  await expect(hybrid.getByRole('slider')).toHaveValue('45');
+  await expect(controls.getByLabel('Preset name')).toHaveValue('Afternoon');
+  await expect(controls.getByRole('radio', { name: 'Quick' })).toBeChecked();
+  await expect(controls.getByRole('button', { name: 'Keep notes' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('combobox', { name: 'Accent', exact: true }).selectOption('amber');
   await page.getByRole('button', { name: 'Reset controls' }).click();
-  await expect(page.locator('.studio-column[data-accent="amber"]')).toHaveCount(4);
-  await expect(mechanical.getByRole('tab', { name: 'Focus' })).toHaveAttribute('aria-selected', 'true');
+  await expect(controls).toHaveAttribute('data-accent', 'amber');
+  await expect(controls.getByRole('radio', { name: 'Steady' })).toBeChecked();
+  await expect(controls.getByRole('slider')).toHaveValue('45');
+  await expect(controls.getByRole('tab', { name: 'Focus' })).toHaveAttribute('aria-selected', 'true');
   await page.goBack();
   await expect(a.getByLabel('Search cards')).toHaveValue('Justice');
 });
 
 test('preset indicators follow rapid selection, resize and reduced motion without losing edits', async ({ page }) => {
   await page.goto(`${url}#interactions`);
-  const column = page.getByRole('region', { name: 'Refined Hybrid', exact: true });
+  const column = page.getByRole('region', { name: 'Interactive controls', exact: true });
   const tabs = column.getByRole('tablist');
   const indicator = tabs.locator('.study-indicator');
   const style = page.getByLabel('Tab style', { exact: true });
@@ -597,14 +607,14 @@ test('preset indicators follow rapid selection, resize and reduced motion withou
   expect(await alignment()).toBeLessThan(1);
 });
 
-test('Refined Hybrid uses the same crisp field press in Reference and Interaction studio', async ({ page }) => {
+test('Obando UI uses the same crisp field press in Reference and Interaction studio', async ({ page }) => {
   for (const [hash, field, menu] of [
     ['reference', 'Series title', 'Read next'],
     ['interactions', 'Preset name', 'Sound']
   ]) {
     await page.goto(`${url}#${hash}`);
     if (hash === 'reference') await page.getByRole('tab', { name: 'Forms' }).click();
-    const sample = hash === 'reference' ? page.getByRole('main') : page.getByRole('region', { name: 'Refined Hybrid' });
+    const sample = hash === 'reference' ? page.getByRole('main') : page.getByRole('region', { name: 'Interactive controls' });
     const input = sample.getByLabel(field);
     const select = sample.getByLabel(menu);
     const position = await input.boundingBox();
@@ -679,7 +689,7 @@ test('caret reveal follows the last character without blinking or changing the i
 test('studio keeps full accent selections, stationary inputs and a responsive dropdown face', async ({ page }) => {
   await page.goto(`${url}#interactions`);
   await page.getByRole('banner').getByLabel('Dark mode').check();
-  const column = page.getByRole('region', { name: 'Hybrid', exact: true });
+  const column = page.getByRole('region', { name: 'Interactive controls', exact: true });
   const primary = column.getByRole('button', { name: 'Apply preset' });
   const input = column.getByLabel('Preset name');
   const select = column.getByLabel('Sound');
@@ -727,45 +737,34 @@ test('studio keeps full accent selections, stationary inputs and a responsive dr
   await expect.poll(faceX).toBe(0);
 });
 
-test('studio directions have distinct button depth and retain pressed cues under reduced motion', async ({ page }) => {
+test('studio retains pressed cues under reduced motion on mobile', async ({ page }) => {
   await page.goto(`${url}#interactions`);
-  await showEarlier(page);
-  const depths = [];
-  for (const name of ['Mechanical', 'Subtle tactile', 'Hybrid', 'Refined Hybrid']) {
-    const column = page.getByRole('region', { name, exact: true });
-    const button = column.getByRole('button', { name: 'Apply preset' });
-    depths.push(await button.evaluate(el => getComputedStyle(el, '::after').boxShadow));
-  }
-  expect(new Set(depths).size).toBe(4);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.getByRole('banner').getByLabel('Dark mode').press('Space');
-  await expect(page.locator('.studio-column[data-theme="dark"]')).toHaveCount(4);
-  const subtle = page.getByRole('region', { name: 'Subtle tactile' });
-  const pin = subtle.getByRole('button', { name: 'Pin preset' });
+  const controls = page.getByRole('region', { name: 'Interactive controls' });
+  await expect(controls).toHaveAttribute('data-theme', 'dark');
+  const pin = controls.getByRole('button', { name: 'Pin preset' });
   await pin.hover();
   expect(await pin.evaluate(el => getComputedStyle(el, '::after').translate)).toBe('0px');
   await pin.click();
   await expect(pin).toHaveAttribute('aria-pressed', 'true');
-  await subtle.getByRole('button', { name: 'Reset', exact: true }).click();
+  await controls.getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(pin).toHaveAttribute('aria-pressed', 'false');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('Refined Hybrid applies to B without replacing the current scene, edits or comparison', async ({ page }) => {
+test('copying appearance settings keeps the current scene, edits and keyboard controls', async ({ page }) => {
   await page.goto(url);
-  await showEarlier(page);
-  await page.getByLabel('Interaction A', { exact: true }).selectOption('original');
   await page.getByRole('banner').getByLabel('Dark mode').check();
   await page.getByLabel('Scene', { exact: true }).selectOption('components');
   const b = page.getByRole('region', { name: 'Exploration B' });
   const field = b.getByLabel('Session name');
   await field.fill('Working copy');
-  await page.getByRole('button', { name: 'Apply Refined Hybrid to B' }).click();
+  await page.getByLabel('Grid speed A').press('ArrowRight');
+  await page.getByRole('button', { name: 'Copy A to B' }).click();
   await expect(field).toHaveValue('Working copy');
-  await expect(page.getByLabel('Interaction A', { exact: true })).toHaveValue('original');
-  await expect(page.getByLabel('Interaction B', { exact: true })).toHaveValue('refined');
-  await expect(page.getByLabel('Grid speed B', { exact: true })).toHaveValue('25');
+  await expect(page.getByLabel('Grid speed B', { exact: true })).toHaveValue('26');
   await expect(b.locator('.lab-preview')).toHaveAttribute('data-theme', 'dark');
   await field.click();
   await expect(field).toHaveCSS('outline-style', 'none');
@@ -784,13 +783,10 @@ test('Refined Hybrid applies to B without replacing the current scene, edits or 
   })).toBeLessThan(1);
   await page.reload();
   await expect(views.locator('.study-indicator')).toBeVisible();
-  await page.getByLabel('Interaction B', { exact: true }).selectOption('subtle');
-  await expect(views.locator('.study-indicator')).toHaveCount(0);
 });
 
 test('named favorites persist, restore either side, and can be removed', async ({ page }) => {
   await page.goto(url);
-  await showEarlier(page);
   const darkMode = page.getByRole('banner').getByLabel('Dark mode');
   await darkMode.press('Space');
   await expect(page.locator('.lab')).toHaveAttribute('data-theme', 'dark');
@@ -803,7 +799,6 @@ test('named favorites persist, restore either side, and can be removed', async (
   await (await showControl(page, 'Secondary buttons A')).selectOption('text');
   await (await showControl(page, 'Density A')).selectOption('compact');
   await (await showControl(page, 'Motion A')).selectOption('deep');
-  await page.getByLabel('Interaction A', { exact: true }).selectOption('tint');
   await page.getByLabel('Grid speed A', { exact: true }).press('ArrowRight');
   await (await showControl(page, 'Favorite name A')).fill('Quiet blue');
   await page.getByRole('button', { name: 'Save favorite A', exact: true }).click();
@@ -828,7 +823,6 @@ test('named favorites persist, restore either side, and can be removed', async (
     await expect(await showControl(page, label)).toHaveValue(value);
   }
   await expect(await showControl(page, 'Motion B')).toHaveValue('deep');
-  await expect(page.getByLabel('Interaction B', { exact: true })).toHaveValue('tint');
   await page.getByRole('button', { name: 'Remove favorite Quiet blue', exact: true }).click();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Load Quiet blue into B', exact: true })).toHaveCount(0);
@@ -848,10 +842,9 @@ test('every scene remains usable on a narrow viewport', async ({ page }) => {
   await page.screenshot({ path: test.info().outputPath('mobile-comparison.png'), fullPage: true });
 });
 
-test('Refined Hybrid keeps add keys tactile and species selection separate from drafting', async ({ page }) => {
+test('Obando UI keeps add keys tactile and species selection separate from drafting', async ({ page }) => {
   await page.setViewportSize({ width: 1500, height: 960 });
   await page.goto(url);
-  await page.getByRole('button', { name: 'Apply Refined Hybrid to B' }).click();
   const b = page.getByRole('region', { name: 'Scrollable preview B' });
   const add = b.getByRole('button', { name: 'Add For Justice!' });
   const depth = () => add.evaluate(el => getComputedStyle(el, '::after').boxShadow);
@@ -899,9 +892,8 @@ test('Refined Hybrid keeps add keys tactile and species selection separate from 
   await expect(b.locator('.lab-stat-track > span').last()).toHaveCSS('transition-duration', '0s');
 });
 
-test('Refined Hybrid distinguishes selected series, checked updates and momentary menu presses', async ({ page }) => {
+test('Obando UI distinguishes selected series, checked updates and momentary menu presses', async ({ page }) => {
   await page.goto(url);
-  await page.getByRole('button', { name: 'Apply Refined Hybrid to B' }).click();
   const scene = page.getByLabel('Scene', { exact: true });
   const b = page.getByRole('region', { name: 'Scrollable preview B' });
   await scene.selectOption('comics');
@@ -1153,7 +1145,6 @@ test('previous scroll comparisons and mouse favorites migrate to the new motion 
   await expect(page.locator('.lab-preview[data-theme="light"]')).toHaveCount(2);
   await expect(page.getByLabel('Motion A', { exact: true })).toHaveValue('deep');
   await expect(page.getByLabel('Motion B', { exact: true })).toHaveValue('natural');
-  await expect(page.getByLabel('Interaction B', { exact: true })).toHaveValue('ring');
   await expect(page.locator('option[value="pointer"]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Load Legacy into A' }).click();
   await expect(page.getByLabel('Motion A', { exact: true })).toHaveValue('natural');
@@ -1215,96 +1206,16 @@ test('v3 foreground feedback favorites can pair with parallax without changing t
   await page.goto(url);
   await page.getByLabel('Saved baseline', { exact: true }).selectOption('legacy');
   await page.getByRole('button', { name: 'Compare from baseline' }).click();
-  const interaction = page.getByLabel('Interaction B', { exact: true });
-  await expect(interaction).toHaveValue('ring');
   await expect(page.getByLabel('Grid speed B', { exact: true })).toHaveValue('25');
-  await interaction.selectOption('subtle');
+  await (await showControl(page, 'Accent B')).selectOption('green');
   await page.getByRole('button', { name: 'Load Amber into B' }).click();
-  await expect(interaction).toHaveValue('ring');
+  await expect(page.getByLabel('Accent B', { exact: true })).toHaveValue('amber');
   await expect(page.getByLabel('Motion B', { exact: true })).toHaveValue('natural');
-});
-
-test('compare interactions isolates hover and press without moving labels or losing sample state', async ({ page }) => {
-  await page.goto(url);
-  await showEarlier(page);
-  await page.getByLabel('Scene', { exact: true }).selectOption('components');
-  const b = page.getByRole('region', { name: 'Scrollable preview B' });
-  const name = b.getByLabel('Session name');
-  await name.fill('Independent B');
-  await page.getByLabel('Motion A', { exact: true }).selectOption('deep');
-  await page.getByLabel('Grid speed A', { exact: true }).press('ArrowRight');
-  await page.getByRole('button', { name: 'Compare interactions', exact: true }).click();
-  await expect(name).toHaveValue('Independent B');
-  await expect(page.getByLabel('Grid speed B', { exact: true })).toHaveValue('26');
-  await expect(page.getByLabel('Interaction A', { exact: true })).toHaveValue('original');
-  const interaction = page.getByLabel('Interaction B', { exact: true });
-  await expect(interaction).toHaveValue('soft');
-  const trigger = b.getByRole('button', { name: 'Session actions' });
-  for (const mode of ['soft', 'tint', 'ring']) {
-    await interaction.selectOption(mode);
-    await interaction.focus();
-    await trigger.hover();
-    if (mode === 'tint') await expect(trigger).toHaveCSS('box-shadow', 'none');
-    else await expect(trigger).not.toHaveCSS('box-shadow', 'none');
-    await expect(trigger).not.toHaveCSS('background-image', 'none');
-    const hover = await trigger.evaluate(e => getComputedStyle(e).backgroundImage);
-    await page.mouse.down();
-    await expect(trigger).toHaveCSS('box-shadow', 'none');
-    await expect(trigger).not.toHaveCSS('background-image', hover);
-    await expect(trigger.locator(':scope > span').first()).toHaveCSS('translate', 'none');
-    await page.mouse.up();
-    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    await expect(trigger.locator(':scope > span').first()).toHaveCSS('translate', 'none');
-    await page.keyboard.press('Escape');
-    await expect(trigger).toBeFocused();
-  }
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  const row = b.getByRole('button', { name: /Keep the shared checklist/ });
-  await row.press('Space');
-  await expect(row).toHaveAttribute('aria-pressed', 'false');
-  await row.press('Space');
-  await expect(row).toHaveAttribute('aria-pressed', 'true');
-  await expect(row.locator('.ob-row-content')).toHaveCSS('translate', 'none');
-  await expect(row).toHaveCSS('outline-style', 'solid');
-});
-
-test('accent shadows flatten or compress without moving the label or raising text actions', async ({ page }) => {
-  await page.goto(url);
-  await showEarlier(page);
-  await page.getByLabel('Scene', { exact: true }).selectOption('components');
-  const interaction = page.getByLabel('Interaction B', { exact: true });
-  const b = page.getByRole('region', { name: 'Scrollable preview B' });
-  const primary = b.getByRole('button', { name: 'Review changes' });
-  const secondary = b.getByRole('button', { name: 'View details' });
-  const accent = await showControl(page, 'Accent B');
-  for (const [mode, offset] of [['offset', '2px 2px'], ['edge', '0px 3px'], ['keycap', '0px 4px']]) {
-    await interaction.selectOption(mode);
-    await interaction.focus();
-    await secondary.hover();
-    await expect(secondary).toHaveCSS('box-shadow', 'none');
-    await expect(primary).toHaveCSS('box-shadow', mode === 'keycap' ? /0px 2px 0px 0px$/ : 'none');
-    await primary.hover();
-    await expect(primary).toHaveCSS('box-shadow', new RegExp(`${offset} 0px 0px$`));
-    await page.mouse.down();
-    await expect(primary).toHaveCSS('box-shadow', mode === 'keycap' ? /0px 1px 0px 0px$/ : 'none');
-    await expect(primary.locator(':scope > span').first()).toHaveCSS('translate', 'none');
-    await page.mouse.up();
-    await page.getByRole('dialog').press('Escape');
-  }
-  await interaction.focus();
-  await page.mouse.move(0, 0);
-  await expect(primary).toHaveCSS('box-shadow', /0px 2px 0px 0px$/);
-  const violet = await primary.evaluate(el => getComputedStyle(el).boxShadow);
-  await accent.selectOption('green');
-  await expect(primary).not.toHaveCSS('box-shadow', violet);
 });
 
 test('magnetic face follows the pointer while its hit target stays put and the open menu stays down', async ({ page }) => {
   await page.goto(url);
-  await showEarlier(page);
   await page.getByLabel('Scene', { exact: true }).selectOption('components');
-  const mode = page.getByLabel('Interaction B', { exact: true });
-  await mode.selectOption('magnetic');
   const b = page.getByRole('region', { name: 'Scrollable preview B' });
   const button = b.getByRole('button', { name: 'Session actions' });
   const faceX = () => button.evaluate(el => parseFloat(getComputedStyle(el, '::after').translate));
@@ -1335,9 +1246,7 @@ test('magnetic face follows the pointer while its hit target stays put and the o
 
 test('magnetic controls remain recessed only while open, checked or selected', async ({ page }) => {
   await page.goto(url);
-  await showEarlier(page);
   await page.getByLabel('Scene', { exact: true }).selectOption('components');
-  await page.getByLabel('Interaction B', { exact: true }).selectOption('magnetic');
   const b = page.getByRole('region', { name: 'Scrollable preview B' });
   const select = b.getByLabel('Session template');
   await select.click();
@@ -1358,36 +1267,9 @@ test('magnetic controls remain recessed only while open, checked or selected', a
   await expect(row).not.toHaveCSS('box-shadow', /inset/);
 });
 
-test('mixed feedback reserves the hover shadow for the primary action', async ({ page }) => {
-  await page.goto(url);
-  await showEarlier(page);
-  await page.getByLabel('Scene', { exact: true }).selectOption('components');
-  await page.getByLabel('Interaction B', { exact: true }).selectOption('mixed');
-  const b = page.getByRole('region', { name: 'Scrollable preview B' });
-  const primary = b.getByRole('button', { name: 'Review changes' });
-  const secondary = b.getByRole('button', { name: 'View details' });
-  await primary.hover();
-  await expect(primary).not.toHaveCSS('box-shadow', 'none');
-  await page.mouse.down();
-  await expect(primary).toHaveCSS('box-shadow', 'none');
-  await expect(primary.locator(':scope > span').first()).toHaveCSS('translate', 'none');
-  await page.mouse.up();
-  await page.keyboard.press('Escape');
-  for (const treatment of ['text', 'outlined']) {
-    await (await showControl(page, 'Secondary buttons B')).selectOption(treatment);
-    await page.mouse.move(0, 0);
-    const rest = await secondary.evaluate(e => getComputedStyle(e).background);
-    await secondary.hover();
-    await expect(secondary).toHaveCSS('box-shadow', 'none');
-    await expect(secondary).not.toHaveCSS('background', rest);
-    await expect(secondary).toHaveCSS('text-decoration-line', 'none');
-  }
-});
-
 test('illumination and foreground feedback stay local to the pointer and controls', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1100 });
   await page.goto(url);
-  await showEarlier(page);
   const b = page.getByRole('region', { name: 'Exploration B', exact: true });
   const viewport = b.locator('.lab-viewport');
   const background = b.locator('.lab-background');
@@ -1407,33 +1289,21 @@ test('illumination and foreground feedback stay local to the pointer and control
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
   expect(await background.evaluate(element => element.style.getPropertyValue('--lab-illumination'))).toBe('');
 
-  const interaction = page.getByLabel('Interaction B', { exact: true });
-  await interaction.selectOption('ring');
   await page.getByLabel('Scene', { exact: true }).selectOption('updates');
   const review = b.getByRole('button', { name: 'Review selected', exact: true });
   await review.hover();
-  await expect.poll(() => review.evaluate(element => getComputedStyle(element).boxShadow)).toContain('3px');
-  const feedback = await review.evaluate(element => ({
-    shadow: getComputedStyle(element).boxShadow,
-    border: getComputedStyle(element).borderColor
-  }));
-  expect(feedback.shadow).toContain('3px');
-  await interaction.selectOption('original');
-  await review.hover();
-  await expect.poll(() => review.evaluate(element => getComputedStyle(element).boxShadow)).not.toBe(feedback.shadow);
-  await expect.poll(() => review.evaluate(element => getComputedStyle(element).borderColor)).not.toBe(feedback.border);
-  await interaction.selectOption('ring');
+  await expect.poll(() => review.evaluate(element => getComputedStyle(element, '::after').boxShadow)).not.toBe('none');
   await expect(page.getByLabel('Motion B', { exact: true })).toHaveValue('illuminate');
   await page.getByLabel('Scene', { exact: true }).selectOption('deck');
   const field = b.getByLabel('Search cards', { exact: true });
   await field.hover();
-  await expect.poll(() => field.evaluate(element => getComputedStyle(element).boxShadow)).toContain('3px');
+  await expect(field).toHaveCSS('box-shadow', /inset/);
   await page.mouse.move(0, 0);
   await field.focus();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Shift+Tab');
   await expect(field).toBeFocused();
-  await expect.poll(() => field.evaluate(element => getComputedStyle(element).boxShadow)).toContain('5px');
+  await expect(field).toHaveCSS('outline-style', 'solid');
   await viewport.evaluate(element => { element.scrollTop = 0; });
   await viewport.focus();
   await page.keyboard.press('PageDown');
@@ -1570,11 +1440,11 @@ test('reference busy preview confirms completion without changing the bookmark',
   await expect(page.getByRole('button', { name: 'Add bookmark' })).toBeEnabled();
 });
 
-test('Refined Hybrid releases 2px button presses and keeps lighter checked insets', async ({ page }) => {
+test('Obando UI releases 2px button presses and keeps lighter checked insets', async ({ page }) => {
   for (const hash of ['reference', 'interactions']) {
     await page.goto(`${url}#${hash}`);
     const reference = hash === 'reference';
-    const sample = reference ? page.getByRole('main') : page.getByRole('region', { name: 'Refined Hybrid' });
+    const sample = reference ? page.getByRole('main') : page.getByRole('region', { name: 'Interactive controls' });
     const button = sample.getByRole('button', { name: reference ? /bookmark/i : 'Apply preset' });
     const depth = () => button.evaluate(el => getComputedStyle(el, '::after').boxShadow);
     await button.hover();
@@ -1668,7 +1538,7 @@ test('reference exercises all twelve components and preserves edits between cate
   await expect(title).toHaveValue('The Last Orbit');
 });
 
-test('Refined Hybrid keeps Layered depth, dither and keyboard overlays scoped in both themes', async ({ page }) => {
+test('Obando UI keeps Layered depth, dither and keyboard overlays scoped in both themes', async ({ page }) => {
   await page.goto(`${url}#reference`);
   const region = page.getByRole('main').locator('.ob-refined');
   const surface = region.getByRole('region', { name: 'Button', exact: true });

@@ -104,7 +104,7 @@
   <header class="studio-toolbar">
     <div>
       <h2>Component reference</h2>
-      <p>Refined Hybrid · Try 12 controls and see FeedbackCaption in the bookmark button.</p>
+      <p>Try 12 controls and see FeedbackCaption in the bookmark button.</p>
     </div>
     <Button variant="secondary" onclick={resetExamples}>Reset examples</Button>
   </header>

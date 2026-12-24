@@ -1,6 +1,6 @@
 # Contributing to Obando UI
 
-For a bug, [open an issue](https://github.com/chrisjobando/obando-ui/issues/new/choose) with the smallest example that reproduces it. A link to the affected page in the [guide](https://chrisjobando.github.io/obando-ui/) is often enough. For a new component or a breaking change, describe the use case in an issue before implementing it.
+For a bug, [open an issue](https://github.com/chrisjobando/obando-ui/issues/new/choose) with the smallest example that reproduces it. A link to the affected page in the [guide](https://ui.chrisobando.dev/) is often enough. For a new component or a breaking change, describe the use case in an issue before implementing it.
 
 ## Make a change
 

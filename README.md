@@ -1,12 +1,12 @@
 # Obando UI
 
-Standalone CSS and 13 optional, typed Svelte 5 components for forms, actions, overlays and feedback. The stylesheet includes light and dark themes, responsive layouts and two locally hosted fonts. You don't need SvelteKit, Tailwind or a theme provider.
+Obando UI is the component library for the **Obando Design System**. It includes standalone CSS and 13 optional, typed Svelte 5 components for forms, actions, overlays and feedback. The stylesheet supports light and dark modes, responsive layouts and two locally hosted fonts. You don't need SvelteKit, Tailwind or a theme provider.
 
-**[Open the interactive guide](https://chrisjobando.github.io/obando-ui/)** · [Companion app: project-starter](https://github.com/chrisjobando/project-starter) · [Contributing](CONTRIBUTING.md)
+**[Open the interactive guide](https://ui.chrisobando.dev/)** · [Companion app: project-starter](https://github.com/chrisjobando/project-starter) · [Contributing](CONTRIBUTING.md)
 
-[![Obando UI in dark mode: the Button example after one click, with keyboard guidance and the Svelte source.](docs/guide.png)](https://chrisjobando.github.io/obando-ui/#Button)
+[![Obando UI in dark mode: the Button example after one click, with keyboard guidance and the Svelte source.](docs/guide.png)](https://ui.chrisobando.dev/#Button)
 
-Try **Add one**, then **Reset**. **Copy code** gives you the same [Svelte example](reference/examples/Button.svelte) the guide runs. Open [Foundations](https://chrisjobando.github.io/obando-ui/#Foundations) to try a complete form and compare themes, or [Navigation](https://chrisjobando.github.io/obando-ui/#Navigation) to try ten menu patterns.
+Try **Add one**, then **Reset**. **Copy code** gives you the same [Svelte example](reference/examples/Button.svelte) the guide runs. Open [Foundations](https://ui.chrisobando.dev/#Foundations) to try a complete form in light and dark modes, or [Navigation](https://ui.chrisobando.dev/#Navigation) to try ten menu patterns.
 
 ## Build from source
 
@@ -19,7 +19,7 @@ pnpm install --frozen-lockfile
 pnpm build
 ```
 
-Open `guide.html` for the component reference or `style-lab.html` for the design playground. Both work offline. The library files are in `dist/`. The guide demos use the opt-in Refined Hybrid wrapper shown below each example. **Foundations** includes a combined form, motion tokens, a live meter and font licenses.
+Open `guide.html` for the component reference or `style-lab.html` for the design playground. Both work offline. The library files are in `dist/`. Each guide example shows how to match its preview in your app. **Foundations** includes a combined form, motion tokens, a live meter and font licenses.
 
 ## Use Obando UI in an app
 
@@ -90,19 +90,19 @@ With Svelte `^5.57.1` and the stylesheet loaded, import components from `@chrisj
 
 ## Design playground
 
-Run `pnpm lab:dev` and open `http://127.0.0.1:4187/lab.html` to explore design directions without changing the library defaults. `pnpm build` also generates `style-lab.html`, a standalone offline copy beside the component reference. To build just the playground, use `pnpm lab:build`.
+Run `pnpm lab:dev` and open `http://127.0.0.1:4187/lab.html` to try Obando UI without changing the library defaults. `pnpm build` also generates `style-lab.html`, a standalone offline copy beside the component reference. To build just the playground, use `pnpm lab:build`.
 
 The header features **Showcase**, **Feedback** and **Reference**. **More** contains **Style lab**, **Interaction studio**, **Surface studio** and **Typography**. The dropdown shows the active studio name when one of these is open. All views are available offline.
 
-Open **Showcase** (`http://127.0.0.1:4187/lab.html#showcase` or `style-lab.html#showcase`) to use one sample app at a time with the Refined Hybrid baseline. Use the app picker to switch between MC Deck Builder, PokeDrafter, Comic Desk, Update Hub and Session settings. Each app starts fresh when selected. **Dark mode** changes the theme without resetting your work. **Full screen** hides the browser chrome where supported; press Escape to exit. **Playground** returns to the Style lab without replacing your comparison or favorites.
+Open **Showcase** (`http://127.0.0.1:4187/lab.html#showcase` or `style-lab.html#showcase`) to use one sample app at a time. Use the app picker to switch between MC Deck Builder, PokeDrafter, Comic Desk, Update Hub and Session settings. Each app starts fresh when selected. **Dark mode** changes the theme without resetting your work. **Full screen** hides the browser chrome where supported; press Escape to exit. **Playground** returns to the Style lab without replacing your comparison or favorites.
 
 In **Style lab**, compare two independently styled previews of the component gallery, MC Deck Builder, PokeDrafter, Comic Desk or Update Hub. These are representative workflows with synthetic data, not connected copies of those apps. Deck edits, draft picks, comic actions and update approvals affect only the playground; they never access accounts, files, devices or application services.
 
 Use **Dark mode** in the header to switch the whole playground, including both previews and their dialogs. Each pane has its own background, container dots, button treatment, accent, density and motion. Settings and named favorites stay in this browser; they do not update the design system or sync to the original applications. Loading a favorite also restores its theme for the whole playground. Use `pnpm test:lab` for the playground's focused browser checks.
 
-New comparisons start with **Refined Hybrid** in A and **Subtle tactile** in B. Both use fine honeycomb at 25% scroll speed, 2% container dots, violet accents and text-only secondary actions. Previously saved comparisons are restored. Choose **Reset defaults** for the new starting pair, or **Refined Hybrid → B** to try the baseline without changing A, the scene or the theme. To keep your own palette and background, change **Interaction** only. **Secondary buttons** is under **Appearance settings**.
+Both previews start with the same controls, fine honeycomb at 25% scroll speed, 2% container dots, violet accents and text-only secondary actions. Change **Appearance settings** or **Motion** in one pane to compare it with the other. **Reset defaults** restores the starting pair. Older comparisons and favorites retain their appearance and grid settings, but no longer switch interaction styles.
 
-In Refined Hybrid, try the paired **+ / −** quantity keys in MC Deck Builder. In PokeDrafter, select a different species to see the HP, Attack and Speed meters move from the previous values. Selection does not draft a pick. On narrow screens, the current pick and actions stay within reach while you scroll the pool.
+Try the paired **+ / −** quantity keys in MC Deck Builder. In PokeDrafter, select a different species to see the HP, Attack and Speed meters move from the previous values. Selection does not draft a pick. On narrow screens, the current pick and actions stay within reach while you scroll the pool.
 
 In Comic Desk, filtering keeps details and actions on a visible series. In Update Hub, each queue retains its selection, but **Review selected** only includes the current queue. In Session settings, reviewing a blank name returns focus to the field and its error.
 
@@ -110,23 +110,19 @@ Once you save a favorite, choose a **Saved baseline**, then **Compare from basel
 
 Scroll **inside** either preview, or focus its frame and use the arrow or Page Down keys. **Fixed** keeps the grid stationary. With **Deep parallax**, adjust **Grid speed** live from 0% (fixed) to 100% (natural). **Natural** scrolls the grid with the content. **Hover illumination** lights the pattern near the pointer without moving it sideways. Reduced motion matches the grid to the content and disables illumination.
 
-Turn on **Earlier explorations** in the header to revisit older interaction styles, **Compare interactions** (Original vs Soft shadow) and the Mechanical studio column. Turning it off doesn't overwrite a selected style or prevent loading older favorites.
-
 ### Interaction studio
 
-Choose **More → Interaction studio** or go to `http://127.0.0.1:4187/lab.html#interactions`. The **Refined Hybrid** baseline keeps Hybrid's colored button edges with a gentler pull, quiet rows and a shallow press. Compare the same controls against **Subtle tactile** and **Hybrid**. Theme and accent apply across all directions.
+Choose **More → Interaction studio** or go to `http://127.0.0.1:4187/lab.html#interactions`. Hold a button, open the dropdown, or toggle a selection and move away to compare momentary and persistent press states. **Reset controls** starts the exercise over without touching saved favorites.
 
-Try the tabs, text field, dropdown, checkbox, switch, radio buttons, slider, selectable row, pin icon and primary action. Change one column without affecting the others. Hold a button, open the dropdown, or toggle a selection and move away to compare momentary and persistent press states. **Reset controls** starts the exercise over without touching saved favorites. The studio is also available in `style-lab.html`.
+Raised buttons and menu items show a crisp 2px inset while pressed. Selected tabs keep the 2px inset after release. Checkboxes, switches and radio buttons use a lighter 1px inset when selected, with no blur.
 
-Refined Hybrid uses a crisp 2px inset while pressing a raised button or menu item. Selected tabs keep the 2px inset after release. Checkboxes, switches and radio buttons use a lighter 1px inset when selected, with no blur.
+Use **Tab style** to compare **Sliding segment**, **Sliding underline** and **Separate keys** without resetting your edits. Click a preset or use Left/Right, Home and End on the tabs. The panel changes immediately; only the indicator travels, and it snaps into place with reduced motion.
 
-Use **Tab style** to compare **Sliding segment**, **Sliding underline** and **Separate keys** across the columns without resetting your edits. Click a preset or use Left/Right, Home and End on the tabs. The panel changes immediately; only the indicator travels, and it snaps into place with reduced motion.
-
-The sliding segment uses the full accent in both themes, with dark lettering over the moving fill. In Refined Hybrid, hover over **Preset name** to try **Caret reveal**. A caret fades in once at the end of the text and stays still. Click anywhere to place the real caret. Focus the input, open **Sound** or select **Keep notes** to see the same crisp 2px inset at the top. Keyboard focus uses a distinct 2px outline. Browsers that support customizable selects also show a rotating chevron and full-accent selected option; other browsers keep their native picker.
+The sliding segment uses the full accent in both themes, with dark lettering over the moving fill. Hover over **Preset name** to try **Caret reveal**. A caret fades in once at the end of the text and stays still. Click anywhere to place the real caret. Focus the input, open **Sound** or select **Keep notes** to see the same crisp 2px inset at the top. Keyboard focus uses a distinct 2px outline. Browsers that support customizable selects also show a rotating chevron and full-accent selected option; other browsers keep their native picker.
 
 ### Surface studio
 
-Choose **More → Surface studio** or go to `http://127.0.0.1:4187/lab.html#surfaces`. **Layered**, a muted 1px edge, is the Refined Hybrid baseline. Compare it with **Balanced** (2px with a slight offset) and **Dimensional** (3px accent edge). Change **Accent**, toggle **Dark mode**, or drag **Container dots** between 0% and 4% to compare textures.
+Choose **More → Surface studio** or go to `http://127.0.0.1:4187/lab.html#surfaces`. **Layered**, a muted 1px edge, matches the guide. Compare it with **Balanced** (2px with a slight offset) and **Dimensional** (3px accent edge). Change **Accent**, toggle **Dark mode**, or drag **Container dots** between 0% and 4% to compare textures.
 
 Open **Series** to inspect the dropdown, **Edit card** for a dialog, and **Details** for a drawer. Saving a title updates the sample card and notification in that column only. Dismiss or restore the notification to compare it against the container. **Reset samples** restores all three reading queues without changing the palette, texture, or saved Style lab favorites. Sample edits last only while this studio is open.
 
@@ -144,11 +140,11 @@ In **Forms**, choose a **Field focus** treatment and click or tap **Series title
 
 Toggle **Notes** while **Covers** is checked to see the **Include all extras** mark transition between partial and full selection.
 
-Opening **Read next** uses the same crisp 2px inset as **Gentle press**. Refined Hybrid dropdown samples use **Layered** (a muted 1px menu edge) and **Shift** (a 2px label transition). Dropdown and action menus use **Subtle lift** (3px in 160ms). In Reference, compare **Shift**, **Fade** and **Off** for the selected label. Browsers without customizable selects and users who prefer reduced motion get an immediate label change.
+Opening **Read next** uses the same crisp 2px inset as **Gentle press**. Dropdown samples use **Layered** (a muted 1px menu edge) and **Shift** (a 2px label transition). Dropdown and action menus use **Subtle lift** (3px in 160ms). In Reference, compare **Shift**, **Fade** and **Off** for the selected label. Browsers without customizable selects and users who prefer reduced motion get an immediate label change.
 
-Under **Reference → Feedback**, **Subtle lift** is the dialog baseline. The dialog rises 3px using the dropdown's 160ms timing and easing. Refined Hybrid dialogs and drawers use a text-only **Close** action and dim the page with a 2px backdrop blur. Use **Dialog entrance** and **Open dialog** to compare Subtle lift with Gentle scale, Backdrop only and Original fade. These options affect only the sample dialog, not drawers or library defaults.
+Under **Reference → Feedback**, **Subtle lift** is the dialog baseline. The dialog rises 3px using the dropdown's 160ms timing and easing. Dialogs and drawers use a text-only **Close** action and dim the page with a 2px backdrop blur. Use **Dialog entrance** and **Open dialog** to compare Subtle lift with Gentle scale, Backdrop only and Original fade. These options affect only the sample dialog, not drawers or library defaults.
 
-**Notice** shows all five Refined Hybrid states. Each uses a 2px leading edge and a 6% background tint: the accent for info, loading and empty, green for success, and red for errors. The message stays in the regular text color.
+**Notice** shows all five states. Each uses a 2px leading edge and a 6% background tint: the accent for info, loading and empty, green for success, and red for errors. The message stays in the regular text color.
 
 ## Component contracts
 
@@ -182,10 +178,10 @@ Under **Reference → Feedback**, **Subtle lift** is the dialog baseline. The di
 | --- | --- | --- |
 | `--ob-press`, `--ob-press-time` | 100ms, 60ms | General press feedback and the shorter button-face press |
 | `--ob-select`, `--ob-shift` | 140ms, 2px | Selection feedback and label travel |
-| `--ob-menu`, `--ob-menu-travel` | 160ms, 3px | Refined Hybrid menu and center dialog entrance |
+| `--ob-menu`, `--ob-menu-travel` | 160ms, 3px | Menu and center dialog entrance in the guide |
 | `--ob-tab-time`, `--ob-drawer` | 190ms, 220ms | Sliding tab and drawer |
 | `--ob-press-depth`, `--ob-choice-depth` | 2px, 1px | Crisp pressed controls and smaller checked controls |
-| `--ob-backdrop-blur` | 2px | Refined Hybrid modal backdrop |
+| `--ob-backdrop-blur` | 2px | Modal backdrop in the guide |
 | `--ob-meter-time` | 220ms | Change in meter fill |
 
 `style.css` includes `.ob-meter-fill`. Give the track a height, keep the fill mounted, and change `--ob-meter-value` from 0 to 1. The number updates immediately. If another change arrives mid-transition, the fill continues from its current width. Keep a visible text equivalent and hide only the decorative track from assistive technology.
@@ -203,7 +199,7 @@ HP: {hp} / 100
 
 For busy buttons, bind `busy` to the same state as `FeedbackCaption` and provide a meaningful label for every phase (`idle`, `sending`, `sent`, `complete`, `failed`, `cancelled`). A check indicates actual success, not just the end of a timer. For a timed progress bar set `--ob-progress-time` to the expected duration; otherwise use the spinner. See **FeedbackCaption** in `guide.html` for a full local example.
 
-## Opt-in Refined Hybrid
+## Match the guide in your app
 
 Existing components keep their base appearance until you opt in. With an archive built from this checkout, import `refined.css` **after** `style.css` and put `ob-refined` on a wrapper around the components. No provider or JavaScript is needed for the styles. Keep `data-theme` on `<html>` or set it on the wrapper to preview a different theme.
 

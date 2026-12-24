@@ -56,7 +56,7 @@ body { margin: 0; }
 .lab-toolbar > .lab-actions { margin-inline-start: auto; }
 .lab-scene-picker { flex: 0 1 232px; min-width: 180px; }
 .lab-baseline-picker { flex: 0 1 232px; min-width: 180px; }
-.lab-motion-controls { display: grid; grid-template-columns: 1.1fr 1fr 1fr; align-items: end; gap: 8px 14px; margin-bottom: 14px; }
+.lab-motion-controls { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: end; gap: 8px 14px; margin-bottom: 14px; }
 .lab-viewport { height: clamp(320px, 65dvh, 640px); overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; border-radius: inherit; }
 .lab-viewport:focus-visible { outline: 3px solid var(--ob-focus); outline-offset: -3px; }
 .lab-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -150,70 +150,45 @@ body { margin: 0; }
 /* Keep the fade anchored to the frame when the repeating pattern wraps. */
 .lab-background[data-pattern="open"] { mask-image: radial-gradient(ellipse at center, transparent 8%, #0006 42%, #000 80%); }
 .lab-background[data-pattern="clusters"] { mask-image: radial-gradient(ellipse at 0% 0%, #000 0 12%, transparent 35%), radial-gradient(ellipse at 100% 100%, #000 0 12%, transparent 35%); }
-/* Original retains the library's diagonal label press for comparison. */
-.lab-preview { --lab-soft-shadow: 0 2px 5px rgb(12 16 35 / 18%); }
-.lab-preview[data-theme="dark"] { --lab-soft-shadow: 0 2px 6px rgb(0 0 0 / 42%); }
 .lab-preview, .lab-preview .ob-button { --lab-edge: var(--lab-edge-color, var(--ob-lift)); }
 .lab-preview .lab-danger-button { --lab-edge-color: var(--ob-danger); }
 .lab-preview[data-theme="dark"], .lab-preview[data-theme="dark"] .ob-button {
   --lab-edge: color-mix(in srgb, var(--lab-edge-color, var(--ob-lift)) 65%, var(--ob-bg));
 }
-.lab-preview[data-interaction="offset"] .ob-button { --lab-hover-shadow: 2px 2px var(--lab-edge); }
-.lab-preview[data-interaction="edge"] .ob-button { --lab-hover-shadow: 0 3px var(--lab-edge); }
-.lab-preview[data-interaction="keycap"] .ob-button:not([data-variant="secondary"],[aria-expanded="true"]) {
-  --lab-rest-shadow: 0 2px var(--lab-edge);
-  --lab-hover-shadow: 0 4px var(--lab-edge);
-  --lab-press-shadow: 0 1px var(--lab-edge);
-}
-.lab-preview[data-interaction="soft"],
-.lab-preview[data-interaction="mixed"] .ob-button:not([data-variant="secondary"]) {
-  --lab-hover-shadow: var(--lab-soft-shadow);
-  --lab-hover-tint: 4%;
-}
-.lab-preview[data-interaction="ring"] { --lab-hover-shadow: 0 0 0 3px color-mix(in srgb, var(--ob-focus) 25%, transparent); }
-.lab-preview:is([data-interaction="tint"],[data-interaction="mixed"]) { --lab-hover-tint: 10%; }
-.lab-preview:is([data-interaction="mixed"],[data-interaction="offset"],[data-interaction="edge"],[data-interaction="keycap"]) :is(.ob-button[data-variant="secondary"],.lab-text-button):enabled:hover {
-  text-decoration: none;
-}
-.lab-preview:not([data-interaction="original"]) :is(.ob-button,.ob-row) > span {
+.lab-preview.ob-refined-motion :is(.ob-button,.ob-row) > span {
   translate: none;
   transition-property: background-color;
 }
-.lab-preview:not([data-interaction="original"]) :is(.ob-button,.ob-row,.ob-control,.ob-choice input):enabled {
+.lab-preview.ob-refined-motion :is(.ob-button,.ob-row,.ob-control,.ob-choice input):enabled {
   box-shadow: var(--lab-rest-shadow, none);
   transition: box-shadow var(--ob-press) var(--ob-ease);
 }
-.lab-preview:not([data-interaction="original"]) :is(.ob-button[aria-expanded="true"],select.ob-control:open) {
+.lab-preview.ob-refined-motion :is(.ob-button[aria-expanded="true"],select.ob-control:open) {
   border-color: var(--lab-hover-border, var(--ob-focus));
   background-image: linear-gradient(rgb(0 0 0 / 8%) 0 100%);
 }
 @media (hover: hover) and (pointer: fine) {
-  .lab-preview:not([data-interaction="original"]) :is(.ob-button,.ob-row,.ob-control):enabled:hover:not(:active,:focus-visible,[aria-expanded="true"],:open),
-  .lab-preview:not([data-interaction="original"]) .ob-choice:hover:not(:active) input:enabled:not(:focus-visible) {
+  .lab-preview.ob-refined-motion :is(.ob-button,.ob-row,.ob-control):enabled:hover:not(:active,:focus-visible,[aria-expanded="true"],:open),
+  .lab-preview.ob-refined-motion .ob-choice:hover:not(:active) input:enabled:not(:focus-visible) {
     box-shadow: var(--lab-hover-shadow, none);
     border-color: var(--lab-hover-border, var(--ob-focus));
     background-image: linear-gradient(color-mix(in srgb, currentColor var(--lab-hover-tint, 4%), transparent) 0 100%);
   }
   .lab-preview :is(.ob-control[aria-invalid="true"],.lab-danger-button) { --lab-hover-border: var(--ob-danger); }
-  .lab-preview:not([data-interaction="original"]) .lab-tab:enabled:hover { color: var(--ob-text); }
-  .lab-preview[data-secondary="text"]:not([data-interaction="original"]) .ob-button[data-variant="secondary"]:enabled:hover:not(:active,:focus-visible,.lab-raised) {
+  .lab-preview.ob-refined-motion .lab-tab:enabled:hover { color: var(--ob-text); }
+  .lab-preview.ob-refined-motion[data-secondary="text"] .ob-button[data-variant="secondary"]:enabled:hover:not(:active,:focus-visible,.lab-raised) {
     border-color: transparent;
     box-shadow: none;
     background-image: none;
   }
 }
-.lab-preview:not([data-interaction="original"]) :is(.ob-button,.ob-row,.lab-text-button,.lab-tab,.ob-menu button):enabled:active,
-.lab-preview:not([data-interaction="original"]) .ob-choice:active input:enabled {
+.lab-preview.ob-refined-motion :is(.ob-button,.ob-row,.lab-text-button,.lab-tab,.ob-menu button):enabled:active,
+.lab-preview.ob-refined-motion .ob-choice:active input:enabled {
   box-shadow: var(--lab-press-shadow, none);
   background-image: linear-gradient(color-mix(in srgb, currentColor 16%, transparent) 0 100%);
   transition-duration: 0s;
 }
-.lab-preview[data-interaction="ring"] :is(.ob-button,.ob-control,.ob-row):enabled:focus-visible {
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--ob-focus) 18%, transparent);
-}
 .lab-preview[data-interaction="magnetic"] {
-  --lab-recess: inset 0 2px 3px rgb(12 16 35 / 28%), inset 0 1px var(--lab-edge);
-
   /* Keep the native button in place; the face and its label travel together. */
   & .ob-button:enabled:not(
     [data-secondary="text"] .ob-button[data-variant="secondary"]:not(.lab-add-card,.lab-raised),
@@ -529,10 +504,6 @@ body { margin: 0; }
   .lab-hero-strip { padding: 12px; gap: 12px; }
   .lab-identity { width: 45px; height: 62px; font-size: 20px; }
   .lab-comic-row { gap: 8px; }
-}
-@media (min-width: 741px) and (max-width: 1110px), (max-width: 530px) {
-  .lab-motion-controls { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
-  .lab-motion-controls > :last-child { grid-column: 1 / -1; }
 }
 @media (max-width: 1000px) {
   .lab-settings-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }

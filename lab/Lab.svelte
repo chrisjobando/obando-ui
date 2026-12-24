@@ -16,8 +16,8 @@
   import './studies.css';
   import { backgroundMotion, caretReveal, magneticPress, selectionMotion, trackFieldFocus } from './motion';
   import {
-    accents, backgrounds, compareConfigs, currentInteractions, defaults, densities, interactionModes, motionModes, parseSaved,
-    refinedHybrid as refinedHybridPreset, scenes, secondaries, sides, LAB_VERSION, STORAGE_KEY, summary,
+    accents, backgrounds, compareConfigs, defaultConfig, defaults, densities, motionModes, parseSaved,
+    scenes, secondaries, sides, LAB_VERSION, STORAGE_KEY, summary,
     type Config, type Favorite, type SavedLab, type SceneId, type Side, type Theme
   } from './model';
 
@@ -48,7 +48,6 @@
   let fullscreen = $state(!!document.fullscreenElement);
   let fullscreenError = $state('');
   const morePage = $derived(moreStudios.find(item => item.hash === page)?.hash ?? '');
-  let showEarlier = $state(false);
   let scene = $state<SceneId>('deck');
   let theme = $state<Theme>('light');
   let configs = $state(defaults());
@@ -60,7 +59,7 @@
     { value: '', label: 'Choose a saved favorite' },
     ...favorites.map(item => ({ value: item.id, label: item.name }))
   ]);
-  let feedback = $state('Choose a scene. Change one variable, or mix a new direction.');
+  let feedback = $state('Choose a scene and compare settings in A and B.');
   let storageState = $state<'loading' | 'ready' | 'unavailable' | 'unreadable' | 'conflict'>('loading');
   let writeFailed = $state(false);
   // Legacy data can normalize to different JSON without a user edit.
@@ -94,31 +93,6 @@
     if (speed === 100) return 'Scroll inside the frame. The grid moves with the content.';
     return 'Scroll inside the frame. The grid moves slower than the content.';
   }
-
-  function isCurrentInteraction(value: Config['interaction']) {
-    return currentInteractions.some(item => item.value === value);
-  }
-
-  function interactionOptions(selected: Config['interaction']) {
-    if (showEarlier) return interactionModes;
-    if (isCurrentInteraction(selected)) return currentInteractions;
-    return interactionModes.filter(item => item.value === selected || isCurrentInteraction(item.value));
-  }
-
-  const interactionHints: Record<Config['interaction'], string> = {
-    original: 'Hover for a sharp shadow. Press for a deep inset.',
-    offset: 'Hover for a crisp diagonal accent shadow. Press to flatten it.',
-    edge: 'Hover for a hard accent edge directly below the button. Press to flatten it.',
-    keycap: 'The accent edge is visible at rest, grows on hover and compresses on press.',
-    magnetic: 'Buttons lift toward the pointer. Toggles and open menus stay pressed.',
-    refined: 'Buttons pull gently toward the pointer with crisp accent shadows. Fields sit inset and tabs slide.',
-    subtle: 'A low lift and a light press.',
-    hybrid: 'Magnetic actions, quiet fields.',
-    soft: 'Hover for a soft shadow that settles as you press.',
-    mixed: 'Primary buttons get a soft shadow. Secondary actions only change color.',
-    tint: 'Hover for a light tint. Press for a stronger tint without a shadow.',
-    ring: 'Hover for an accent ring. Press for a stronger highlight.'
-  };
 
   const serialized = $derived(JSON.stringify({ version: LAB_VERSION, scene, theme, configs, favorites } satisfies SavedLab));
 
@@ -198,17 +172,6 @@
     theme = baseline.theme;
     feedback = `Comparing “${baseline.name}” with fixed motion in A and deep motion in B. The saved favorite is unchanged.`;
   }
-  function compareInteractions() {
-    configs = {
-      A: { ...configs.A, interaction: 'original' },
-      B: { ...configs.A, interaction: 'soft' }
-    };
-    feedback = 'Comparing Original in A with Soft shadow in B. Both use A’s appearance, motion and grid speed.';
-  }
-  function applyRefinedHybrid() {
-    configs.B = { ...refinedHybridPreset };
-    feedback = 'Applied Refined Hybrid to B. A, the scene and the theme are unchanged.';
-  }
   function removeFavorite(favorite: Favorite) {
     if (baselineId === favorite.id) baselineId = '';
     favorites = favorites.filter(item => item.id !== favorite.id);
@@ -268,17 +231,10 @@
 {/snippet}
 
 {#snippet preview(config: Config, sceneId: SceneId, side?: Side)}
-  {const interaction = $derived(config.interaction)}
-  {const current = $derived(isCurrentInteraction(interaction))}
-  {const refined = $derived(interaction === 'refined')}
   {const patternId = $derived(side ?? 'showcase')}
-  <div class="lab-preview" class:ob-refined-motion={refined} data-motion={config.motion}
-    data-surface={refined ? 'layered' : undefined}
-    data-interaction={current ? 'magnetic' : interaction}
-    data-direction={current ? interaction : undefined} data-tab-style={current ? 'segment' : undefined}
-    use:magneticPress={current || interaction === 'magnetic'}
-    use:trackFieldFocus={current}
-    use:caretReveal={refined}
+  <div class="lab-preview ob-refined-motion" data-motion={config.motion}
+    data-surface="layered" data-direction="refined" data-interaction="magnetic" data-tab-style="segment"
+    use:magneticPress use:trackFieldFocus use:caretReveal
     data-theme={theme} data-accent={config.accent}
     data-secondary={config.secondary} data-density={config.density}
     style:--ob-dither={config.surfaceDots / 100}>
@@ -300,7 +256,7 @@
     </div>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable regions need keyboard focus for native scrolling.) -->
     <div class="lab-viewport" role="region" aria-label={side ? `Scrollable preview ${side}` : 'App preview'} tabindex="0">
-      {#key sceneId}<Scene scene={sceneId} {side} {refined} />{/key}
+      {#key sceneId}<Scene scene={sceneId} {side} />{/key}
     </div>
   </div>
 {/snippet}
@@ -309,7 +265,7 @@
   {#if showcase}
     <div class="showcase-shell" bind:this={showcaseShell}>
       <header class="showcase-bar ob-refined" data-theme={theme} use:refinedHybrid>
-        <h1 class="lab-sr-only">Refined Hybrid showcase</h1>
+        <h1 class="lab-sr-only">Obando UI showcase</h1>
         <a class="showcase-back" href="#styles">← Playground</a>
         <select class="ob-control showcase-picker" aria-label="Sample app" bind:value={showcaseScene} {@attach selectionMotion}>
           {#each scenes as item (item.value)}
@@ -326,7 +282,7 @@
       </header>
       <main class="showcase-main">
         {#key showcaseScene}
-          {@render preview(refinedHybridPreset, showcaseScene)}
+          {@render preview(defaultConfig, showcaseScene)}
         {/key}
       </main>
     </div>
@@ -350,7 +306,6 @@
       </nav>
       <div class="lab-header-actions">
         {@render darkMode()}
-        {#if page === '#styles' || page === '#interactions'}<Switch label="Earlier explorations" bind:checked={showEarlier} />{/if}
       </div>
     </header>
   {/if}
@@ -362,11 +317,6 @@
         <div class="lab-baseline-picker"><Select label="Saved baseline" bind:value={baselineId} options={baselineOptions} /></div>
         <Button variant="secondary" disabled={!baseline} onclick={compareFromBaseline}>Compare from baseline</Button>
       {/if}
-      {#if showEarlier}
-        <Button variant="secondary" onclick={compareInteractions}>Compare interactions</Button>
-      {/if}
-      <button type="button" class="lab-text-button" aria-label="Apply Refined Hybrid to B"
-        onclick={applyRefinedHybrid}>Refined Hybrid → B</button>
       <div class="lab-actions">
         <Button variant="secondary" onclick={swap}>Swap A / B</Button>
         <button class="lab-text-button" onclick={reset}>Reset defaults</button>
@@ -391,7 +341,6 @@
       {#each sides as side (side)}
         {const speed = $derived(gridSpeed(configs[side]))}
         {const adjustable = $derived(configs[side].motion === 'deep' && !reducedMotion)}
-        {const interaction = $derived(configs[side].interaction)}
         <section class="lab-exploration" aria-label="Exploration {side}">
           <div class="lab-exploration-heading">
             <div class="lab-pane-title"><span class="lab-letter">{side}</span><div><h2>Exploration {side}</h2><p>{theme} / {backgrounds.find(item => item.value === configs[side].background)?.label}</p></div></div>
@@ -415,15 +364,13 @@
                 aria-describedby="{uid}-motion-{side}" type="range" min="0" max="100" step="1"
                 disabled={!adjustable} bind:value={() => speed, (value: number) => { if (adjustable) configs[side].speed = value; }} />
             </div>
-            <Select label="Interaction {side}" bind:value={configs[side].interaction} options={interactionOptions(interaction)} aria-describedby="{uid}-interaction-{side}" />
           </div>
           <p class="lab-sr-only" id="{uid}-motion-{side}">{motionHint(configs[side], speed)}</p>
-          <p class="lab-sr-only" id="{uid}-interaction-{side}">{interactionHints[interaction]}</p>
 
           {@render preview(configs[side], scene, side)}
 
           <form class="lab-save-row" onsubmit={event => { event.preventDefault(); save(side); }}>
-            <TextField label="Favorite name {side}" placeholder={side === 'A' ? 'e.g. Soft violet' : 'e.g. Fine mesh, quieter actions'} maxlength={60} bind:value={names[side]} />
+            <TextField label="Favorite name {side}" placeholder={side === 'A' ? 'e.g. Soft violet' : 'e.g. Fine mesh, slow scroll'} maxlength={60} bind:value={names[side]} />
             <Button type="submit" aria-label="Save favorite {side}">Save favorite {side}</Button>
           </form>
         </section>
@@ -431,10 +378,10 @@
     </div>
 
     <section class="lab-shelf" aria-labelledby="{uid}-shelf">
-      <header class="lab-shelf-heading"><div><p class="lab-eyebrow">KEEP THE GOOD PARTS</p><h2 id="{uid}-shelf">Favorite directions <span class="lab-count">{favorites.length}</span></h2></div><button class="lab-text-button" disabled={!favorites.length} onclick={exportFavorites}>Export JSON ↓</button></header>
+      <header class="lab-shelf-heading"><div><p class="lab-eyebrow">KEEP THE GOOD PARTS</p><h2 id="{uid}-shelf">Favorites <span class="lab-count">{favorites.length}</span></h2></div><button class="lab-text-button" disabled={!favorites.length} onclick={exportFavorites}>Export JSON ↓</button></header>
       <p class="lab-feedback" role="status" aria-live="polite">{feedback}</p>
       {#if favorites.length === 0}
-        <div class="lab-empty-shelf"><span class="lab-empty-mark" aria-hidden="true">＋</span><p><strong>Your shortlist starts here.</strong><br />Name a direction above to save its scene and appearance. Everything stays in this browser.</p></div>
+        <div class="lab-empty-shelf"><span class="lab-empty-mark" aria-hidden="true">＋</span><p><strong>Your shortlist starts here.</strong><br />Name a favorite above to save its scene and settings in this browser.</p></div>
       {:else}
         <div class="lab-favorites">
           {#each favorites as favorite (favorite.id)}
@@ -449,7 +396,7 @@
     </section>
   </main>
   {#if page === '#interactions'}
-    <InteractionStudio {theme} {showEarlier} />
+    <InteractionStudio {theme} />
   {:else if page === '#surfaces'}
     <SurfaceStudio {theme} />
   {:else if page === '#feedback'}

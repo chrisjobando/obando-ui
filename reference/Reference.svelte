@@ -177,9 +177,9 @@
       <p><strong>Base setup.</strong> Add this once to your layout script:
         <code>import '@chrisjobando/obando-ui/style.css';</code></p>
       {#if name !== 'Navigation'}
-        <p><strong>Refined Hybrid (optional).</strong> In your layout script, import the refined styles after
+        <p><strong>Match the previews (optional).</strong> In your layout script, add this import after
           <code>style.css</code>: <code>import '@chrisjobando/obando-ui/refined.css';</code></p>
-        <p>To match the component previews, wrap the example in
+        <p>Wrap the example in
           <code>&lt;div class="ob-refined ob-honeycomb" use:refinedHybrid&gt;…&lt;/div&gt;</code>.
           Omit <code>ob-honeycomb</code> to skip the grid. Import the action in the wrapper’s component script:</p>
         <code>import {'{ refinedHybrid }'} from '@chrisjobando/obando-ui/refined';</code>
