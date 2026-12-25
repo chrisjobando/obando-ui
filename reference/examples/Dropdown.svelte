@@ -4,24 +4,35 @@
   let available = $state(false);
   let favorites = $state(false);
   let summary = $state('All books');
+  let open = $state(false);
+  let committed = $state({ available: false, favorites: false });
+  const draft = $derived([available && 'Available', favorites && 'Favorites'].filter(Boolean).join(' and ') || 'All books');
+
+  function changeOpen(value: boolean) {
+    available = committed.available;
+    favorites = committed.favorites;
+    open = value;
+  }
 
   function apply(close: () => void) {
-    summary = [available && 'Available', favorites && 'Favorites'].filter(Boolean).join(' and ') || 'All books';
+    committed = { available, favorites };
+    summary = draft;
     close();
   }
 </script>
 
 <div class="ob-cluster">
-  <Dropdown label="Filters">
+  <Dropdown label="Filters" bind:open={() => open, changeOpen}>
     {#snippet children(close)}
       <div class="ob-stack">
         <Checkbox label="Available" bind:checked={available} />
         <Checkbox label="Favorites" bind:checked={favorites} />
+        <p>Draft: {draft}</p>
         <Button onclick={() => apply(close)}>Apply</Button>
       </div>
     {/snippet}
   </Dropdown>
-  <span role="status">{summary}</span>
+  <span role="status">Showing: {summary}</span>
   <Dropdown label="Account" variant="secondary" chevron={false}>
     {#snippet trigger()}
       <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">

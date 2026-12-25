@@ -45,8 +45,25 @@ const entries = [
   ['FeedbackCaption', 'Feedback', 'Show progress and results inside a Button. Set label to a string and phase to idle, sending, sent, complete, failed or cancelled. Choose spinner, progress or label for effect.', 'Tab to Save draft and press Enter or Space. The demo announces progress and resets automatically. Nothing is sent or stored.']
 ] as const;
 
-export const catalog = entries.map(([name, group, description, keyboard]) => {
+export const groups = [
+  'Inputs & actions', 'Navigation', 'Content & layout', 'Feedback & overlays'
+] as const;
+
+const groupFor = {
+  Actions: groups[0],
+  Forms: groups[0],
+  Navigation: groups[1],
+  'Data display': groups[2],
+  Utilities: groups[2],
+  Feedback: groups[3],
+  Overlays: groups[3]
+} as const;
+
+export const catalog = entries.map(([name, category, description, keyboard]) => {
   const key = `./examples/${name}.svelte`;
   if (!(name in library) || !demos[key] || !sources[key]) throw new Error(`Missing ${name} example`);
-  return { name, group, description, keyboard, demo: demos[key], source: sources[key].trim() };
-}).sort((a, b) => a.group.localeCompare(b.group, 'en') || a.name.localeCompare(b.name, 'en'));
+  return {
+    name, group: groupFor[category], category, description, keyboard,
+    demo: demos[key], source: sources[key].trim()
+  };
+}).sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group) || a.name.localeCompare(b.name, 'en'));

@@ -17,6 +17,7 @@
   const uid = $props.id();
   const expanded = $derived(open && !disabled);
   let host: HTMLDivElement;
+  let internalPointer = false;
 
   function toggle(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
     if (disabled) return;
@@ -30,7 +31,15 @@
   }
 
   function outside(event: Event) {
+    // A native label press can briefly focus a focusable ancestor before its
+    // forwarded click focuses the input. Do not dismiss mid-gesture.
+    if (event.type === 'focusin' && internalPointer) return;
     if (expanded && !event.composedPath().includes(host)) open = false;
+  }
+
+  function pointerDown(event: PointerEvent) {
+    internalPointer = event.composedPath().includes(host);
+    outside(event);
   }
 
   function escape(event: KeyboardEvent) {
@@ -64,7 +73,8 @@
 </script>
 
 <!-- A bound Dropdown can start open with focus outside the disclosure. -->
-<svelte:window onpointerdown={outside} onfocusin={outside} onkeydown={actionMenu ? undefined : escape} />
+<svelte:window onpointerdown={pointerDown} onpointerup={() => internalPointer = false}
+  onpointercancel={() => internalPointer = false} onfocusin={outside} onkeydown={actionMenu ? undefined : escape} />
 <div class="ob-actions">
   <Button aria-label={trigger ? label : undefined} aria-expanded={expanded} aria-controls={uid}
     {variant} {disabled} onclick={toggle}>

@@ -441,6 +441,7 @@ select.ob-control { cursor: pointer; }
 @supports (appearance: base-select) {
   select.ob-control,select.ob-control::picker(select) { appearance: base-select; }
   select.ob-control { align-items: center; }
+  select.ob-control::picker-icon { margin-inline-start: auto; flex: none; }
   select.ob-control::picker(select) {
     margin-block: 6px;
     padding: 6px;

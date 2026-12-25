@@ -7,29 +7,27 @@ const url = pathToFileURL(resolve('guide.html')).href;
 test.use({ channel: process.env.PLAYWRIGHT_CHANNEL, offline: true });
 
 async function chooseComponent(page: Page, name: string) {
-  const link = page.locator(`.index a[href="#${name}"]`);
-  const group = page.locator('.index-group').filter({ has: page.locator(`a[href="#${name}"]`) });
-  if (!await link.isVisible()) await group.getByRole('button').click();
-  await link.click();
+  await page.locator(`.index a[href="#${name}"]`).click();
 }
 
-test('component index groups match Explore, expand on navigation and keep search visible', async ({ page }) => {
+test('component index groups stay open, match Explore and keep search visible', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(url + '#Preview');
   const index = page.locator('.index');
   const groups = index.locator('.index-group');
   const search = index.getByRole('searchbox');
   const desktop = await groups.evaluateAll(sections => sections.map(section => ({
-    label: section.querySelector('button')!.firstChild!.textContent!.trim(),
+    label: section.querySelector('h2')!.firstChild!.textContent!.trim(),
     names: Array.from(section.querySelectorAll('a'), link => link.textContent!.trim())
   })));
   expect(desktop.map(item => item.label)).toEqual([
-    'Actions', 'Data display', 'Feedback', 'Forms', 'Navigation', 'Overlays', 'Utilities'
+    'Inputs & actions', 'Navigation', 'Content & layout', 'Feedback & overlays'
   ]);
+  await expect(index.locator('.ob-side[data-collapsed=false]')).toHaveCount(4);
+  await expect(index.getByRole('button')).toHaveCount(0);
+  await expect(index.locator('[hidden]')).toHaveCount(0);
   for (const { names } of desktop) expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'en')));
   await expect(index.getByRole('link', { name: 'Preview' })).toBeInViewport();
-  const forms = index.getByRole('button', { name: /^Forms/ });
-  await forms.press('Space');
   await expect(index.getByRole('link', { name: 'TextField' })).toBeVisible();
   await expect(index.getByRole('link', { name: 'Preview' })).toBeVisible();
   const start = await search.boundingBox();
@@ -44,20 +42,118 @@ test('component index groups match Explore, expand on navigation and keep search
   await search.fill('not a component');
   await index.getByRole('button', { name: 'Clear search' }).click();
   await expect(search).toBeFocused();
-  await expect(forms).toHaveAttribute('aria-expanded', 'true');
+  await expect(index.getByRole('heading', { level: 2 })).toHaveCount(4);
   await chooseComponent(page, 'TextField');
   await expect(page.locator('h1')).toHaveText('TextField');
-  await index.getByRole('button', { name: /^Utilities/ }).click();
   await page.goBack();
   await expect(index.locator('a[aria-current=page]')).toHaveText('Preview');
+  await expect(index.locator('a[aria-current=page]')).toBeInViewport();
+  await page.goForward();
+  await expect(page.locator('main')).toBeFocused();
+  await expect(index.locator('a[aria-current=page]')).toHaveText('TextField');
   await expect(index.locator('a[aria-current=page]')).toBeInViewport();
   await page.setViewportSize({ width: 390, height: 844 });
   const explore = page.getByRole('combobox', { name: 'Explore' });
   await expect(explore).toBeVisible();
+  await expect(explore.locator('option')).toHaveText(desktop.flatMap(group => group.names));
   expect(await explore.locator('optgroup').evaluateAll(options => options.map(group => ({
     label: group.getAttribute('label'),
     names: Array.from(group.querySelectorAll('option'), option => option.textContent!.trim())
   })))).toEqual(desktop);
+});
+
+test('desktop index fills the remaining viewport before and after the header scrolls away', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(url);
+  const index = page.locator('.index');
+  const search = index.getByRole('searchbox');
+  for (const scroll of [0, 500, 0]) {
+    await page.evaluate(scroll => window.scrollTo(0, scroll), scroll);
+    await expect.poll(async () => Math.round((await index.boundingBox())!.y + (await index.boundingBox())!.height)).toBe(890);
+    const searchBox = await search.boundingBox();
+    await index.locator('.index-groups').evaluate(el => el.scrollTop = el.scrollHeight);
+    await expect(index.getByRole('link').last()).toBeInViewport();
+    expect(await search.boundingBox()).toEqual(searchBox);
+    const box = (await index.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(10);
+    expect(box.height).toBeCloseTo(900 - box.y - 10, 0);
+  }
+});
+
+test('fresh guide exposes every destination and maps component pages to Components', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(url);
+  await expect(page.locator('h1')).toHaveText('Button');
+  await expect(page.locator('.index a')).toHaveCount(36);
+  await expect(page.locator('.index a:visible')).toHaveCount(36);
+  const nav = page.getByRole('navigation', { name: 'Reference sections' });
+  await expect(nav).toHaveClass('ob-links');
+  for (const name of ['Button', 'TooltipGroup', 'Foundations', 'unknown-destination']) {
+    await page.evaluate(name => location.hash = name, name);
+    await expect(page.locator('h1')).toHaveText(name === 'unknown-destination' ? 'Button' : name);
+    await expect(nav.locator('[aria-current=page]')).toHaveText(name === 'Foundations' ? 'Foundations' : 'Components');
+    await expect(page.locator('.index a[aria-current=page]')).toHaveCount(name === 'Foundations' ? 0 : 1);
+  }
+});
+
+test('search preserves old category aliases and reveals destinations excluded by the query', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(url);
+  const index = page.locator('.index');
+  const search = index.getByRole('searchbox');
+  const entries = [
+    ['Actions', ['ActionMenu', 'Button', 'UndoAction']],
+    ['Forms', ['Checkbox', 'RadioGroup', 'Select', 'Slider', 'Switch', 'TextField', 'Textarea']],
+    ['Data display', ['Accordion', 'Carousel', 'GestureCarousel', 'ReorderableList', 'SelectableCard', 'SelectableRow']],
+    ['Utilities', ['Preview']],
+    ['Feedback', ['Badge', 'FeedbackCaption', 'Meter', 'Notice', 'RecoveryAction']],
+    ['Overlays', ['Dialog', 'Drawer', 'Dropdown', 'InPlace', 'Tooltip', 'TooltipGroup']]
+  ] as const;
+  for (const [query, names] of entries) {
+    await search.fill(query);
+    await expect(index.getByRole('link')).toHaveText([...names].sort((a, b) => a.localeCompare(b, 'en')));
+    await expect(index.locator('[hidden]')).toHaveCount(0);
+  }
+  await search.fill('Inputs & actions');
+  await expect(index.getByRole('link')).toHaveCount(10);
+  await search.fill('Utilities');
+  await page.evaluate(() => location.hash = 'Tooltip');
+  await expect(search).toHaveValue('');
+  await expect(index.locator('a[aria-current=page]')).toHaveText('Tooltip');
+  await expect(index.locator('a[aria-current=page]')).toBeInViewport();
+  await expect(page.locator('main')).toBeFocused();
+});
+
+test('Foundations shows token specimens before the form and keeps its live controls', async ({ page }) => {
+  await page.goto(url + '#Foundations');
+  const main = page.locator('main');
+  expect(await main.locator('h2').allTextContents()).toEqual([
+    'Semantic color', 'Typography', 'Spacing', 'Surfaces & depth', 'Foundations in use',
+    'Feedback', 'Unavailable options', 'Motion timing', 'Depth & blur', 'Animated meter'
+  ]);
+  await expect(main.locator('.color-specimens > div')).toHaveCount(10);
+  await expect(main.locator('.spacing-specimens > div')).toHaveCount(7);
+  for (const dark of [false, true]) {
+    await page.getByRole('switch', { name: 'Dark mode' }).setChecked(dark);
+    expect(await main.locator('.color-chip').evaluateAll(chips => chips.every(chip => {
+      const token = chip.parentElement!.nextElementSibling!.textContent!;
+      const probe = document.createElement('span');
+      probe.style.background = `var(${token})`;
+      chip.append(probe);
+      const same = getComputedStyle(chip).backgroundColor === getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return same;
+    }))).toBe(true);
+  }
+  await main.getByRole('button', { name: 'Try submit' }).click();
+  await expect(main.getByLabel('Name', { exact: true })).toBeFocused();
+  await main.getByLabel('Name', { exact: true }).fill('Sketch');
+  await expect(main.locator('.swatch strong')).toHaveText('Sketch');
+  await main.getByRole('button', { name: 'Try submit' }).click();
+  await expect(main.getByRole('status').first()).toHaveText('Valid input. Nothing was sent.');
+  await main.getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(main.locator('.swatch strong')).toHaveText('Untitled entry');
+  await expect(main.getByText('Font licenses', { exact: true })).toBeVisible();
 });
 
 test('guide navigation examples update their own destination without leaving the guide', async ({ page }) => {
@@ -203,10 +299,29 @@ test('page, step, slide and card selections expose the chosen item immediately',
   }
 });
 
-test('hover keeps the current section selected and only highlights inactive links', async ({ page }) => {
+test('the header logo follows the system until the guide theme is chosen', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto(url);
+  const logo = page.getByRole('banner').locator('img');
+  const theme = page.getByRole('switch', { name: 'Dark mode' });
+  const source = () => logo.evaluate((image: HTMLImageElement) => image.src);
+  const dark = await source();
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(theme).not.toBeChecked();
+  await expect.poll(source).not.toBe(dark);
+  const light = await source();
+  await theme.check();
+  await expect(logo).toHaveAttribute('src', dark);
+  await theme.uncheck();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(logo).toHaveAttribute('src', light);
+  await logo.evaluate((image: HTMLImageElement) => image.decode());
+});
+
+test('header navigation preserves the current section during hover in both themes', async ({ page }) => {
   await page.goto(url + '#Foundations');
   const nav = page.getByRole('navigation', { name: 'Reference sections' });
-  const dark = nav.getByRole('switch', { name: 'Dark mode' });
+  const dark = page.getByRole('switch', { name: 'Dark mode' });
   for (const enabled of [true, false]) {
     await dark.setChecked(enabled);
     for (const section of ['Foundations', 'Components']) {
@@ -214,13 +329,14 @@ test('hover keeps the current section selected and only highlights inactive link
       await link.click();
       await expect(link).toHaveAttribute('aria-current', 'page');
       await page.mouse.move(0, 0);
-      const selected = await link.evaluate(el => getComputedStyle(el).backgroundColor);
+      const selected = await link.evaluate(el => getComputedStyle(el).color);
       await link.hover();
-      await expect(link).toHaveCSS('background-color', selected);
+      await expect(link).toHaveCSS('color', selected);
       const other = nav.locator('a:not([aria-current])');
-      const rest = await other.evaluate(el => getComputedStyle(el).backgroundColor);
+      const rest = await other.evaluate(el => getComputedStyle(el).color);
       await other.hover();
-      await expect(other).not.toHaveCSS('background-color', rest);
+      await expect(other).not.toHaveCSS('color', rest);
+      await expect(nav.locator('a[aria-current=page]')).toHaveCount(1);
     }
   }
 });
@@ -306,6 +422,41 @@ test('one working page and exact source for every shipped component', async ({ p
       .toBe(source.replaceAll('\r\n', '\n'));
   }
   expect(errors).toEqual([]);
+});
+
+test('Base and Refined preserve example state and source while switching styles', async ({ page }) => {
+  await page.goto(url + '#Button');
+  const styles = page.getByRole('group', { name: 'Example style' });
+  const base = styles.getByRole('radio', { name: 'Base' });
+  const refined = styles.getByRole('radio', { name: 'Refined' });
+  const play = page.locator('.play');
+  const clear = play.getByRole('button', { name: 'Clear', exact: true });
+  const source = await page.locator('.source code').innerText();
+  await expect(refined).toBeChecked();
+  await expect(play).not.toHaveCSS('background-image', 'none');
+  await play.getByRole('button', { name: 'Add one' }).click();
+  await expect(clear).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await refined.press('ArrowLeft');
+  await expect(base).toBeChecked();
+  await expect(play).toHaveCSS('background-image', 'none');
+  await expect(clear).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(play).toContainText('Count: 1');
+  await expect(page.locator('.source code')).toHaveText(source);
+  await page.getByRole('button', { name: 'Reset' }).click();
+  await expect(play).toContainText('Count: 0');
+  await expect(base).toBeChecked();
+  await chooseComponent(page, 'Select');
+  await expect(base).toBeChecked();
+  const select = page.getByRole('combobox', { name: 'File type' });
+  await expect(select.locator('selectedcontent')).toHaveCount(0);
+  await select.selectOption('images');
+  await base.press('ArrowRight');
+  await expect(refined).toBeChecked();
+  await expect(select.locator('selectedcontent')).toHaveText('Images');
+  await expect(play).toContainText('Selected value: images');
+  await base.check();
+  await expect(select.locator('selectedcontent')).toHaveCount(0);
+  await expect(select).toHaveValue('images');
 });
 
 test('TextField hover stays in the input row and never treats the placeholder as a value', async ({ page }) => {
@@ -677,6 +828,113 @@ test('Preview responds to container width and keeps its labels stationary during
   await expect(group.getByRole('button', { pressed: true })).toHaveAccessibleName('Tablet');
 });
 
+test('Preview resizes its sample shelf and preserves notes, filters and mounted content', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(url + '#Preview');
+  const example = page.locator('.example');
+  const app = example.getByRole('region', { name: 'Sample reading shelf' });
+  const node = await app.elementHandle();
+  const note = example.getByRole('textbox', { name: 'Reading note' });
+  await note.fill('Start with chapter two');
+  await example.getByRole('checkbox', { name: 'Favorites only' }).check();
+  for (const [mode, width, columns] of [['Mobile', 390, 1], ['Tablet', 768, 2], ['Desktop', 1280, 3]] as const) {
+    await example.getByRole('button', { name: mode, exact: true }).click();
+    await expect(app).toHaveCSS('width', `${width}px`);
+    expect(await app.locator('.shelf-books').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(columns);
+    await expect(note).toHaveValue('Start with chapter two');
+    await expect(example.getByRole('checkbox', { name: 'Favorites only' })).toBeChecked();
+    await expect(app.getByRole('article')).toHaveCount(2);
+    expect(await node!.evaluate(element => element.isConnected)).toBe(true);
+    const fit = (await example.locator('.preview-fit').boundingBox())!;
+    const viewport = (await app.boundingBox())!;
+    expect(viewport.width).toBeCloseTo(fit.width, 1);
+    expect(viewport.height).toBeCloseTo(fit.height, 1);
+  }
+});
+
+test('select picker icons stay square and at the trailing edge with motion faces in both themes', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(url + '#Select');
+  // Some browsers pad the native picker icon even when its content is empty.
+  await page.addStyleTag({ content: 'select::picker-icon { padding-inline: .15em; }' });
+  for (const width of [680, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const select = width === 680 ? page.getByRole('combobox', { name: 'Explore' })
+      : page.getByRole('combobox', { name: 'File type' });
+    for (const dark of [false, true]) {
+      await page.getByRole('switch', { name: 'Dark mode' }).setChecked(dark);
+      if (width === 1280) await select.selectOption('images');
+      const icon = await select.evaluate(el => {
+        const style = getComputedStyle(el, '::picker-icon');
+        const control = getComputedStyle(el);
+        const face = el.querySelector('button')!;
+        const bounds = el.getBoundingClientRect();
+        const iconStart = face.getBoundingClientRect().right + parseFloat(control.columnGap)
+          + parseFloat(style.marginInlineStart);
+        const iconWidth = parseFloat(style.width) + (style.boxSizing === 'border-box' ? 0
+          : parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
+            + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth));
+        const iconHeight = parseFloat(style.height) + (style.boxSizing === 'border-box' ? 0
+          : parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
+            + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth));
+        const iconEnd = iconStart + iconWidth;
+        return {
+          gap: parseFloat(style.marginInlineStart), width: iconWidth, height: iconHeight, display: style.display,
+          border: style.borderBottomWidth, color: style.borderBottomColor,
+          inset: bounds.right - parseFloat(control.borderRightWidth) - parseFloat(control.paddingRight) - iconEnd,
+          marginEnd: parseFloat(style.marginInlineEnd), shrink: style.flexShrink
+        };
+      });
+      expect(icon.gap).toBeGreaterThanOrEqual(0);
+      expect(icon.width).toBe(icon.height);
+      expect(icon.height).toBe(9);
+      expect(icon.border).toBe('2px');
+      expect(icon.display).not.toBe('none');
+      expect(icon.color).not.toBe('rgba(0, 0, 0, 0)');
+      expect(icon.shrink).toBe('0');
+      expect(icon.inset).toBeCloseTo(icon.marginEnd, 1);
+      await expect(select.locator('.ob-select-face > span')).toHaveCSS('opacity', '0');
+    }
+  }
+  // The base stylesheet must anchor its native icon too, without refined markup.
+  await page.locator('.example').evaluate(el => {
+    for (const ancestor of [el, ...Array.from(document.querySelectorAll('.ob-refined'))]) ancestor.classList.remove('ob-refined');
+    const select = document.createElement('select');
+    select.className = 'ob-control';
+    select.setAttribute('aria-label', 'Base picker');
+    select.innerHTML = '<option>All books</option><option>Favorites</option>';
+    el.append(select);
+  });
+  const base = page.getByRole('combobox', { name: 'Base picker' });
+  expect(await base.evaluate(el => parseFloat(getComputedStyle(el, '::picker-icon').marginInlineStart))).toBeGreaterThan(0);
+  await base.evaluate(el => el.style.appearance = 'auto');
+  await base.selectOption({ label: 'Favorites' });
+  await expect(base).toHaveValue('Favorites');
+  await expect(base.locator('.ob-select-face')).toHaveCount(0);
+  await expect(base).toHaveCSS('appearance', 'auto');
+});
+
+test('NavDrawer shows reading context, current links and counts while retaining its local route', async ({ page }) => {
+  await page.goto(url + '#NavDrawer');
+  const example = page.locator('.example');
+  await example.getByRole('textbox', { name: 'Find a book' }).fill('garden');
+  await expect(example.locator('.room-list li')).toHaveCount(1);
+  const menu = example.getByRole('button', { name: 'Menu', exact: true });
+  await menu.click();
+  await expect(example.getByRole('link', { name: 'Library 17', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(example.locator('.room-content')).toHaveAttribute('inert', '');
+  await example.getByRole('link', { name: 'Activity', exact: true }).click();
+  await expect(menu).toBeFocused();
+  await expect(example.getByRole('heading', { name: 'Activity' })).toBeVisible();
+  await expect(example).toContainText('Bookmark at page 42');
+  await expect(example.getByRole('textbox', { name: 'Find a book' })).toBeHidden();
+  await menu.click();
+  await example.getByRole('link', { name: 'Library 17', exact: true }).click();
+  await expect(example.getByRole('textbox', { name: 'Find a book' })).toHaveValue('garden');
+  await expect(example.locator('.room-list li')).toHaveCount(1);
+  await expect(page).toHaveURL(url + '#NavDrawer');
+});
+
 test('honeycomb accepts the packaged same-origin tile without data image permission', async ({ page }) => {
   const violations: string[] = [];
   page.on('console', message => { if (message.type() === 'error') violations.push(message.text()); });
@@ -715,7 +973,8 @@ test('Dropdown leaves controls interactive and dismisses without stealing outsid
   await expect(panel).toHaveCount(0);
 
   await trigger.press('Space');
-  await expect(available).toBeChecked();
+  await expect(available).not.toBeChecked();
+  await available.check();
   await panel.getByRole('button', { name: 'Apply' }).click();
   await expect(trigger).toBeFocused();
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
@@ -725,6 +984,40 @@ test('Dropdown leaves controls interactive and dismisses without stealing outsid
   await outside.focus();
   await expect(outside).toBeFocused();
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('Dropdown label clicks keep draft filters open; Apply commits and dismissal cancels', async ({ page }) => {
+  await page.setViewportSize({ width: 680, height: 900 });
+  await page.goto(url + '#Dropdown');
+  const example = page.locator('.example');
+  const trigger = example.getByRole('button', { name: 'Filters', exact: true });
+  const panel = example.getByRole('group', { name: 'Filters', exact: true });
+  const available = panel.getByRole('checkbox', { name: 'Available', exact: true });
+  const favorites = panel.getByRole('checkbox', { name: 'Favorites', exact: true });
+  await trigger.click();
+  await panel.getByText('Available', { exact: true }).click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(available).toBeChecked();
+  await expect(panel).toContainText('Draft: Available');
+  await expect(example.getByRole('status')).toHaveText('Showing: All books');
+  await panel.getByText('Favorites', { exact: true }).click();
+  await expect(favorites).toBeChecked();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await panel.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(example.getByRole('status')).toHaveText('Showing: Available and Favorites');
+  await trigger.click();
+  await panel.getByText('Available', { exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await expect(available).toBeChecked();
+  await expect(favorites).toBeChecked();
+  await panel.getByText('Favorites', { exact: true }).click();
+  await page.getByRole('button', { name: 'Copy code' }).click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await trigger.click();
+  await expect(favorites).toBeChecked();
 });
 
 test('ActionMenu stays inside nested preview bounds without scrolling the trigger', async ({ page }) => {
@@ -885,7 +1178,7 @@ test('mobile examples, status changes, copy fallback and deep links', async ({ p
   await page.getByRole('button', { name: 'Copy code' }).click();
   await expect(page.locator('.feedback')).toContainText('Code selected');
   expect(await page.evaluate(() => window.getSelection()?.toString())).toContain('TextField');
-  for (const name of ['Checkbox','Switch','Textarea','Select','RadioGroup','SelectableRow','Notice','Foundations']) {
+  for (const name of ['Checkbox','Switch','Textarea','Select','RadioGroup','SelectableRow','Notice']) {
     await explore.selectOption(name);
     await expect(page.locator('h1')).toHaveText(name);
     if (name === 'Checkbox') {
@@ -920,6 +1213,11 @@ test('mobile examples, status changes, copy fallback and deep links', async ({ p
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),name).toBe(true);
   }
+  const sections = page.getByRole('navigation', { name: 'Reference sections' });
+  await sections.getByRole('link', { name: 'Foundations' }).click();
+  await expect(page.locator('h1')).toHaveText('Foundations');
+  await expect(explore).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByLabel('Name', {exact:true}).fill('Sketch');
   await expect(page.locator('.swatch strong')).toHaveText('Sketch');
   const theme = page.getByRole('switch', { name: 'Dark mode' });
@@ -927,4 +1225,6 @@ test('mobile examples, status changes, copy fallback and deep links', async ({ p
   await theme.click();
   await expect(theme).not.toBeChecked();
   await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+  await sections.getByRole('link', { name: 'Components' }).click();
+  await expect(explore).toHaveValue('Button');
 });

@@ -36,10 +36,10 @@ The release body and attached `CHANGELOG.md` list non-merge commit subjects and 
 
 ## Verify and install the archive
 
-With GitHub CLI authenticated, run this from the consuming app in Bash. Use the exact released version, shown here for `0.6.1`.
+With GitHub CLI authenticated, run this from the consuming app in Bash. Use the exact published version. This example assumes `0.6.2` has been released.
 
 ```sh
-version=0.6.1
+version=0.6.2
 archive="obando-ui-$version.tgz"
 mkdir -p vendor
 gh release download "v$version" --repo chrisjobando/obando-ui \

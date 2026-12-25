@@ -1,6 +1,5 @@
 <script lang="ts">
   import { Notice, Select } from '@chrisjobando/obando-ui/svelte';
-  import { selectionMotion } from '@chrisjobando/obando-ui/refined';
 
   const messages = {
     info: 'Changes are local to this page.',
@@ -14,6 +13,6 @@
 </script>
 
 <div class="ob-stack">
-  <Select label="Message state" {options} bind:value={kind} {@attach selectionMotion} />
+  <Select label="Message state" {options} bind:value={kind} />
   <Notice {kind}>{messages[kind]}</Notice>
 </div>

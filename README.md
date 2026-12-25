@@ -6,9 +6,11 @@ Obando UI is the component library for the **Obando Design System**. It includes
 
 [![Obando UI in dark mode: the Button example after one click, with keyboard guidance and the Svelte source.](docs/guide.png)](https://ui.chrisobando.dev/#Button)
 
-Try **Add one**, then **Reset**. **Copy code** gives you the same [Svelte example](reference/examples/Button.svelte) the guide runs. Open [Foundations](https://ui.chrisobando.dev/#Foundations) to try a complete form in light and dark modes.
+Try **Add one**, then switch between **Base** and **Refined** without losing the count. The guide starts in **Refined** and keeps your choice as you browse. **Reset** restarts just the example. **Copy code** copies the [Svelte example](reference/examples/Button.svelte).
 
-The component index lists seven categories alphabetically, with components sorted by name in each. On desktop, expand any combination of categories or search by name or category. The search field stays visible as the list scrolls. On smaller screens, **Explore** uses the same groups and order.
+Open [Foundations](https://ui.chrisobando.dev/#Foundations) to compare semantic colors, typography, spacing and surfaces before trying a complete form in light and dark modes.
+
+The component index shows four always-visible groups in order: **Inputs & actions**, **Navigation**, **Content & layout**, and **Feedback & overlays**, with components sorted by name in each. Search by component or group; the previous category names (Actions, Forms, Data display, Utilities, Feedback and Overlays) still work. The search field stays visible as the list scrolls. The shell uses public `TopNav` and non-collapsible `SideNav` components. On smaller screens, **Explore** lists the same components in the same order. Use the top navigation to switch between **Components** and **Foundations**. The guide opens on **Button**.
 
 ## Build from source
 
@@ -21,7 +23,7 @@ pnpm install --frozen-lockfile
 pnpm build
 ```
 
-Open `guide.html` for the component reference or `style-lab.html` for the design playground. Both work offline. The library files are in `dist/`. Each guide example shows how to match its preview in your app. **Foundations** includes a combined form, motion tokens, a live meter and font licenses.
+Open `guide.html` for the component reference or `style-lab.html` for the design playground. Both work offline. The library files are in `dist/`. See [Match the guide in your app](#match-the-guide-in-your-app) for the optional refined styles and interactions.
 
 ## Use Obando UI in an app
 
@@ -54,17 +56,17 @@ Copy `style.css`, `ibm-plex-sans.woff2` and `outfit.woff2` from `dist/` into a d
 
 ### Local package archive
 
-Obando UI isn't published to npm. [Download and verify a release archive](docs/releasing.md#verify-and-install-the-archive) or run these commands in the **library** checkout after installing dependencies. Use the version from [package.json](package.json) (shown for `0.6.1`):
+Obando UI isn't published to npm. [Download and verify a release archive](docs/releasing.md#verify-and-install-the-archive) or run these commands in the **library** checkout after installing dependencies. Use the version from [package.json](package.json) (shown for `0.6.2`):
 
 ```sh
-pnpm pack --out obando-ui-0.6.1.tgz
-pnpm verify:pack obando-ui-0.6.1.tgz
+pnpm pack --out obando-ui-0.6.2.tgz
+pnpm verify:pack obando-ui-0.6.2.tgz
 ```
 
 Packing rebuilds `dist/` but doesn't include `guide.html`. If you already have the matching `.tgz` from [project-starter](https://github.com/chrisjobando/project-starter/tree/main/vendor), skip packing. Copy the archive into your **app's** `vendor/` directory and run this from the app root:
 
 ```sh
-pnpm add ./vendor/obando-ui-0.6.1.tgz
+pnpm add ./vendor/obando-ui-0.6.2.tgz
 ```
 
 Keep the archive with the app so other checkouts can install it. Import the stylesheet once in your root layout or bundler entry:
@@ -141,6 +143,8 @@ if (import.meta.env.DEV) {
 ```
 
 Keep the production app entry unchanged. In SvelteKit, restrict preview routes to local development on both server and client. Preserve the same server-rendered app or iframe during hydration. Verify that production output contains neither the shell nor the fixture tools; hiding a static import behind `{#if dev}` alone is not enough.
+
+To preview the guide in the shell, run `pnpm check`, `pnpm build:guide` and `pnpm lab:dev`. Open **http://127.0.0.1:4187/reference/local-preview/**. The development-only entry hosts the built `guide.html` in one persistent iframe, so viewport media queries, dialogs, component state and hash navigation keep their real browser behavior. **Open standalone guide** opens the offline entry without the shell. Rebuild `guide.html` after editing the guide; resizing the shell never reloads it.
 
 ## Design playground
 

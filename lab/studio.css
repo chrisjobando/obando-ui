@@ -323,6 +323,7 @@
     content: '';
     width: 7px;
     height: 7px;
+    padding: 0;
     margin-inline-end: 3px;
     border: solid currentColor;
     border-width: 0 2px 2px 0;

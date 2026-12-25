@@ -238,6 +238,7 @@
       content: '';
       width: 7px;
       height: 7px;
+      padding: 0;
       margin-inline-end: 3px;
       border: solid currentColor;
       border-width: 0 2px 2px 0;
@@ -283,6 +284,7 @@
 .ob-control:placeholder-shown + .ob-caret { margin-inline-start: -3px; }
 select.ob-control > .ob-select-face {
   display: grid;
+  flex: 1;
   min-width: 0;
   text-align: start;
   color: inherit;

@@ -13,30 +13,85 @@
   let value = $state(65);
   const options = ['Design', 'Engineering'].map(label => ({ label, value: label }));
   const visibilityOptions = ['Private', 'Team'].map(label => ({ label, value: label }));
+  const colors = [
+    ['Canvas', '--ob-bg'], ['Surface', '--ob-surface'],
+    ['Text', '--ob-text'], ['Muted text', '--ob-muted'],
+    ['Border', '--ob-line'], ['Accent fill', '--ob-accent'],
+    ['On accent', '--ob-on-accent'], ['Focus', '--ob-focus'],
+    ['Success', '--ob-success'], ['Danger', '--ob-danger']
+  ] as const;
+  const spacing = [
+    ['--ob-space-1', '4px'], ['--ob-space-2', '8px'], ['--ob-space-3', '12px'],
+    ['--ob-space-4', '16px'], ['--ob-space-5', '20px'], ['--ob-space-6', '24px'],
+    ['--ob-space-8', '32px']
+  ] as const;
 </script>
 
 <h1>Foundations</h1>
-<p class="description">Try the form and toggle Dark mode to compare the light and dark palettes. The base components need only <code>style.css</code>.</p>
-<div class="foundation-grid">
-  <section class="ob-surface ob-stack">
-    <h2>Type &amp; color</h2>
-    <strong class="specimen-title">Outfit</strong>
-    <p>IBM Plex Sans for body text, labels and controls.</p>
-    <div class="swatch">Base light: Lavender #C6ADF7 · Base dark: Violet #BCA3FF</div>
-    <p>The preview controls use lavender in both light and dark modes. Use <code>--ob-accent</code> with <code>--ob-on-accent</code> for fills and text. Use <code>--ob-focus</code> for focus rings.</p>
+<p class="description">Color roles, type and spacing from <code>style.css</code>, followed by the optional refined treatment. Toggle Dark mode to compare the same tokens in both themes.</p>
+<section class="foundation-section ob-stack" aria-labelledby="foundation-colors">
+  <h2 id="foundation-colors">Semantic color</h2>
+  <p>Choose a role, not a fixed color. Pair <code>--ob-accent</code> with <code>--ob-on-accent</code>; use <code>--ob-focus</code> for focus rings.</p>
+  <dl class="color-specimens">
+    {#each colors as [label, token] (token)}
+      <div>
+        <dt><span class="color-chip" style:background="var({token})" aria-hidden="true"></span>{label}</dt>
+        <dd><code>{token}</code></dd>
+      </div>
+    {/each}
+  </dl>
+</section>
+<div class="foundation-grid foundation-reference">
+  <section class="ob-stack" aria-labelledby="foundation-type">
+    <h2 id="foundation-type">Typography</h2>
+    <div class="type-specimen">
+      <p class="specimen-title">A place for good ideas.</p>
+      <p><code>--ob-heading</code> · Outfit</p>
+    </div>
+    <div class="type-specimen">
+      <p class="specimen-body">Keep the next step clear. Body text, labels and controls use IBM Plex Sans.</p>
+      <p><code>--ob-body</code> · IBM Plex Sans</p>
+    </div>
+    <p class="specimen-muted">Supporting text uses <code>--ob-muted</code>. Fonts include Latin coverage and system fallbacks.</p>
   </section>
-  <section class="ob-surface ob-stack">
-    <h2>Spacing &amp; motion</h2>
-    <p>Leave 12px between rows and 24px between sections. Controls are at least 44px tall.</p>
-    <p>To match the previews, load the optional <code>refined.css</code> after <code>style.css</code>. Add <code>class="ob-refined"</code> and <code>use:refinedHybrid</code> to the controls’ wrapper.</p>
-    <p>Tab shows the focus ring. Use arrows to change a selection and Space to toggle a choice. Reduced motion removes movement but keeps focus and selection visible.</p>
+  <section class="ob-stack" aria-labelledby="foundation-spacing">
+    <h2 id="foundation-spacing">Spacing</h2>
+    <dl class="spacing-specimens">
+      {#each spacing as [token, size] (token)}
+        <div>
+          <dt><code>{token}</code></dt>
+          <dd><span class="spacing-bar" style:width="var({token})" aria-hidden="true"></span>{size}</dd>
+        </div>
+      {/each}
+    </dl>
+    <p><code>--ob-gap</code> is 12px between rows; <code>--ob-section</code> is 24px between sections. <code>ob-stack</code> and <code>ob-cluster</code> use the gap token. Controls are at least 44px tall.</p>
   </section>
 </div>
-<form class="foundation-grid ob-refined" use:refinedHybrid
-  onsubmit={(e) => { e.preventDefault(); result = 'Valid input. Nothing was sent.'; }}
-  oninput={() => result = ''}>
+<section class="foundation-section ob-stack" aria-labelledby="foundation-surfaces">
+  <h2 id="foundation-surfaces">Surfaces &amp; depth</h2>
+  <p>Use a surface to group related content, not to enclose every label. These specimens share <code>ob-surface</code>; only the second opts into refinement.</p>
+  <div class="foundation-grid surface-specimens">
+    <section class="ob-surface ob-stack">
+      <h3>Base surface</h3>
+      <p><code>--ob-surface</code> fill and <code>--ob-line</code> border from <code>style.css</code>.</p>
+    </section>
+    <div class="ob-refined">
+      <section class="ob-surface ob-stack">
+        <h3>Refined surface</h3>
+        <p><code>--ob-surface-line</code> and a muted 1px <code>--ob-layer-edge</code>. Pressed controls use <code>--ob-recess</code>.</p>
+      </section>
+    </div>
+  </div>
+  <p>Load <code>refined.css</code> after <code>style.css</code>, then add <code>class="ob-refined"</code> and <code>use:refinedHybrid</code> to the controls’ wrapper, as in the form below.</p>
+</section>
+<section class="foundation-section ob-stack" aria-labelledby="foundation-form">
+  <h2 id="foundation-form">Foundations in use</h2>
+  <p>Try a complete form. Tab shows the focus ring; arrows change a selection and Space toggles a choice. Reduced motion removes movement but keeps focus and selection visible.</p>
+  <form class="foundation-grid ob-refined" use:refinedHybrid
+    onsubmit={(e) => { e.preventDefault(); result = 'Valid input. Nothing was sent.'; }}
+    oninput={() => result = ''}>
   <section class="ob-surface ob-stack">
-    <h2>Fields &amp; actions</h2>
+    <h3>Fields &amp; actions</h3>
     <TextField label="Name" required maxlength={60} bind:value={name} />
     <Textarea label="Summary" rows={3} maxlength={320} hint="Optional, up to 320 characters." bind:value={summary} />
     <Select label="Visibility" options={visibilityOptions} bind:value={visibility} {@attach selectionMotion} />
@@ -49,7 +104,7 @@
     <span role="status">{result}</span>
   </section>
   <section class="ob-surface ob-stack">
-    <h2>Selection controls</h2>
+    <h3>Selection controls</h3>
     <RadioGroup name="category" label="Entry category" {options} bind:value={category} />
     <Checkbox label="Mark as favorite" bind:checked={favorite} />
     <Switch label="Show live preview" bind:checked={live} />
@@ -62,6 +117,7 @@
     {/if}
   </section>
 </form>
+</section>
 <div class="foundation-grid ob-refined" use:refinedHybrid>
   <section class="ob-surface ob-stack">
     <h2>Feedback</h2>
