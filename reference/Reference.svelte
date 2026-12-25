@@ -1,21 +1,29 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { SvelteSet } from 'svelte/reactivity';
-  import { Button, Switch, TextField } from '@chrisjobando/obando-ui/svelte';
+  import { Button, RadioGroup, SideNav, Switch, TextField, TopNav } from '@chrisjobando/obando-ui/svelte';
   import { refinedHybrid, selectionMotion } from '@chrisjobando/obando-ui/refined';
-  import logo from '../brand/glasses.svg';
-  import { catalog } from './catalog';
+  import lightLogo from '../brand/glasses-light.svg';
+  import darkLogo from '../brand/glasses-dark.svg';
+  import { catalog, groups } from './catalog';
   import Foundations from './Foundations.svelte';
   import { version } from '../package.json';
 
   const uid = $props.id();
-  const groups = [...new Set(catalog.map(item => item.group))];
+  const sections = [
+    { label: 'Components', href: '#Button' },
+    { label: 'Foundations', href: '#Foundations' }
+  ];
   const system = matchMedia('(prefers-color-scheme: dark)');
   const initialTheme = document.documentElement.dataset.theme;
   let dark = $state(initialTheme ? initialTheme === 'dark' : system.matches);
   let query = $state('');
   let reset = $state(0);
   let feedback = $state('');
+  let exampleStyle = $state('refined');
+  const exampleStyles = [
+    { label: 'Base', value: 'base' },
+    { label: 'Refined', value: 'refined' }
+  ];
   let timer: ReturnType<typeof setTimeout>;
 
   function pageName() {
@@ -25,19 +33,15 @@
   let name = $state(pageName());
   let current = $derived(catalog.find(item => item.name === name));
   let exampleSource = $derived(current?.source);
-  const expanded = new SvelteSet<string>();
   let term = $derived(query.trim().toLowerCase());
+  let categorySearch = $derived(catalog.some(item => item.category.toLowerCase() === term));
   let matches = $derived(catalog.filter(item =>
-    `${item.name} ${item.group}`.toLowerCase().includes(term)
+    categorySearch ? item.category.toLowerCase() === term
+      : `${item.name} ${item.group} ${item.category}`.toLowerCase().includes(term)
   ));
 
-  function toggleGroup(group: string) {
-    if (expanded.has(group)) expanded.delete(group);
-    else expanded.add(group);
-  }
   async function revealCurrent() {
     if (!current) return;
-    expanded.add(current.group);
     await tick();
 
     // Keep the document and keyboard focus in place while revealing the link.
@@ -78,6 +82,41 @@
     dark = checked;
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   }
+  // Reattach after navigation/reset, never remount the demo for a style change.
+  function previewEffects(component: string, _revision: number) {
+    return (host: HTMLElement) => {
+      const effects = refinedHybrid(host);
+      const picker = component === 'Select' || component === 'Notice'
+        ? host.querySelector<HTMLSelectElement>('select.ob-control') : null;
+      const stopSelection = picker ? selectionMotion(picker) : undefined;
+      return () => {
+        stopSelection?.();
+        effects.destroy();
+      };
+    };
+  }
+  function fitIndex(index: HTMLElement) {
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const top = Math.max(10, index.getBoundingClientRect().top);
+      index.style.setProperty('--index-available', `${Math.max(0, innerHeight - top - 10)}px`);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    const observer = new ResizeObserver(schedule);
+    observer.observe(document.querySelector('.masthead')!);
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    measure();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      cancelAnimationFrame(frame);
+    };
+  }
   onMount(() => {
     void revealCurrent();
     const follow = () => {
@@ -115,18 +154,17 @@
 
 <header class="masthead ob-refined ob-cluster" use:refinedHybrid>
   <div class="brand">
-    <img src={logo} class="brand-glasses" alt="" width="72" height="30" />
+    <img src={dark ? darkLogo : lightLogo} class="brand-glasses" alt="" width="72" height="30" />
     Obando UI <small>v{version}</small>
   </div>
-  <nav class="ob-cluster" aria-label="Reference sections">
-    <a href="#Button" aria-current={current ? 'page' : undefined}>Components</a>
-    <a href="#Foundations" aria-current={name === 'Foundations' ? 'page' : undefined}>Foundations</a>
+  <div class="header-tools ob-cluster">
+    <TopNav label="Reference sections" items={sections} current={current ? '#Button' : '#Foundations'} />
     <Switch label="Dark mode" bind:checked={() => dark, changeTheme} />
-  </nav>
+  </div>
 </header>
 
 <div class="book">
-  <nav class="index ob-refined" aria-label="Component index" use:refinedHybrid>
+  <aside class="index ob-refined" aria-label="Component index" use:refinedHybrid {@attach fitIndex}>
     <div class="index-search">
       <div class="index-title">Components <span>{catalog.length}</span></div>
       <TextField id="{uid}-search" type="search" label="Find a component" bind:value={() => query, updateSearch} />
@@ -134,24 +172,13 @@
     <div class="index-groups" id="{uid}-groups">
       {#each groups as group, index (group)}
         {@const items = matches.filter(item => item.group === group)}
-        {@const linksId = `${uid}-links-${index}`}
-        {@const open = !!term || expanded.has(group)}
         {#if items.length}
-          <div class="index-group">
-            <h2>
-              <button type="button" class="index-toggle" aria-expanded={open}
-                aria-controls={linksId} disabled={!!term} onclick={() => toggleGroup(group)}>
-                {group}
-                <span class="index-count">{items.length}</span>
-                <span class="ob-chevron" aria-hidden="true"></span>
-              </button>
-            </h2>
-            <div class="index-links" id={linksId} hidden={!open}>
-              {#each items as item (item.name)}
-                <a href="#{item.name}" aria-current={name === item.name ? 'page' : undefined}>{item.name}</a>
-              {/each}
-            </div>
-          </div>
+          <section class="index-group" aria-labelledby="{uid}-group-{index}">
+            <h2 id="{uid}-group-{index}">{group} <span class="index-count">{items.length}</span></h2>
+            <SideNav label={group} collapsible={false}
+              items={items.map(item => ({ label: item.name, href: `#${item.name}` }))}
+              current="#{name}" />
+          </section>
         {/if}
       {/each}
       {#if !matches.length}
@@ -161,21 +188,22 @@
         </div>
       {/if}
     </div>
-  </nav>
-  <nav class="mobile-index ob-refined" aria-label="Component index" use:refinedHybrid>
-    <label for="explore">Explore</label>
-    <select id="explore" class="ob-control" value={name} {@attach selectionMotion}
-      onchange={(e) => location.hash = e.currentTarget.value}>
-      <option>Foundations</option>
-      {#each groups as group (group)}
-        <optgroup label={group}>
-          {#each catalog.filter(item => item.group === group) as item (item.name)}
-            <option>{item.name}</option>
-          {/each}
-        </optgroup>
-      {/each}
-    </select>
-  </nav>
+  </aside>
+  {#if current}
+    <nav class="mobile-index ob-refined" aria-label="Component index" use:refinedHybrid>
+      <label for="explore">Explore</label>
+      <select id="explore" class="ob-control" value={name} {@attach selectionMotion}
+        onchange={(e) => location.hash = e.currentTarget.value}>
+        {#each groups as group (group)}
+          <optgroup label={group}>
+            {#each catalog.filter(item => item.group === group) as item (item.name)}
+              <option>{item.name}</option>
+            {/each}
+          </optgroup>
+        {/each}
+      </select>
+    </nav>
+  {/if}
   <main id="{uid}-main" tabindex="-1">
     {#if current}
       {@const Example = current.demo}
@@ -184,13 +212,16 @@
       <section class="live ob-surface" aria-label="Live example">
         <div class="strip ob-cluster ob-refined" use:refinedHybrid>
           <h2>Live example</h2>
+          <RadioGroup label="Example style" name="{uid}-example-style" class="example-style"
+            segmented options={exampleStyles} bind:value={exampleStyle} />
           <Button variant="secondary" class="quiet" onclick={() => reset++}>
             <span class="ob-cluster">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>Reset
             </span>
           </Button>
         </div>
-        <div class="play ob-refined ob-honeycomb" use:refinedHybrid>
+        <div class={['play', exampleStyle === 'refined' && 'ob-refined ob-honeycomb']}
+          {@attach exampleStyle === 'refined' && previewEffects(name, reset)}>
           <div class="example">
             {#key `${name}:${reset}`}<Example />{/key}
           </div>
@@ -218,15 +249,5 @@
         <pre><code id="{uid}-code">{exampleSource}</code></pre>
       </section>
     {/if}
-    <div class="installation">
-      <p><strong>Base setup.</strong> Add this once to your layout script:
-        <code>import '@chrisjobando/obando-ui/style.css';</code></p>
-      <p><strong>Match the previews (optional).</strong> In your layout script, add this import after
-        <code>style.css</code>: <code>import '@chrisjobando/obando-ui/refined.css';</code></p>
-      <p>Wrap the example in
-        <code>&lt;div class="ob-refined ob-honeycomb" use:refinedHybrid&gt;…&lt;/div&gt;</code>.
-        Omit <code>ob-honeycomb</code> to skip the grid. Import the action in the wrapper’s component script:</p>
-      <code>import {'{ refinedHybrid }'} from '@chrisjobando/obando-ui/refined';</code>
-    </div>
   </main>
 </div>
