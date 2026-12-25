@@ -6,27 +6,29 @@ Both workflows run only for the public, non-fork `chrisjobando/obando-ui` reposi
 
 Restrict creation of `v*` tags to trusted maintainers and prevent tag updates and deletion. A tag selects the workflow code as well as the package. Review the packed files and commit subjects for public distribution. Actions needs permission to create releases; no personal access token or registry credentials are needed.
 
-1. Bump `version` in `package.json` and keep `private: true`. Merge the change into the default branch and wait for CI to pass.
-2. Fetch the reviewed revision and inspect it. From a clean checkout, the following Bash commands target the tip of `main`:
+1. Bump `version` in `package.json`, keep `private: true` and update the archive examples. Run the [pull request checks](../README.md#run-the-pull-request-checks). Once the reviewed PR is merged, record its full merge SHA. Require successful **push** runs of both **Library CI** and **Component reference** on that exact revision. A green PR alone isn't sufficient.
+2. Fetch the default branch and tags. From a clean checkout, set `revision` to the reviewed merge SHA, not a later tip of `main`. Stop if it isn't on the first-parent history:
 
    ```sh
    git fetch origin main --tags
-   git switch --detach origin/main
+   git rev-list --first-parent origin/main | grep -Fx "$revision"
+   git switch --detach "$revision"
    git log -1 --oneline
    tag="v$(node -p "require('./package.json').version")"
    echo "$tag"
    ```
 
-3. When the revision and version are correct, create and push **only** that new tag:
+3. Confirm that no local or remote tag, release or draft already uses this version. Once publication is approved, create the annotated tag, inspect the generated notes and push **only** that new tag:
 
    ```sh
-   git tag -a "$tag" -m "Obando UI $tag"
+   git tag -a "$tag" "$revision" -m "Obando UI $tag"
+   node scripts/release-notes.mjs "$tag"
    git push origin "refs/tags/$tag"
    ```
 
 4. Watch **Actions > Package release**. The tag must be a stable `vX.Y.Z` without leading zeroes, match the package version and point to a first-parent commit of the default branch. Ordinary pushes, pull requests, prereleases and tag updates do not publish.
 
-The read-only job packs once, verifies that exact archive, checks types and runs the built guide's Chromium tests. The separate release job checks the digest, repository visibility and live tag before creating the release. It does not check out or execute package code.
+The read-only job verifies the versioned archive, checks types and runs Chromium against the built guide and the packaged preview. The separate release job checks the digest, repository visibility and live tag before creating the release. It does not check out or execute package code.
 
 The release body and attached `CHANGELOG.md` list non-merge commit subjects and short hashes, including direct commits and work from merged branches. The range starts after the nearest earlier mainline tag matching this package's name and version. Without one, it includes the entire history. To preview it from a complete checkout at a local tag, run `node scripts/release-notes.mjs "$tag"`.
 
@@ -34,10 +36,10 @@ The release body and attached `CHANGELOG.md` list non-merge commit subjects and 
 
 ## Verify and install the archive
 
-With GitHub CLI authenticated, run this from the consuming app in Bash. Replace `0.2.1` with the released version.
+With GitHub CLI authenticated, run this from the consuming app in Bash. Use the exact released version, shown here for `0.6.1`.
 
 ```sh
-version=0.2.1
+version=0.6.1
 archive="obando-ui-$version.tgz"
 mkdir -p vendor
 gh release download "v$version" --repo chrisjobando/obando-ui \
@@ -45,7 +47,7 @@ gh release download "v$version" --repo chrisjobando/obando-ui \
 (cd vendor && sha256sum --check "$archive.sha256") && pnpm add "./vendor/$archive"
 ```
 
-Stop on a mismatch. On macOS, use `shasum -a 256 --check` instead of `sha256sum --check`. Keep the archive, dependency and lockfile in sync.
+Stop on a mismatch. On macOS, use `shasum -a 256 --check` instead of `sha256sum --check`. Keep the archive, dependency and lockfile in sync. Replace any temporary local preview dependency with the verified release asset, not a renamed test archive. Leave previous releases intact.
 
 ## View the guide locally
 
