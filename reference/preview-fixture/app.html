@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fixture app</title>
+  <style>
+    body { margin: 0; font: 16px system-ui; }
+    main { display: grid; align-content: start; gap: 16px; padding: 24px; }
+    .responsive::before { content: "Wide app"; }
+    @media (max-width: 500px) { .responsive::before { content: "Phone app"; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Fixture app</h1>
+    <a href="#notes">Notes</a>
+    <label>Draft <input aria-label="Draft"></label>
+    <div class="responsive"></div>
+  </main>
+  <script>document.querySelector('main').dataset.fixture = crypto.randomUUID();</script>
+</body>
+</html>

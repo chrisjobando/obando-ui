@@ -29,6 +29,7 @@ assert.deepEqual(manifest.exports, {
   './refined': { types: './dist/refined.d.ts', default: './dist/refined.js' },
   './parallax': { types: './dist/parallax.d.ts', default: './dist/parallax.js' },
   './svelte': { types: './dist/index.d.ts', svelte: './dist/index.js', default: './dist/index.js' },
+  './preview': { types: './dist/preview/index.d.ts', svelte: './dist/preview/index.js', default: './dist/preview/index.js' },
   './package.json': './package.json'
 });
 
@@ -37,7 +38,9 @@ for (const file of ['brand/glasses.svg', 'brand/glasses-light.svg', 'brand/glass
   'dist/momentum.js', 'dist/momentum.d.ts', 'dist/reorder.js', 'dist/reorder.d.ts',
   'dist/navigation.js', 'dist/navigation.d.ts', 'dist/action-menu.js', 'dist/action-menu.d.ts',
   'dist/badge.js', 'dist/badge.d.ts', 'dist/lift.js', 'dist/lift.d.ts',
-  'dist/internal/Disclosure.svelte', 'dist/internal/Disclosure.svelte.d.ts']) {
+  'dist/internal/Disclosure.svelte', 'dist/internal/Disclosure.svelte.d.ts',
+  'dist/preview/index.js', 'dist/preview/index.d.ts', 'dist/preview/viewport.js', 'dist/preview/viewport.d.ts',
+  'dist/preview/PreviewShell.svelte', 'dist/preview/PreviewShell.svelte.d.ts', 'dist/preview/preview.css']) {
   assert(read(file).equals(readFileSync(file)), `Packed ${file} differs from the build`);
 }
 

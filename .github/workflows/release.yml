@@ -56,6 +56,7 @@ jobs:
           tar -xOzf "$archive" package/package.json |
             jq -e --arg version "${GITHUB_REF_NAME#v}" '.version == $version and .private == true'
           sha256sum "$archive" > "$archive.sha256"
+          echo "OBANDO_PREVIEW_ARCHIVE=$RUNNER_TEMP/release/$archive" >> "$GITHUB_ENV"
       - run: pnpm check:types
       - run: pnpm build:guide
       - run: pnpm exec playwright install --with-deps --only-shell chromium

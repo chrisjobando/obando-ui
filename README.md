@@ -54,17 +54,17 @@ Copy `style.css`, `ibm-plex-sans.woff2` and `outfit.woff2` from `dist/` into a d
 
 ### Local package archive
 
-Obando UI isn't published to npm. [Download and verify a release archive](docs/releasing.md#verify-and-install-the-archive) or run these commands in the **library** checkout after installing dependencies. Use the version from [package.json](package.json) (shown for `0.6.0`):
+Obando UI isn't published to npm. [Download and verify a release archive](docs/releasing.md#verify-and-install-the-archive) or run these commands in the **library** checkout after installing dependencies. Use the version from [package.json](package.json) (shown for `0.6.1`):
 
 ```sh
-pnpm pack --out obando-ui-0.6.0.tgz
-pnpm verify:pack obando-ui-0.6.0.tgz
+pnpm pack --out obando-ui-0.6.1.tgz
+pnpm verify:pack obando-ui-0.6.1.tgz
 ```
 
 Packing rebuilds `dist/` but doesn't include `guide.html`. If you already have the matching `.tgz` from [project-starter](https://github.com/chrisjobando/project-starter/tree/main/vendor), skip packing. Copy the archive into your **app's** `vendor/` directory and run this from the app root:
 
 ```sh
-pnpm add ./vendor/obando-ui-0.6.0.tgz
+pnpm add ./vendor/obando-ui-0.6.1.tgz
 ```
 
 Keep the archive with the app so other checkouts can install it. Import the stylesheet once in your root layout or bundler entry:
@@ -89,6 +89,58 @@ With Svelte `^5.57.1` and the stylesheet loaded, import components from `@chrisj
   <TextField label="Name" name="name" bind:value={name} required />
 </Dialog>
 ```
+
+## Development-only local preview
+
+**New in 0.6.1:** import `PreviewShell` from `@chrisjobando/obando-ui/preview` to switch between Desktop, Tablet and Mobile without remounting the app. This optional Svelte 5 entry is separate from `/svelte`, `/refined` and the standalone CSS entries. The 0.6.0 release has the `Preview` toolbar but not the shell.
+
+The shell places an optional **Demo tools** row below the **Local preview** selector. Only the app viewport changes size. The controls stay at browser width, and the app keeps its own banner landmark. Supply the tools as a snippet; keep fixture actions, profiles, authentication, routing, storage and the app's existing Momentum lifecycle in the consuming app.
+
+Import `style.css` once as usual. The shell imports its own small layout stylesheet. This example belongs in a **development-only wrapper module**:
+
+```svelte
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import { PreviewShell, type PreviewView } from '@chrisjobando/obando-ui/preview';
+
+  let { children: app, tools }: { children: Snippet; tools?: Snippet } = $props();
+  let mode = $state<PreviewView>('desktop');
+</script>
+
+<PreviewShell bind:mode {tools}>
+  {#snippet children(viewport)}
+    <div style:width={`${viewport.width}px`} style:height={`${viewport.height}px`} style:overflow="auto">
+      {@render app()}
+    </div>
+  {/snippet}
+</PreviewShell>
+```
+
+| API | Contract |
+|---|---|
+| `mode` | Bindable `desktop` (default), `tablet` or `mobile`. The app may restore/persist it in its existing per-tab storage. |
+| `children(viewport)` | One unkeyed, structural app mount. Receives `{ width, height, scale }`. Supply the existing native app or its original iframe; do not key or navigate it when mode changes. |
+| `tools` | Optional snippet containing app-owned controls. If supplied, the shell renders one `[data-preview-tools]` target **inside its outer header**, below the selector. Omit the snippet entirely outside demo mode. An empty snippet reserves a target for an app-owned external mount. |
+| `previewViewport(mode, availableWidth, availableHeight)` | Shared sizing helper; rejects invalid modes, negative sizes and nonfinite sizes. `isPreviewView(value)` validates a stored mode. |
+
+Mobile is **390 x 844** and Tablet **768 x 1024** CSS pixels. Desktop is at least **1280** pixels wide and has no preset height cap. The app scales down to fit the real available stage width; its height is limited to the remaining stage height divided by that scale. The shell measures the stage again when tools wrap, mount or disappear. It does not animate resizing.
+
+The toolbar retains the existing `Preview` layout: 52px tall, a 154px selector below 384px and a 298px selector from 384px up. Its title and size are visually hidden below 640px, but buttons keep their accessible names. Arrow keys wrap through the modes and move focus. Existing theme, forced-color and reduced-motion behavior remain unchanged. Use wrapping layouts, semantic labels and keyboard-accessible controls for the tools, including at 320px.
+
+The app inherits `--view-width`, `--view-height`, `--toolbar-height` (selector plus tools) and `--fit`. A direct child iframe fills the viewport automatically. The shell never creates an iframe, changes its `src`, intercepts navigation, resets scrolling or mounts another app-root enhancement. Preserve those responsibilities in the original host. Same-document apps should use container queries for simulated responsiveness: resizing a wrapper does **not** change `window.innerWidth`, viewport media queries or native top-layer dialog positioning. Existing app-specific dialog sizing/insets must remain local.
+
+### Keep it out of production
+
+Gate the **import of the development wrapper**, not just its rendered markup:
+
+```ts
+if (import.meta.env.DEV) {
+  const { start } = await import('./local-preview');
+  start();
+}
+```
+
+Keep the production app entry unchanged. In SvelteKit, restrict preview routes to local development on both server and client. Preserve the same server-rendered app or iframe during hydration. Verify that production output contains neither the shell nor the fixture tools; hiding a static import behind `{#if dev}` alone is not enough.
 
 ## Design playground
 
@@ -393,9 +445,11 @@ pnpm test:lab
 pnpm test:visual # Windows only
 ```
 
-`check:pack` builds `dist` through `prepack`, creates `obando-ui.tgz` and checks the files inside it. To check an existing archive without rebuilding, run `pnpm verify:pack path/to/archive.tgz` from the same checkout. The remaining checks reuse `dist`, so start with `check:pack` after changing the library.
+`check:pack` builds `dist` through `prepack`, creates `obando-ui.tgz` and checks the files inside it. To check an existing archive without rebuilding, run `pnpm verify:pack path/to/archive.tgz` from the same checkout. Start with `check:pack` after changing the library.
 
-`test:guide` runs the offline guide interaction tests and axe scans of all component examples on light desktop and dark mobile, including the open action menu, dropdown, dialog and drawer. On Linux, add `--with-deps` to the Playwright install command to install system dependencies.
+`test:guide` runs the offline guide interaction tests and axe scans of all component examples on light desktop and dark mobile, including the open action menu, dropdown, dialog and drawer. It also runs the packed preview tests. On Linux, add `--with-deps` to the Playwright install command to install system dependencies.
+
+Run `pnpm test:preview` for just the [local preview](#development-only-local-preview). An isolated, loopback-only fixture loads the packed library and checks app state, iframe hydration, viewport sizing, keyboard controls, themes, tool mounting and production exclusion. To exercise a specific archive without repacking, set `OBANDO_PREVIEW_ARCHIVE` to its path and run `pnpm exec playwright test preview.spec.ts`.
 
 Run `test:visual` **on Windows** with Playwright's bundled Chromium, as in CI. It compares each example (overlays open) with checked-in light and dark screenshots at desktop and mobile widths. For an intentional change, run `pnpm test:visual --update-snapshots=changed`, review the changed PNGs under `reference/examples.spec.ts-snapshots`, then rerun without the update flag. Don't generate baselines on another OS.
 
