@@ -797,7 +797,10 @@ test.describe('touch controls', () => {
 
   test('Switch previews a drag, cancels and commits once without consuming the next tap', async ({ page }) => {
     await page.goto(url + '#Switch');
-    const toggle = entry(page, 'Switch').getByRole('switch', { name: 'Show summary' });
+    const demo = entry(page, 'Switch').locator('.example');
+    const toggle = demo.getByRole('switch', { name: 'Show summary' });
+    const summary = demo.getByText('Three entries updated today.');
+    await page.evaluate(() => document.fonts.ready);
     const touch = await touchInput(page);
     const box = (await toggle.boundingBox())!;
     const at = (x: number) => ({ x: box.x + x, y: box.y + box.height / 2 });
@@ -814,8 +817,12 @@ test.describe('touch controls', () => {
     await touch('touchMove', at(12));
     await touch('touchEnd');
     await expect(toggle).not.toBeChecked();
+    await expect(summary).toBeHidden();
+    expect(await toggle.boundingBox()).toEqual(box);
     await toggle.tap();
     await expect(toggle).toBeChecked();
+    await expect(summary).toBeVisible();
+    expect(await toggle.boundingBox()).toEqual(box);
   });
 
   test('segmented radios stretch and reverse without selecting before release', async ({ page }) => {
@@ -1709,16 +1716,18 @@ test('the Stepper pulse and connector paint on the same row at fractional offset
   await page.evaluate(() => document.fonts.ready);
   // CSS centers can agree even when rasterization snaps only the connector.
   await page.addStyleTag({ content: '.example .ob-stepper::before { background:red } .example .ob-stepper::after { background:lime }' });
-  await steps.evaluate(el => {
+  const paintHeight = await steps.evaluate(el => {
     const y = el.getBoundingClientRect().top;
     el.style.top = `${Math.floor(y) + .375 - y}px`;
+    // Windows font smoothing adds red and green pixels to the labels below the track.
+    return parseFloat(getComputedStyle(el, '::before').height);
   });
   await steps.getByRole('button', { name: 'Borrow', exact: true }).press('Enter');
   await pauseTravel(steps);
-  const [pulse, rail] = await page.evaluate(async image => {
+  const [pulse, rail] = await page.evaluate(async ({ image, height }) => {
     const bytes = Uint8Array.from(atob(image), c => c.charCodeAt(0));
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
-    const { width, height } = bitmap;
+    const { width } = bitmap;
     const ctx = new OffscreenCanvas(width, height).getContext('2d')!;
     ctx.drawImage(bitmap, 0, 0);
     bitmap.close();
@@ -1733,7 +1742,7 @@ test('the Stepper pulse and connector paint on the same row at fractional offset
       }
       return sum / weight;
     });
-  }, (await steps.screenshot()).toString('base64'));
+  }, { image: (await steps.screenshot({ scale: 'css' })).toString('base64'), height: paintHeight });
   expect(Math.abs(pulse - rail)).toBeLessThan(.1);
 });
 

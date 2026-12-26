@@ -6,7 +6,5 @@
 
 <div class="ob-stack">
   <Switch label="Show summary" bind:checked />
-  {#if checked}
-    <span>Three entries updated today.</span>
-  {/if}
+  <span style:visibility={checked ? undefined : 'hidden'}>Three entries updated today.</span>
 </div>
