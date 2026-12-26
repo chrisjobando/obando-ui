@@ -60,6 +60,36 @@ test.afterAll(async () => {
 
 test.use({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
 
+test('the packaged preview bar moves its highlight by default and respects the host opt-out', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto(`${url}?plain`);
+  const views = page.getByRole('group', { name: 'View mode' });
+  const ink = views.locator('.ob-segment-ink');
+  await expect(ink).toBeVisible();
+  await views.evaluate(el => el.style.setProperty('--ob-tab-time', '5s'));
+  const start = await ink.evaluate(el => getComputedStyle(el).clipPath);
+  await views.getByRole('button', { name: 'Desktop' }).press('ArrowRight');
+  await expect(views.getByRole('button', { pressed: true })).toHaveAccessibleName('Mobile');
+  const [during, end] = await ink.evaluate(el => {
+    const moves = el.getAnimations();
+    for (const move of moves) {
+      move.pause();
+      move.currentTime = Number(move.effect!.getTiming().duration) / 2;
+    }
+    const halfway = getComputedStyle(el).clipPath;
+    for (const move of moves) move.finish();
+    return [halfway, getComputedStyle(el).clipPath];
+  });
+  expect(during).not.toBe(start);
+  expect(during).not.toBe(end);
+  expect(end).not.toBe(start);
+
+  await page.locator('html').evaluate(el => el.dataset.obMotion = 'off');
+  await views.getByRole('button', { name: 'Mobile' }).press('ArrowRight');
+  await expect(views.getByRole('button', { pressed: true })).toHaveAccessibleName('Tablet');
+  expect(await views.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+});
+
 test('native app, tools, fixture identity and unsent inputs survive every viewport change', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto(url);

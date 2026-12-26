@@ -3,10 +3,12 @@
   import type { HTMLSelectAttributes } from 'svelte/elements';
   import { on } from 'svelte/events';
 
+  type Option = { value: string; label: string; disabled?: boolean };
+  type OptionGroup = { label: string; options: readonly Option[]; disabled?: boolean };
   type Props = Omit<HTMLSelectAttributes, 'value' | 'multiple' | 'children' | 'size'> & {
     label: string;
     value?: string;
-    options: readonly { value: string; label: string; disabled?: boolean }[];
+    options: readonly (Option | OptionGroup)[];
   };
   const uid = $props.id();
   let { label, value = $bindable(), options, id = uid, class: classes, onchange, ...attrs }: Props = $props();
@@ -21,11 +23,23 @@
   }
 </script>
 
+{#snippet choice(option: Option)}
+  <option value={option.value} disabled={option.disabled}>{option.label}</option>
+{/snippet}
+
 <div class="ob-field">
   <label for={id}>{label}</label>
   <select {...attrs} {id} class={['ob-control', classes]} bind:value {@attach onchange && forwardChange}>
-    {#each options as option (option.value)}
-      <option value={option.value} disabled={option.disabled}>{option.label}</option>
+    {#each options as item ('options' in item ? item : item.value)}
+      {#if 'options' in item}
+        <optgroup label={item.label} disabled={item.disabled}>
+          {#each item.options as option (option.value)}
+            {@render choice(option)}
+          {/each}
+        </optgroup>
+      {:else}
+        {@render choice(item)}
+      {/if}
     {/each}
   </select>
 </div>

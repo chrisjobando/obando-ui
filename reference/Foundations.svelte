@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Checkbox, Meter, RadioGroup, Select, Slider, Switch, Textarea, TextField } from '@chrisjobando/obando-ui/svelte';
+  import { Accordion, Button, Checkbox, Meter, RadioGroup, Select, Slider, Switch, Textarea, TextField } from '@chrisjobando/obando-ui/svelte';
   import { refinedHybrid, selectionMotion } from '@chrisjobando/obando-ui/refined';
   import licenses from '../FONT-LICENSES.txt?raw';
 
@@ -27,10 +27,10 @@
   ] as const;
 </script>
 
-<h1>Foundations</h1>
-<p class="description">Color roles, type and spacing from <code>style.css</code>, followed by the optional refined treatment. Toggle Dark mode to compare the same tokens in both themes.</p>
+<h1 id="Foundations" tabindex="-1">Foundations</h1>
+<p class="description">Explore color, type, spacing and depth from <code>style.css</code>. Toggle Dark mode to compare the same tokens in both themes.</p>
 <section class="foundation-section ob-stack" aria-labelledby="foundation-colors">
-  <h2 id="foundation-colors">Semantic color</h2>
+  <h2 id="foundation-colors" tabindex="-1">Semantic color</h2>
   <p>Choose a role, not a fixed color. Pair <code>--ob-accent</code> with <code>--ob-on-accent</code>; use <code>--ob-focus</code> for focus rings.</p>
   <dl class="color-specimens">
     {#each colors as [label, token] (token)}
@@ -43,7 +43,7 @@
 </section>
 <div class="foundation-grid foundation-reference">
   <section class="ob-stack" aria-labelledby="foundation-type">
-    <h2 id="foundation-type">Typography</h2>
+    <h2 id="foundation-type" tabindex="-1">Typography</h2>
     <div class="type-specimen">
       <p class="specimen-title">A place for good ideas.</p>
       <p><code>--ob-heading</code> · Outfit</p>
@@ -55,7 +55,7 @@
     <p class="specimen-muted">Supporting text uses <code>--ob-muted</code>. Fonts include Latin coverage and system fallbacks.</p>
   </section>
   <section class="ob-stack" aria-labelledby="foundation-spacing">
-    <h2 id="foundation-spacing">Spacing</h2>
+    <h2 id="foundation-spacing" tabindex="-1">Spacing</h2>
     <dl class="spacing-specimens">
       {#each spacing as [token, size] (token)}
         <div>
@@ -68,26 +68,25 @@
   </section>
 </div>
 <section class="foundation-section ob-stack" aria-labelledby="foundation-surfaces">
-  <h2 id="foundation-surfaces">Surfaces &amp; depth</h2>
-  <p>Use a surface to group related content, not to enclose every label. These specimens share <code>ob-surface</code>; only the second opts into refinement.</p>
+  <h2 id="foundation-surfaces" tabindex="-1">Surfaces &amp; depth</h2>
+  <p>Use a surface to group related content, not to enclose every label. Both specimens use the same <code>ob-surface</code> styling.</p>
   <div class="foundation-grid surface-specimens">
     <section class="ob-surface ob-stack">
-      <h3>Base surface</h3>
-      <p><code>--ob-surface</code> fill and <code>--ob-line</code> border from <code>style.css</code>.</p>
+      <h3>Surface</h3>
+      <p><code>--ob-surface</code> fill and <code>--ob-surface-line</code> border from <code>style.css</code>.</p>
     </section>
-    <div class="ob-refined">
+    <div data-ob-motion="off">
       <section class="ob-surface ob-stack">
-        <h3>Refined surface</h3>
-        <p><code>--ob-surface-line</code> and a muted 1px <code>--ob-layer-edge</code>. Pressed controls use <code>--ob-recess</code>.</p>
+        <h3>Same surface, Momentum off</h3>
+        <p>A muted 1px <code>--ob-layer-edge</code> stays visible. Pressed controls keep <code>--ob-recess</code>; only movement changes.</p>
       </section>
     </div>
   </div>
-  <p>Load <code>refined.css</code> after <code>style.css</code>, then add <code>class="ob-refined"</code> and <code>use:refinedHybrid</code> to the controls’ wrapper, as in the form below.</p>
 </section>
 <section class="foundation-section ob-stack" aria-labelledby="foundation-form">
-  <h2 id="foundation-form">Foundations in use</h2>
+  <h2 id="foundation-form" tabindex="-1">Foundations in use</h2>
   <p>Try a complete form. Tab shows the focus ring; arrows change a selection and Space toggles a choice. Reduced motion removes movement but keeps focus and selection visible.</p>
-  <form class="foundation-grid ob-refined" use:refinedHybrid
+  <form class="foundation-grid" use:refinedHybrid
     onsubmit={(e) => { e.preventDefault(); result = 'Valid input. Nothing was sent.'; }}
     oninput={() => result = ''}>
   <section class="ob-surface ob-stack">
@@ -118,15 +117,15 @@
   </section>
 </form>
 </section>
-<div class="foundation-grid ob-refined" use:refinedHybrid>
+<div class="foundation-grid" use:refinedHybrid>
   <section class="ob-surface ob-stack">
-    <h2>Feedback</h2>
+    <h2 id="foundation-feedback" tabindex="-1">Feedback</h2>
     <p>Use a status for progress or results. Reserve alerts for errors that need attention.</p>
     <a href="#FeedbackCaption">Try a button with a progress caption →</a>
     <a href="#Notice">Try all five notice states →</a>
   </section>
   <section class="ob-surface ob-stack">
-    <h2>Unavailable options</h2>
+    <h2 id="foundation-disabled" tabindex="-1">Unavailable options</h2>
     <Checkbox label="Managed by your team" checked disabled />
     <Switch label="Offline sync" disabled />
     <RadioGroup name="access" label="Access" value="Read" disabled
@@ -135,7 +134,8 @@
 </div>
 <div class="foundation-grid">
   <section class="ob-surface ob-stack">
-    <h2>Motion timing</h2>
+    <h2 id="foundation-motion" tabindex="-1">Motion timing</h2>
+    <p>Momentum is on by default. Add <code>data-ob-motion="off"</code> to <code>&lt;html&gt;</code> for the whole app or to a container for just that region. Reduced motion and forced colors always take priority.</p>
     <dl class="tokens">
       <dt><code>--ob-press</code></dt><dd>100ms</dd>
       <dt><code>--ob-select</code></dt><dd>140ms</dd>
@@ -149,19 +149,19 @@
       Svelte runs the returned cleanup function on removal.</p>
   </section>
   <section class="ob-surface ob-stack">
-    <h2>Depth &amp; blur</h2>
+    <h2 id="foundation-depth" tabindex="-1">Depth &amp; blur</h2>
     <dl class="tokens">
       <dt><code>--ob-press-depth</code></dt><dd>2px</dd>
       <dt><code>--ob-choice-depth</code></dt><dd>1px</dd>
       <dt><code>--ob-menu-travel</code></dt><dd>3px</dd>
       <dt><code>--ob-backdrop-blur</code></dt><dd>2px</dd>
     </dl>
-    <p>For the optional preview grid, add <code>ob-honeycomb</code> to the <code>ob-refined</code> wrapper with <code>use:refinedHybrid</code>. Do not combine it with <code>use:parallax</code>.</p>
+    <p>For the optional preview grid, add <code>ob-honeycomb</code> to a wrapper with <code>use:refinedHybrid</code>. Do not combine it with <code>use:parallax</code>. Momentum off keeps the grid still.</p>
   </section>
 </div>
 <section class="foundation-grid ob-surface">
   <div>
-    <h2>Animated meter</h2>
+    <h2 id="foundation-meter" tabindex="-1">Animated meter</h2>
     <p>Keep the same <code>.ob-meter-fill</code> element and update <code>--ob-meter-value</code> from 0 to 1.
       With reduced motion, the fill updates immediately.</p>
   </div>
@@ -170,7 +170,9 @@
     <Meter label="Fill level" {value} unit="%" />
   </div>
 </section>
-<details class="licenses">
-  <summary>Font licenses</summary>
+{#snippet licenseText()}
   <pre>{licenses}</pre>
-</details>
+{/snippet}
+<div class="licenses">
+  <Accordion items={[{ id: 'font-licenses', label: 'Font licenses', content: licenseText }]} />
+</div>

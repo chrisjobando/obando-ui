@@ -1,4 +1,5 @@
-import { motionPreference, type Playback } from './momentum.js';
+import type { Playback } from './momentum.js';
+import { motionEnabled, watchMotion } from './internal/motion.js';
 
 type ReorderSettings = Playback & {
   move: (from: number, to: number) => void;
@@ -67,7 +68,7 @@ export function reorderMotion(list: HTMLOListElement, settings: ReorderSettings)
     const to = target === -1 ? rows.length - 1 : target;
     drag.to = to;
     rows[from].style.translate = `0 ${offset}px`;
-    if (!settings.enabled || !matchMedia(motionPreference).matches) return;
+    if (!settings.enabled || !motionEnabled(list)) return;
     // Measure once at pickup so animated neighbours never affect the drop index.
     const stride = boxes[from].height + (boxes.length > 1 ? boxes[1].top - boxes[0].bottom : 0);
     rows.forEach((item, i) => {
@@ -92,11 +93,12 @@ export function reorderMotion(list: HTMLOListElement, settings: ReorderSettings)
   window.addEventListener('keydown', event => { if (event.key === 'Escape') cancel(); }, options);
   window.addEventListener('blur', cancel, options);
   window.addEventListener('resize', cancel, options);
-  matchMedia(motionPreference).addEventListener('change', cancel, options);
+  const unwatch = watchMotion(list, cancel);
   return {
     update(next: ReorderSettings) { settings = next; },
     destroy() {
       controller.abort();
+      unwatch();
       cancel();
       if (releaseFrame !== undefined) {
         cancelAnimationFrame(releaseFrame);

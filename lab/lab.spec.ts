@@ -216,14 +216,23 @@ test('PokeDrafter clears the previous check on the first frame of a new selectio
   const previous = list.getByRole('button', { name: /^Bulbasaur/ }).locator('.ob-indicator svg');
   await expect(previous).toHaveCSS('opacity', '1');
   const next = list.getByRole('button', { name: /^Charmander/ });
-  const opacity = await next.evaluate(async button => {
+  const result = await next.evaluate(async button => {
     const oldMark = button.parentElement!.querySelector('.ob-row[aria-pressed=true] .ob-indicator svg')!;
+    const indicator = button.querySelector('.ob-indicator')!;
     button.click();
-    return new Promise<string>(resolve => requestAnimationFrame(() => resolve(getComputedStyle(oldMark).opacity)));
+    await new Promise(requestAnimationFrame);
+    const opacity = getComputedStyle(oldMark).opacity;
+    const pulse = indicator.getAnimations().find(a => a instanceof CSSTransition && a.transitionProperty === '--ob-press-scale')!;
+    pulse.pause();
+    pulse.currentTime = Number(pulse.effect!.getTiming().duration) * .6;
+    const scale = Number(getComputedStyle(indicator).scale);
+    pulse.finish();
+    return { opacity, scale };
   });
-  expect(opacity).toBe('0');
+  expect(result.opacity).toBe('0');
+  expect(result.scale).toBeGreaterThan(1);
   await expect(next.locator('.ob-indicator svg')).toHaveCSS('opacity', '1');
-  await expect(next.locator('.ob-indicator')).toHaveCSS('animation-name', 'ob-pick');
+  await expect(next.locator('.ob-indicator')).toHaveCSS('scale', '1');
 });
 
 test('PokeDrafter retargets the same three meters from their current positions', async ({ page }) => {
@@ -251,9 +260,10 @@ test('PokeDrafter retargets the same three meters from their current positions',
   expect(mid[2]).toBeLessThan(90);
   await app.getByRole('button', { name: /^Geodude/ }).click();
   const starts = await meters.evaluateAll(elements => elements.map(el => {
-    const transition = el.getAnimations().find(a => a instanceof CSSTransition);
-    const first = (transition?.effect as KeyframeEffect).getKeyframes()[0];
-    return Math.round(new DOMMatrixReadOnly(String(first.transform)).a * 100);
+    const transition = el.getAnimations().find(a => a instanceof CSSTransition && a.transitionProperty === 'width')!;
+    transition.pause();
+    transition.currentTime = 0;
+    return Math.round(100 * el.getBoundingClientRect().width / el.parentElement!.getBoundingClientRect().width);
   }));
   expect(starts).toEqual(mid);
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -549,14 +559,14 @@ test('experiments and Extras work offline on narrow screens without replacing a 
   const extras = indicator.getByRole('button', { name: 'Extras' });
   await expect(indicator.getByRole('link')).toHaveCount(0);
   await extras.press('Enter');
-  await expect(indicator.getByRole('link')).toHaveText(['Feedback and recovery', 'Gesture physics', 'Light mode logo', 'Progressive disclosure', 'Semantic zoom', 'Tooltips', 'Undo or confirm?', 'Dropdown', 'Feedback', 'Interaction studio', 'Motion', 'Navigation', 'Reference', 'Showcase', 'Style lab', 'Surface studio', 'Test bench', 'Turn alerts', 'Typography']);
+  await expect(indicator.getByRole('link')).toHaveText(['Feedback and recovery', 'Gesture physics', 'Light mode logo', 'Progressive disclosure', 'Semantic zoom', 'Tooltips', 'Undo or confirm?', 'Dropdown', 'Feedback', 'Interaction studio', 'Motion', 'Navigation', 'Reference', 'Search & compare', 'Showcase', 'Style lab', 'Surface studio', 'Test bench', 'Turn alerts', 'Typography']);
   await page.keyboard.press('Tab');
   await expect(indicator.getByRole('link').first()).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(extras).toBeFocused();
   await chooseExtra(page, '#logo');
   await expect(page.getByRole('button', { name: 'Indigo' })).toBeVisible();
-  for (const hash of ['undo', 'zoom', 'disclosure', 'gestures', 'tooltips', 'recovery', 'surfaces', 'navigation', 'motion', 'dropdown', 'test-bench', 'turn-alerts', 'feedback', 'typography', 'reference']) {
+  for (const hash of ['undo', 'zoom', 'disclosure', 'gestures', 'tooltips', 'recovery', 'surfaces', 'navigation', 'motion', 'dropdown', 'search-compare', 'test-bench', 'turn-alerts', 'feedback', 'typography', 'reference']) {
     await chooseExtra(page, `#${hash}`);
     await expect(extras).toHaveAttribute('aria-expanded', 'false');
     await expect(activeExtra(page)).toHaveAttribute('href', `#${hash}`);
@@ -572,6 +582,256 @@ test('experiments and Extras work offline on narrow screens without replacing a 
   await expect(page.getByRole('button', { name: 'Load Reading room into A' })).toBeVisible();
   expect(await page.evaluate(key => localStorage.getItem(key), STORAGE_KEY)).toBe(saved);
   expect(errors).toEqual([]);
+});
+
+test('search and filter layouts keep the same results and recover from an empty search', async ({ page }) => {
+  await page.goto(`${url}#search-compare`);
+  const search = page.getByRole('searchbox', { name: 'Search series' });
+  const results = page.getByRole('group', { name: 'Choose series to compare' });
+  const filters = page.getByRole('group', { name: 'Series filters' });
+  await page.getByRole('button', { name: 'Page 2' }).click();
+  await search.fill('  NorthSTAR ');
+  await expect(results.locator('strong')).toHaveText(['The Last Orbit', 'Signal / Noise', 'High Tide']);
+  await filters.getByRole('button', { name: 'Unread' }).click();
+  await expect(search).toHaveAccessibleDescription('2 of 9 series');
+  const count = (await page.getByText('2 of 9 series', { exact: true }).boundingBox())!;
+  const input = (await search.boundingBox())!;
+  expect(count.y).toBeGreaterThanOrEqual(input.y);
+  expect(count.y + count.height).toBeLessThanOrEqual(input.y + input.height);
+  await page.getByRole('radio', { name: 'Menu', exact: true }).check();
+  const menu = filters.getByRole('button', { name: 'Filters', exact: true });
+  await menu.press('Enter');
+  await expect(filters.getByRole('checkbox', { name: 'Unread' })).toBeChecked();
+  await filters.getByRole('checkbox', { name: 'Has gaps' }).check();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeFocused();
+  await expect(results.locator('strong')).toHaveText(['The Last Orbit']);
+  await filters.getByRole('button', { name: 'Remove Unread filter' }).press('Enter');
+  await expect(menu).toBeFocused();
+  await expect(results.locator('strong')).toHaveText(['The Last Orbit', 'Signal / Noise']);
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('');
+  await expect(search).toHaveAccessibleDescription('4 of 9 series');
+  await search.fill('orchard');
+  await expect(results).toContainText('No series match');
+  await results.getByRole('button', { name: 'Show all series' }).click();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveAccessibleDescription('9 of 9 series');
+});
+
+test('the chip limit keeps that many filters visible and preserves applied criteria in the menu', async ({ page }) => {
+  await page.goto(`${url}#search-compare`);
+  const count = page.getByRole('slider', { name: 'Filter count' });
+  const limit = page.getByRole('combobox', { name: 'Collapse after' });
+  const fit = page.getByRole('switch', { name: 'Fit one row' });
+  const filters = page.getByRole('group', { name: 'Series filters' });
+  const chips = filters.locator('button[aria-pressed]:visible');
+  const more = filters.getByRole('button', { name: 'More filters' });
+  const search = page.getByRole('searchbox', { name: 'Search series' });
+  await fit.uncheck();
+  await count.press('End');
+  await limit.selectOption('5');
+  await expect(chips).toHaveText([
+    'Unread', 'Has gaps', '2026', 'Northstar Press', 'Field Notes Comics'
+  ]);
+  await filters.getByRole('button', { name: 'Northstar Press' }).click();
+  await expect(search).toHaveAccessibleDescription('3 of 9 series');
+  await limit.selectOption('3');
+  await expect(chips).toHaveText(['Unread', 'Has gaps', '2026']);
+  await more.press('Enter');
+  await expect(filters.getByRole('checkbox')).toHaveCount(9);
+  await expect(filters.getByRole('checkbox', { name: 'Northstar Press' })).toBeChecked();
+  await filters.getByRole('checkbox', { name: '2025' }).check();
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
+  await expect(search).toHaveAccessibleDescription('1 of 9 series');
+  await filters.getByRole('button', { name: 'Remove 2025 filter' }).press('Enter');
+  await expect(more).toBeFocused();
+  await expect(search).toHaveAccessibleDescription('3 of 9 series');
+  await limit.selectOption('none');
+  await expect(more).toHaveCount(0);
+  await expect(filters.getByRole('button', { name: 'Northstar Press' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(chips).toHaveCount(12);
+  await count.press('Home');
+  await expect(search).toHaveAccessibleDescription('9 of 9 series');
+});
+
+test('row fitting reserves space for More filters, reflows and respects an independent cap', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${url}#search-compare`);
+  await page.evaluate(() => document.fonts.ready);
+  const count = page.getByRole('slider', { name: 'Filter count' });
+  const limit = page.getByRole('combobox', { name: 'Collapse after' });
+  const fit = page.getByRole('switch', { name: 'Fit one row' });
+  const filters = page.getByRole('group', { name: 'Series filters' });
+  const chips = filters.locator('button[aria-pressed]:visible');
+  const more = filters.getByRole('button', { name: 'More filters' });
+  await limit.selectOption('none');
+  await fit.check();
+  await count.press('End');
+  await expect(more).toBeVisible();
+  const wide = await chips.count();
+  expect(wide).toBeGreaterThan(1);
+  await page.setViewportSize({ width: 320, height: 740 });
+  await expect.poll(() => chips.count()).toBeLessThan(wide);
+  const first = (await chips.first().boundingBox())!;
+  const last = (await more.boundingBox())!;
+  expect(last.y).toBeCloseTo(first.y, 0);
+  expect(last.x + last.width).toBeLessThanOrEqual(320);
+  await count.press('Home');
+  await expect(chips).toHaveCount(3);
+  await expect(more).toBeHidden();
+  await count.press('End');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(chips).toHaveCount(wide);
+  await limit.selectOption('1');
+  await expect(chips).toHaveCount(1);
+  await page.getByRole('radio', { name: 'Menu', exact: true }).check();
+  await expect(fit).toBeDisabled();
+  await expect(limit).toBeDisabled();
+  await filters.getByRole('button', { name: 'Filters', exact: true }).click();
+  await expect(filters.getByRole('checkbox')).toHaveCount(12);
+  await page.keyboard.press('Escape');
+  await page.getByRole('radio', { name: 'Chips' }).check();
+  await expect(chips).toHaveCount(1);
+});
+
+test('turning Momentum off interrupts an in-flight search focus cue without losing input', async ({ page }) => {
+  await page.goto(`${url}#search-compare`);
+  const search = page.getByRole('searchbox', { name: 'Search series' });
+  const shadows = () => search.evaluate(el => el.getAnimations().filter(animation =>
+    animation instanceof CSSTransition && animation.transitionProperty === 'box-shadow').length);
+  await search.evaluate(el => el.style.setProperty('--ob-select', '10s'));
+  await search.fill('Northstar');
+  await expect.poll(shadows).toBe(1);
+  await page.getByRole('switch', { name: 'Momentum' }).evaluate((el: HTMLInputElement) => el.click());
+  await expect.poll(shadows).toBe(0);
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('Northstar');
+});
+
+test('a series pick commits once and the table keeps the same selection across layouts', async ({ page }) => {
+  await page.goto(`${url}#search-compare`);
+  const picker = page.getByRole('combobox', { name: 'Add a series' });
+  const table = page.getByRole('table', { name: 'Series comparison' });
+  await page.getByRole('switch', { name: 'Differences only' }).check();
+  await expect(table.getByRole('rowheader', { name: 'Publisher' })).toHaveCount(0);
+  await picker.fill('field notes');
+  const option = page.getByRole('option', { name: /Paper City/ });
+  const titleOnly = page.getByRole('option', { name: 'The Ferry Home', exact: true });
+  await expect(option).toContainText('Field Notes Comics');
+  await expect(titleOnly).toHaveText('The Ferry Home');
+  expect((await titleOnly.boundingBox())!.height).toBeLessThan((await option.boundingBox())!.height);
+  await picker.press('ArrowDown');
+  await expect(picker).toHaveAttribute('aria-activedescendant', (await option.getAttribute('id'))!);
+  await picker.press('ArrowDown');
+  await expect(picker).toHaveAttribute('aria-activedescendant', (await titleOnly.getAttribute('id'))!);
+  await picker.press('Escape');
+  await expect(picker).toBeFocused();
+  await expect(picker).toHaveAttribute('aria-expanded', 'false');
+  await expect(table).not.toContainText('The Ferry Home');
+  await page.getByRole('radio', { name: 'Titles' }).check();
+  await picker.fill('paper');
+  await expect(option).toHaveText('Paper City');
+  await picker.press('Enter');
+  await expect(picker).toHaveValue('');
+  await expect(table.getByRole('rowheader', { name: 'Publisher' })).toBeVisible();
+  await picker.fill('paper');
+  await expect(page.getByText('No matching series.')).toBeVisible();
+  await picker.press('Tab');
+  await expect(picker).toHaveAttribute('aria-expanded', 'false');
+  await page.getByRole('radio', { name: 'Rows' }).check();
+  await expect(table.getByRole('rowheader')).toHaveCount(3);
+  await expect(table.getByRole('row', { name: /Paper City/ })).toContainText('Field Notes Comics');
+  await table.getByRole('button', { name: /Remove Paper City/ }).press('Enter');
+  await expect(table.getByRole('button', { name: /Remove Signal/ })).toBeFocused();
+  await expect(table.getByRole('columnheader', { name: 'Publisher' })).toHaveCount(0);
+  await page.getByRole('button', { name: /The Last Orbit Northstar/ }).click();
+  await expect(page.getByRole('switch', { name: 'Differences only' })).toBeDisabled();
+  await expect(table.getByRole('rowheader')).toHaveCount(1);
+  await table.getByRole('button', { name: /Remove Signal/ }).click();
+  await expect(picker).toBeFocused();
+  await expect(table).toHaveCount(0);
+  await page.getByRole('button', { name: 'Reset samples' }).click();
+  await expect(table.getByRole('button')).toHaveCount(2);
+  await expect(page.getByRole('radio', { name: 'Columns' })).toBeChecked();
+});
+
+test('the comparison keeps its labels on one line and pinned when new columns overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await page.goto(`${url}#search-compare`);
+  await page.evaluate(() => document.fonts.ready);
+  const table = page.getByRole('table', { name: 'Series comparison' });
+  const label = table.getByRole('rowheader', { name: 'Publisher' });
+  const scroll = page.getByRole('region', { name: 'Series comparison' });
+  await expect(label).toHaveCSS('box-shadow', 'none');
+  const before = (await label.boundingBox())!;
+  const picker = page.getByRole('combobox', { name: 'Add a series' });
+  for (const name of ['Paper City', 'Night Orchard', 'High Tide']) {
+    await picker.fill(name);
+    await picker.press('Enter');
+  }
+  await expect(table.getByRole('button', { name: /Remove High Tide/ })).toBeInViewport();
+  await expect(label).not.toHaveCSS('box-shadow', 'none');
+  await expect(label).not.toHaveCSS('border-inline-end-color', 'rgba(0, 0, 0, 0)');
+  const after = (await label.boundingBox())!;
+  expect(after.x).toBeCloseTo(before.x, 0);
+  expect(after.width).toBeCloseTo(before.width, 0);
+  expect(await label.evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return range.getClientRects().length;
+  })).toBe(1);
+  await scroll.evaluate(el => el.scrollLeft = 0);
+  await expect(label).toHaveCSS('box-shadow', 'none');
+  await expect(label).toHaveCSS('border-inline-end-color', 'rgba(0, 0, 0, 0)');
+  await scroll.evaluate(el => el.scrollLeft = 40);
+  await expect(label).not.toHaveCSS('box-shadow', 'none');
+  expect((await label.boundingBox())!.x).toBeCloseTo(before.x, 0);
+});
+
+test.describe('narrow comparison', () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 740 }, reducedMotion: 'reduce' });
+
+  test('row and column edges follow their own scroll axes while the corner stays pinned', async ({ page }) => {
+    await page.goto(`${url}#search-compare`);
+    const picker = page.getByRole('combobox', { name: 'Add a series' });
+    for (const title of ['Paper City', 'High Tide', 'Winter Radio', 'Night Orchard']) {
+      await picker.fill(title);
+      await picker.press('Enter');
+    }
+    await page.getByRole('radio', { name: 'Rows' }).check();
+    const scroll = page.getByRole('region', { name: 'Series comparison' });
+    const header = scroll.locator('thead');
+    const corner = header.getByRole('columnheader', { name: 'Series', exact: true });
+    await scroll.scrollIntoViewIfNeeded();
+    const start = await corner.boundingBox();
+    await expect(header).toHaveCSS('box-shadow', 'none');
+    await scroll.evaluate(el => el.scrollTop = 100);
+    await expect(header).not.toHaveCSS('box-shadow', 'none');
+    await expect(corner).toHaveCSS('box-shadow', 'none');
+    await scroll.evaluate(el => el.scrollLeft = 80);
+    await expect(corner).not.toHaveCSS('box-shadow', 'none');
+    await expect(header).not.toHaveCSS('box-shadow', 'none');
+    expect(await corner.boundingBox()).toEqual(start);
+    await scroll.evaluate(el => el.scrollTop = 0);
+    await expect(header).toHaveCSS('box-shadow', 'none');
+    await expect(corner).not.toHaveCSS('box-shadow', 'none');
+  });
+
+  test('touch can add another series without widening the page', async ({ page }) => {
+    await page.goto(`${url}#search-compare`);
+    await page.getByRole('button', { name: 'Compare (2)' }).tap();
+    await page.getByRole('button', { name: 'Series options' }).tap();
+    await page.getByRole('option', { name: /Paper City/ }).tap();
+    const table = page.getByRole('table', { name: 'Series comparison' });
+    await expect(table.getByRole('button', { name: /Remove Paper City/ })).toBeInViewport();
+    await expect(page.getByRole('switch', { name: 'Momentum' })).toBeDisabled();
+    await page.getByRole('switch', { name: 'Dark mode' }).tap();
+    await expect(table.getByRole('button')).toHaveCount(3);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  });
 });
 
 test('test bench keeps row actions independent of reordering and recovers focus after removal', async ({ page }) => {
@@ -1854,15 +2114,15 @@ test('studio keeps full accent selections, stationary inputs and a responsive dr
   const chevron = () => select.evaluate(el => getComputedStyle(el, '::picker-icon').rotate);
   await select.hover({ position: { x: 8, y: 12 } });
   await expect.poll(faceX).toBeLessThan(0);
-  const closed = await chevron();
+  await expect.poll(chevron).toBe('67deg');
   await select.click();
   await expect(select).toHaveCSS('box-shadow', /inset/);
-  await expect.poll(chevron).not.toBe(closed);
+  await expect.poll(chevron).toBe('225deg');
   const selected = select.locator('option:checked');
   await expect(selected).toHaveCSS('background-color', palette.fill);
   await expect(selected).toHaveCSS('color', palette.ink);
   await page.keyboard.press('Escape');
-  await expect.poll(chevron).toBe(closed);
+  await expect.poll(chevron).toBe('67deg');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await input.focus();
   await select.hover({ position: { x: 8, y: 12 } });
@@ -2001,7 +2261,7 @@ test('Obando UI keeps add keys tactile and species selection separate from draft
   const row = b.getByRole('button', { name: /^Dratini/ });
   await row.click();
   await expect(row).toHaveAttribute('aria-pressed', 'true');
-  await expect(row.locator('.ob-indicator')).toHaveCSS('animation-name', 'ob-pick');
+  await expect(row.locator('.ob-indicator')).toHaveCSS('transition-property', /--ob-press-scale/);
   await expect(row.locator('.ob-indicator svg')).toHaveCSS('transform', 'none');
   await expect(b.locator('.lab-species-art')).toHaveCSS('animation-name', 'ob-reveal');
   await expect(b.getByRole('button', { name: 'Draft Dratini' })).toBeInViewport();
@@ -2019,7 +2279,7 @@ test('Obando UI keeps add keys tactile and species selection separate from draft
   await b.getByRole('button', { name: /^Pikachu/ }).press('Space');
   await expect(row).toHaveAttribute('aria-pressed', 'false');
   await expect(b.locator('.lab-species-preview h4')).toHaveText('Pikachu');
-  await expect(b.locator('.lab-species-list [aria-pressed="true"] .ob-indicator')).toHaveCSS('animation-name', 'none');
+  await expect(b.locator('.lab-species-list [aria-pressed="true"] .ob-indicator')).toHaveCSS('transition-duration', '0s');
   await expect(b.locator('.lab-species-art')).toHaveCSS('animation-name', 'none');
   await expect(b.locator('.lab-stat-track > span').last()).toHaveCSS('transition-duration', '0s');
 });
@@ -2054,7 +2314,7 @@ test('Obando UI distinguishes selected series, checked updates and momentary men
   await expect(update).toHaveAttribute('aria-pressed', 'false');
   await update.press('Space');
   await expect(update).toHaveCSS('box-shadow', /inset/);
-  await expect(update.locator('.ob-indicator')).toHaveCSS('animation-name', 'none');
+  await expect(update.locator('.ob-indicator')).toHaveCSS('transition-duration', '0s');
 
   await scene.selectOption('components');
   await b.getByRole('button', { name: 'Session actions' }).click();

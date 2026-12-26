@@ -30,7 +30,7 @@ body { margin: 0; }
 .lab button, .lab input, .lab select, .lab textarea { font-family: inherit; }
 .lab button { touch-action: manipulation; }
 /* Theme text and its surface must change together. */
-.lab :is(.ob-button,.ob-control,.ob-row,.ob-menu button) { transition-property: box-shadow; }
+.lab :is(.ob-button,.ob-control,.ob-row,.ob-menu button) { transition-property: var(--ob-still, box-shadow); }
 .lab :is(button,input,select,textarea,summary):focus-visible { outline: 2px solid var(--ob-focus); outline-offset: 2px; }
 .lab button:disabled { cursor: not-allowed; opacity: .48; }
 .lab h1 { font-size: clamp(20px, 2.4vw, 27px); }
@@ -64,8 +64,7 @@ body { margin: 0; }
 .lab-text-button:hover:not(:disabled) { background: color-mix(in srgb, var(--ob-text) 6%, transparent); text-decoration: underline; text-underline-offset: 3px; }
 .lab .lab-motion-note { font-size: 12px; color: var(--ob-muted); margin-top: 8px; padding-bottom: 16px; }
 .lab[data-theme="dark"] { --lab-menu-shadow: 0 4px 12px rgb(0 0 0 / 22%); }
-.lab select.ob-control::picker(select) { border-color: var(--lab-stroke); box-shadow: var(--lab-menu-shadow); }
-.lab select.ob-control:open { box-shadow: inset 0 1px 3px rgb(12 16 35 / 14%); }
+.lab-preview select.ob-control::picker(select) { border-color: var(--lab-stroke); box-shadow: var(--lab-menu-shadow); }
 .lab-storage-warning { border: 1px solid #c7a86c; border-radius: 6px; padding: 12px; background: #fff4d8; margin-bottom: 20px !important; color: #644300; }
 .lab-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
 .lab-exploration { min-width: 0; }
@@ -155,7 +154,7 @@ body { margin: 0; }
 .lab-preview[data-theme="dark"], .lab-preview[data-theme="dark"] .ob-button {
   --lab-edge: color-mix(in srgb, var(--lab-edge-color, var(--ob-lift)) 65%, var(--ob-bg));
 }
-.lab-preview.ob-refined-motion :is(.ob-button,.ob-row) > span {
+.lab-preview.ob-refined-motion :is(.ob-button,.ob-row) > span:where(:not(.ob-indicator)) {
   translate: none;
   transition-property: background-color;
 }
@@ -389,9 +388,6 @@ body { margin: 0; }
     }
   }
   @media (prefers-reduced-motion: no-preference) {
-    & :is(.lab-species-list,.lab-update-list) .ob-row[aria-pressed="true"] .ob-indicator {
-      animation: ob-pick var(--ob-select) var(--ob-ease);
-    }
     & .lab-species-art { animation: ob-reveal var(--ob-select) ease-out; }
     & .lab-comic-cover { transition: transform var(--ob-select) var(--ob-ease); }
   }

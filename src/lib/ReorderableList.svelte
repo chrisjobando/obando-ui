@@ -1,7 +1,7 @@
 <script lang="ts" generics="Item extends { id: string | number; label: string }">
   import { tick, type Snippet } from 'svelte';
   import { flip } from 'svelte/animate';
-  import { prefersReducedMotion } from 'svelte/motion';
+  import { motionTransition } from './internal/transition.js';
   import { reorderMotion } from './reorder.js';
 
   let { label, items = $bindable(), itemContent }: {
@@ -15,9 +15,9 @@
   let suppressFlip = false;
 
   function refinedFlip(node: Element, bounds: Parameters<typeof flip>[1]) {
-    if (suppressFlip || prefersReducedMotion.current) return { duration: 0 };
+    if (suppressFlip) return { duration: 0 };
     const rate = Number(getComputedStyle(node).getPropertyValue('--ob-momentum'));
-    return rate > 0 ? flip(node, bounds, { duration: 180 * rate }) : { duration: 0 };
+    return rate > 0 ? motionTransition(node, flip(node, bounds, { duration: 180 * rate })) : { duration: 0 };
   }
 
   async function moveItem(from: number, to: number) {

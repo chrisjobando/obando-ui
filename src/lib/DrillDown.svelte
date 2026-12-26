@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
+  import { motionEnabled } from './internal/motion.js';
 
   type Props = {
     label: string;
@@ -21,7 +22,14 @@
     if (!from.length) return;
 
     const back = previous.length < from.length && previous.every((id, i) => id === from[i]);
-    view.dataset.direction = back ? 'back' : 'forward';
+    if (motionEnabled(view)) {
+      view.dataset.direction = back ? 'back' : 'forward';
+      // Re-enabling motion must not replay a finished or interrupted arrival.
+      const clear = () => { delete view.dataset.direction; };
+      const animation = view.getAnimations().find(item => item instanceof CSSAnimation);
+      if (animation) animation.finished.then(clear, clear);
+      else clear();
+    }
     if (back) {
       // Even on a multi-level jump the first omitted crumb identifies the returning row.
       const child = from[previous.length];
@@ -80,7 +88,7 @@
     .header { flex-direction: column; align-items: start; gap: 4px; }
   }
   @media (prefers-reduced-motion: no-preference) {
-    .view:global([data-direction]) { --offset: 12px; animation: arrive var(--ob-drawer) var(--ob-ease); }
+    .view:global([data-direction]) { --offset: 12px; animation: var(--ob-still, arrive var(--ob-drawer) var(--ob-ease)); }
     .view:global([data-direction="back"]), .view:global([data-direction="forward"]):dir(rtl) { --offset: -12px; }
     .view:global([data-direction="back"]):dir(rtl) { --offset: 12px; }
   }

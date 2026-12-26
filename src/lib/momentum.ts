@@ -1,6 +1,7 @@
+import { motionEnabled, motionPreference, watchMotion } from './internal/motion.js';
+
 const moving = new WeakMap<HTMLElement, Animation>();
-export const motionPreference = '(prefers-reduced-motion: no-preference) and (forced-colors: none)';
-export const canMove = () => matchMedia(motionPreference).matches && typeof KeyframeEffect !== 'undefined'
+const canMove = (node: Element) => motionEnabled(node) && typeof KeyframeEffect !== 'undefined'
   && 'pseudoElement' in KeyframeEffect.prototype;
 
 // Sample once per movement. The destination and timing stay predictable.
@@ -37,7 +38,7 @@ export function attraction(host: HTMLElement, targets = choiceTargets,
     let nearest: HTMLElement | undefined;
     let bounds: DOMRect | undefined;
     for (const target of host.querySelectorAll<HTMLElement>(targets)) {
-      if (target.closest('[inert], [hidden], dialog:not([open])')) continue;
+      if (target.closest('[inert], [hidden], dialog:not([open])') || !motionEnabled(target)) continue;
       const rect = target.getBoundingClientRect();
       if (!rect.width || !rect.height) continue;
       const gap = Math.hypot(Math.max(rect.left - x, 0, x - rect.right), Math.max(rect.top - y, 0, y - rect.bottom));
@@ -91,7 +92,7 @@ export function attraction(host: HTMLElement, targets = choiceTargets,
   }
 
   host.addEventListener('pointermove', event => {
-    if (!fine.matches || event.pointerType === 'touch' || event.buttons) return clear();
+    if (!fine.matches || !motionEnabled(host) || event.pointerType === 'touch' || event.buttons) return clear();
     x = event.clientX;
     y = event.clientY;
     if (!frame) frame = requestAnimationFrame(paint);
@@ -107,7 +108,8 @@ export function attraction(host: HTMLElement, targets = choiceTargets,
   window.addEventListener('blur', clear, options);
   window.addEventListener('resize', clear, options);
   fine.addEventListener('change', clear, options);
-  return { destroy() { controller.abort(); clear(); } };
+  const unwatch = watchMotion(host, clear);
+  return { destroy() { controller.abort(); unwatch(); clear(); } };
 }
 
 function thumbShape(speed: number, direction: number) {
@@ -136,45 +138,78 @@ export function outline(points: { x: number; y: number }[], width: number, heigh
   ).join(',')})`;
 }
 
+const turnSteps = 24;
+
+function inFlight(animation?: Animation): animation is Animation {
+  return animation?.effect?.getComputedTiming().progress != null;
+}
+
+// Sample the outgoing effect just before cancelling it, even on a second
+// retarget. At time zero only a forward sample is available.
+function handoff(animation: Animation, read: () => number, duration: number) {
+  const from = read();
+  const time = Number(animation.currentTime);
+  const dt = Math.min(time, 1) || -1;
+  animation.currentTime = time - dt;
+  return { from, velocity: (from - read()) * animation.playbackRate * duration / dt };
+}
+
+function travelPath(from: number, to: number, velocity: number, lastStop: number, give: number) {
+  // Velocity is in units per new duration. Bound the coast, not its initial
+  // slope, and leave one sample on that tangent before pulling toward the stop.
+  const span = Math.abs(lastStop);
+  const overshoot = Math.max(-span, Math.min(span, to - from)) * give;
+  const edge = velocity * lastStop > 0 ? lastStop : 0;
+  const stop = velocity * (to - from) > 0 ? to : edge;
+  const room = Math.max(0, (stop - from) * Math.sign(velocity) + span * give);
+  const coast = Math.min(room, Math.abs(velocity) * .2);
+  const lead = velocity ? 1 / turnSteps : 0;
+  return (t: number) => {
+    const travel = Math.min(1, Math.max(0, t - lead) / (.75 - lead));
+    const progress = 1 - (1 - travel) ** 3 * (1 + 3 * travel);
+    const origin = from + (coast && coast * Math.tanh(velocity * t / coast));
+    const x = t <= .75
+      ? origin + (to + overshoot - origin) * progress
+      : to + overshoot * ((1 - t) / .25) ** 2;
+    return { x, travel, progress };
+  };
+}
+
 function travelThumb(target: HTMLInputElement, checked: boolean, slow: boolean) {
   const step = target.matches(':dir(rtl)') ? -18 : 18;
   const to = checked ? step : 0;
-  let from = checked ? 0 : step;
+  const duration = slow ? 480 : 120;
   const pseudoElement = '::before';
   const previous = moving.get(target);
   const style = getComputedStyle(target, pseudoElement);
-  const interrupted = previous?.playState === 'running' && style.clipPath !== 'none';
+  const interrupted = inFlight(previous) && style.clipPath !== 'none';
   const initial = interrupted ? { transform: style.transform, clipPath: style.clipPath } : undefined;
-  if (initial) from = new DOMMatrixReadOnly(initial.transform).m41;
+  const { from, velocity } = interrupted
+    ? handoff(previous, () => new DOMMatrixReadOnly(style.transform).m41, duration)
+    : { from: checked ? 0 : step, velocity: 0 };
   previous?.cancel();
-  if (from === to) return;
+  if (from === to && !velocity) return;
 
   const direction = Math.sign(to - from);
   const give = elasticity();
-  const overshoot = (to - from) * .07 * give;
-  const frames = Array.from({ length: 13 }, (_, i) => {
-    const t = i / 12;
-    // Compress just past the stop, then spend the last three frames returning.
-    const travel = Math.min(1, t / .75);
-    const progress = 1 - (1 - travel) ** 3 * (1 + 3 * travel);
-    const x = t <= .75
-      ? from + (to + overshoot - from) * progress
-      : to + overshoot * ((1 - t) / .25) ** 2;
-    const stretch = give * Math.sin(Math.PI * (.65 * travel + .35 * progress)) ** 2;
+  const path = travelPath(from, to, velocity, step, .07 * give);
+  const steps = initial ? turnSteps : 12;
+  const frames = Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps;
+    const { x, travel, progress } = path(t);
     const compression = 1 - .065 * give * Math.max(0, 1 - Math.abs(t - .75) / .25);
-    return {
+    const frame = {
       offset: t,
       transform: `translateX(${x}px) scale(${2 * compression},${1 / compression})`,
-      clipPath: outline(thumbShape(stretch, direction), 32, 16),
       borderRadius: '0px'
     };
+    // Sample the turn more finely without restarting the painted silhouette.
+    if (initial && !i) return { ...frame, ...initial };
+    if (initial && (i % 2 || t < 1 / 6)) return frame;
+    const stretch = give * Math.sin(Math.PI * (.65 * travel + .35 * progress)) ** 2;
+    return { ...frame, clipPath: outline(thumbShape(stretch, direction), 32, 16) };
   });
-  if (initial) {
-    Object.assign(frames[0], initial);
-    // Interpolate from the actual silhouette when the switch reverses.
-    frames.splice(1, 1);
-  }
-  const animation = target.animate(frames, { pseudoElement, duration: slow ? 480 : 120 });
+  const animation = target.animate(frames, { pseudoElement, duration });
   moving.set(target, animation);
 }
 
@@ -187,45 +222,43 @@ export function momentum(distance: number, slow: boolean) {
   return { extra, stretch: .18 + .14 * extra, duration: (200 + Math.min(2, extra) * 45) * (slow ? 4 : 1) };
 }
 
-// Read the opt-in stylesheet at interaction time, including after hydration.
+// Read the current rate at interaction time, including after hydration.
 function playback(host: HTMLElement): Playback {
   const rate = Number(getComputedStyle(host).getPropertyValue('--ob-momentum'));
   return { enabled: rate > 0, slow: rate === 4 };
 }
 
 export function switchMotion(input: HTMLInputElement, checked: boolean | undefined) {
-  const preference = matchMedia(motionPreference);
   const cancel = () => moving.get(input)?.cancel();
-  preference.addEventListener('change', cancel);
+  const unwatch = watchMotion(input, cancel);
   return {
     update(next: boolean | undefined) {
       const previous = checked;
       checked = next;
-      if (previous === undefined || next === undefined || !canMove()) return cancel();
+      if (previous === undefined || next === undefined || !canMove(input)) return cancel();
       const { enabled, slow } = playback(input);
       if (!enabled) return cancel();
       if (previous !== next) travelThumb(input, next, slow);
     },
-    destroy() { preference.removeEventListener('change', cancel); cancel(); }
+    destroy() { unwatch(); cancel(); }
   };
 }
 
 export function radioMotion(host: HTMLElement, value: string | undefined) {
-  const preference = matchMedia(motionPreference);
   let outgoing: Animation | undefined;
   let incoming: Animation | undefined;
   function cancel() {
     outgoing?.cancel();
     incoming?.cancel();
   }
-  preference.addEventListener('change', cancel);
+  const unwatch = watchMotion(host, cancel);
   return {
     update(next: string | undefined) {
       const previous = value;
       value = next;
       if (previous === next) return;
       const { enabled, slow } = playback(host);
-      if (!enabled || !canMove()) return cancel();
+      if (!enabled || !canMove(host)) return cancel();
       const inputs = Array.from(host.querySelectorAll<HTMLInputElement>('input[type=radio]'));
       const from = inputs.findIndex(input => input.value === previous);
       const to = inputs.findIndex(input => input.value === next);
@@ -257,7 +290,7 @@ export function radioMotion(host: HTMLElement, value: string | undefined) {
         { transform: pose(0, 1) }
       ], options);
     },
-    destroy() { preference.removeEventListener('change', cancel); cancel(); }
+    destroy() { unwatch(); cancel(); }
   };
 }
 
@@ -268,7 +301,7 @@ export function segmentMotion(host: HTMLElement, index: number) {
     host.style.removeProperty('--ob-hover-index');
   }
   function hover(event: PointerEvent) {
-    if (!fine.matches || event.pointerType === 'touch' || !(event.target instanceof Element)) return clear();
+    if (!fine.matches || event.pointerType === 'touch' || !(event.target instanceof Element) || !motionEnabled(event.target)) return clear();
     const option = event.target.closest('button,label');
     if (option?.parentElement !== host || option.matches(':disabled,:has(input:disabled)')) return clear();
     host.style.setProperty('--ob-hover-index', String(Array.from(host.children).indexOf(option)));
@@ -278,6 +311,7 @@ export function segmentMotion(host: HTMLElement, index: number) {
   host.addEventListener('pointerleave', clear);
   host.addEventListener('pointercancel', clear);
   fine.addEventListener('change', clear);
+  const unwatch = watchMotion(host, clear);
   return {
     update(next: number) {
       const delta = next - index;
@@ -291,6 +325,7 @@ export function segmentMotion(host: HTMLElement, index: number) {
       host.removeEventListener('pointerleave', clear);
       host.removeEventListener('pointercancel', clear);
       fine.removeEventListener('change', clear);
+      unwatch();
       clear();
     }
   };
@@ -306,7 +341,6 @@ export function tabMotion(host: HTMLElement, index: number) {
 
 // The tab labels use the same stretch as the fill to keep their ink aligned.
 export function selectionTravel(track: HTMLElement, settings: LineSettings) {
-  const preference = matchMedia(motionPreference);
   const tabs = track.matches('.ob-tabs[role=tablist]');
   let position: Animation | undefined;
   let stretch: Animation | undefined;
@@ -315,7 +349,7 @@ export function selectionTravel(track: HTMLElement, settings: LineSettings) {
     stretch?.cancel();
     track.style.removeProperty('--ob-travel-time');
   }
-  preference.addEventListener('change', cancel);
+  const unwatch = watchMotion(track, cancel);
   return {
     update(next: LineSettings) {
       const from = settings.index;
@@ -323,18 +357,25 @@ export function selectionTravel(track: HTMLElement, settings: LineSettings) {
       const speedChanged = next.slow !== settings.slow;
       const hasStops = settings.index >= 0 && next.index >= 0;
       settings = next;
-      if (!next.enabled || !canMove() || !hasStops || (speedChanged && !delta)) return cancel();
+      if (!next.enabled || !canMove(track) || !hasStops || (speedChanged && !delta)) return cancel();
       if (!delta) return;
       const { extra, duration, stretch: amount } = momentum(Math.abs(delta), next.slow);
       const give = elasticity();
-      const start = stretch?.playState === 'running' ? getComputedStyle(track).getPropertyValue('--ob-stretch') : '0';
-      const origin = position?.playState === 'running' ? getComputedStyle(track).getPropertyValue('--ob-tab-position') : String(from);
+      const start = inFlight(stretch) ? getComputedStyle(track).getPropertyValue('--ob-stretch') : '0';
+      const { from: origin, velocity } = inFlight(position)
+        ? handoff(position, () => Number(getComputedStyle(track).getPropertyValue('--ob-tab-position')), duration)
+        : { from, velocity: 0 };
       cancel();
       // A style read can start a CSS transition before the new duration is known.
       // Run both tab properties on the same timeline, including on reversal.
-      if (tabs) {
+      if (tabs && velocity) {
+        const path = travelPath(origin, next.index, velocity, track.childElementCount - 1, .02);
+        position = track.animate(Array.from({ length: turnSteps + 1 }, (_, i) => ({
+          '--ob-tab-position': String(path(i / turnSteps).x)
+        })), { duration });
+      } else if (tabs) {
         position = track.animate([
-          { '--ob-tab-position': origin }, { '--ob-tab-position': String(next.index) }
+          { '--ob-tab-position': String(origin) }, { '--ob-tab-position': String(next.index) }
         ], { duration, easing: 'cubic-bezier(.3,.05,.22,1.18)' });
       } else {
         track.style.setProperty('--ob-travel-time', `${duration}ms`);
@@ -347,21 +388,20 @@ export function selectionTravel(track: HTMLElement, settings: LineSettings) {
       ], { duration });
     },
     destroy() {
-      preference.removeEventListener('change', cancel);
+      unwatch();
       cancel();
     }
   };
 }
 
 export function rangeMotion(host: HTMLElement, fill: number) {
-  const preference = matchMedia(motionPreference);
   const controller = new AbortController();
   const options = { signal: controller.signal };
   const pair = host.closest<HTMLElement>('[data-ob-range-group]') ?? host;
   let drag: { pointerId: number; give: number } | undefined;
   // Either slider drives both samples. Keep the same give even if the thumb pauses.
   pair.addEventListener('pointerdown', event => {
-    if (event.target instanceof HTMLInputElement && event.target.type === 'range' && playback(host).enabled && canMove()) {
+    if (event.target instanceof HTMLInputElement && event.target.type === 'range' && playback(host).enabled && canMove(host)) {
       drag = { pointerId: event.pointerId, give: elasticity() };
     }
   }, options);
@@ -380,20 +420,20 @@ export function rangeMotion(host: HTMLElement, fill: number) {
     settle();
   }
   window.addEventListener('blur', cancel, options);
-  preference.addEventListener('change', cancel, options);
+  const unwatch = watchMotion(host, cancel);
   return {
     update(next: number) {
       const delta = next - fill;
       fill = next;
       if (!delta) return;
       const { enabled, slow } = playback(host);
-      if (!enabled || !canMove()) return cancel();
+      if (!enabled || !canMove(host)) return cancel();
       const amount = (drag?.give ?? elasticity()) * Math.min(.3, .1 + Math.abs(delta) / 100);
       host.style.setProperty('--ob-thumb-scale', `${1 + amount}, ${1 / (1 + amount)}`);
       clearTimeout(timer);
       timer = setTimeout(settle, slow ? 400 : 100);
     },
-    destroy() { controller.abort(); cancel(); }
+    destroy() { controller.abort(); unwatch(); cancel(); }
   };
 }
 
@@ -483,7 +523,7 @@ export function lineMotion(nav: HTMLElement, settings: LineSettings) {
     destination = link instanceof HTMLElement && link.parentElement === nav ? link : undefined;
     const index = destination ? Array.from(nav.children).indexOf(destination) : -1;
     const lean = index < 0 ? 0 : index - settings.index;
-    if (lean === leaning || settings.index < 0 || !settings.enabled || !canMove()) return;
+    if (lean === leaning || settings.index < 0 || !settings.enabled || !canMove(nav)) return;
     const active = moving.get(nav);
     if (active?.playState === 'running' && active.onfinish) return;
     leaning = lean;
@@ -508,18 +548,18 @@ export function lineMotion(nav: HTMLElement, settings: LineSettings) {
     cancel();
   }
   window.addEventListener('resize', clear, options);
-  matchMedia(motionPreference).addEventListener('change', clear, options);
+  const unwatch = watchMotion(nav, clear);
   return {
     update(next: LineSettings) {
       const from = settings.index;
       if (next.slow !== settings.slow) clear();
       settings = next;
-      if (from < 0 || next.index < 0 || !next.enabled || !canMove()) return clear();
+      if (from < 0 || next.index < 0 || !next.enabled || !canMove(nav)) return clear();
       if (from === next.index) return;
       leaning = 0;
       destination = undefined;
       draw(from, next.index, 0);
     },
-    destroy() { controller.abort(); cancel(); }
+    destroy() { controller.abort(); unwatch(); cancel(); }
   };
 }

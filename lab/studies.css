@@ -803,8 +803,8 @@
       }
     }
   }
-  .motion-studio[data-slow=true] .motion-sample[data-treatment=momentum] { --ob-momentum: 4; }
-  .motion-studio[data-slow=true] .motion-sample {
+  .motion-studio[data-slow=true] .motion-sample[data-treatment=momentum] {
+    --ob-momentum: 4;
     --ob-tab-time: 760ms;
     --ob-select: 560ms;
     --ob-meter-time: 880ms;

@@ -35,9 +35,9 @@
     Mark one read
   </Button>
   {#if useCommands}
-    <SideNav mode="commands" label="Reading Room" items={commands} current={currentCommand}
+    <SideNav mode="commands" label="Reading Room sidebar" items={commands} current={currentCommand}
       onCommand={(item) => { currentCommand = item.id; }} collapsible={!fixed} bind:collapsed />
   {:else}
-    <SideNav label="Reading Room" {items} {current} {onNavigate} collapsible={!fixed} bind:collapsed />
+    <SideNav label="Reading Room sidebar" {items} {current} {onNavigate} collapsible={!fixed} bind:collapsed />
   {/if}
 </div>

@@ -1,41 +1,47 @@
 import { caretReveal, magneticPress, trackFieldFocus } from './interactions.js';
 import { attraction } from './momentum.js';
+import { motionEnabled, motionPreference, watchMotion } from './internal/motion.js';
 
 export { caretReveal, magneticPress, selectionMotion, trackFieldFocus, valueMotion } from './interactions.js';
 
-/** Enhance a mounted .ob-refined region. The optional .ob-honeycomb scrolls at 25%. */
+/** Add pointer feedback and optional honeycomb parallax to a mounted region. */
 export function refinedHybrid(host: HTMLElement) {
   const press = magneticPress(host, true);
   const choices = attraction(host);
   const focus = trackFieldFocus(host, true);
   const caret = caretReveal(host);
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const controller = new AbortController();
   let frame = 0;
+  let offset = 0;
+  let origin = 0;
 
+  const distance = () => host.scrollTop - host.getBoundingClientRect().top;
   function paint() {
     frame = 0;
-    // A local background already travels with the content. Compensate for
-    // three quarters of that travel, including any scrolling ancestors.
-    const distance = host.scrollTop - host.getBoundingClientRect().top;
-    host.style.setProperty('--ob-grid-offset', `${distance * .75}px`);
+    offset = (distance() - origin) * .75;
+    host.style.setProperty('--ob-grid-offset', `${offset}px`);
   }
   function schedule(event: Event) {
-    if (frame || reduced.matches) return;
+    if (frame || !motionEnabled(host)) return;
     if (event.target instanceof Element && !event.target.contains(host)) return;
     frame = requestAnimationFrame(paint);
-  }
-  function clear() {
-    cancelAnimationFrame(frame);
-    frame = 0;
-    host.style.removeProperty('--ob-grid-offset');
   }
   if (host.classList.contains('ob-honeycomb')) {
     const options = { passive: true, signal: controller.signal };
     window.addEventListener('scroll', schedule, { ...options, capture: true });
     window.addEventListener('resize', schedule, options);
-    reduced.addEventListener('change', () => reduced.matches ? clear() : paint(), options);
-    if (!reduced.matches) paint();
+    const sync = () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      if (!matchMedia(motionPreference).matches) {
+        offset = 0;
+        host.style.removeProperty('--ob-grid-offset');
+      }
+      // Resume from the same tile position, even if the page scrolled while off.
+      origin = distance() - offset / .75;
+    };
+    controller.signal.addEventListener('abort', watchMotion(host, sync));
+    sync();
   }
   return {
     destroy() {
@@ -44,7 +50,8 @@ export function refinedHybrid(host: HTMLElement) {
       focus.destroy();
       caret.destroy();
       controller.abort();
-      clear();
+      cancelAnimationFrame(frame);
+      host.style.removeProperty('--ob-grid-offset');
     }
   };
 }

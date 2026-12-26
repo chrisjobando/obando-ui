@@ -19,6 +19,7 @@
   import NavigationStudio from './NavigationStudio.svelte';
   import RecoveryStudy from './RecoveryStudy.svelte';
   import Scene from './Scene.svelte';
+  import SearchCompareStudio from './SearchCompareStudio.svelte';
   import SurfaceStudio from './SurfaceStudio.svelte';
   import TestBench from './TestBench.svelte';
   import TooltipStudy from './TooltipStudy.svelte';
@@ -61,6 +62,7 @@
     { hash: '#motion', label: 'Motion' },
     { hash: '#navigation', label: 'Navigation' },
     { hash: '#reference', label: 'Reference' },
+    { hash: '#search-compare', label: 'Search & compare' },
     { hash: '#showcase', label: 'Showcase' },
     { hash: '#styles', label: 'Style lab' },
     { hash: '#surfaces', label: 'Surface studio' },
@@ -476,6 +478,8 @@
     <SurfaceStudio {theme} />
   {:else if page === '#test-bench'}
     <TestBench {theme} />
+  {:else if page === '#search-compare'}
+    <SearchCompareStudio {theme} />
   {:else if page === '#turn-alerts'}
     <TurnAlertsStudio {theme} />
   {:else if page === '#feedback'}

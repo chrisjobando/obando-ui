@@ -6,7 +6,7 @@ For a bug, [open an issue](https://github.com/chrisjobando/obando-ui/issues/new/
 
 1. Fork the repository, create a branch and [build the guide from source](README.md#build-from-source).
 2. Edit [the library](src/lib/) or [the guide](reference/), not the generated `dist/` or `guide.html`. Keep the stylesheet usable without Svelte.
-3. For a new component, export it from [index.ts](src/lib/index.ts), add a matching file in [reference/examples](reference/examples/) and register it with keyboard guidance in [catalog.ts](reference/catalog.ts). The guide compiles that example and displays its source, so use public package imports.
+3. For a new component, export it from [index.ts](src/lib/index.ts), add a matching file in [reference/examples](reference/examples/) and register it with keyboard guidance in [catalog.ts](reference/catalog.ts). For a pattern, reuse a component example or add a self-contained example in [reference/patterns](reference/patterns/). List its components in the catalog to generate links in both directions. Use public package imports and unique IDs and landmark labels: two examples can share the page during a transition. The guide displays their actual source and remounts a demo when you return to it.
 4. Run `pnpm build` after edits and reopen `guide.html`. For interaction changes, try the keyboard instructions, a narrow window and both themes. Add a focused regression case to [the guide tests](reference/guide.spec.ts) when behavior changes.
 
 ## Before opening a pull request

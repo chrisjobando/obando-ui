@@ -59,5 +59,5 @@
   {/if}
   <Accordion items={[{ id: 'renewal', label: 'Auto-renewal New', summary, content: renewal }]} />
   <TabGroup label="My books" {tabs} />
-  <BottomNav label="Reading Room" {items} {current} {onNavigate} />
+  <BottomNav label="Reading Room notifications" {items} {current} {onNavigate} />
 </div>

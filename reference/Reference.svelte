@@ -1,38 +1,60 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { Button, RadioGroup, SideNav, Switch, TextField, TopNav } from '@chrisjobando/obando-ui/svelte';
+  import { prefersReducedMotion } from 'svelte/motion';
+  import { MediaQuery } from 'svelte/reactivity';
+  import { Button, GestureCarousel, IconButton, SearchField, Select, SideNav, Switch, TopNav } from '@chrisjobando/obando-ui/svelte';
   import { refinedHybrid, selectionMotion } from '@chrisjobando/obando-ui/refined';
   import lightLogo from '../brand/glasses-light.svg';
   import darkLogo from '../brand/glasses-dark.svg';
-  import { catalog, groups } from './catalog';
+  import { catalog, foundationSections, groups, patterns, type GuideEntry } from './catalog';
+  import { trackGuide } from './guide-scroll';
   import Foundations from './Foundations.svelte';
+  import GuideExample from './GuideExample.svelte';
   import { version } from '../package.json';
 
   const uid = $props.id();
-  const sections = [
-    { label: 'Components', href: '#Button' },
-    { label: 'Foundations', href: '#Foundations' }
-  ];
+  const componentSection = {
+    label: 'Components', href: '#Button', indexLabel: 'Component index', prompt: 'Explore', links: null
+  };
+  const foundationSection = {
+    label: 'Foundations', href: '#Foundations', indexLabel: 'Foundation topics', prompt: 'Topic', links: foundationSections
+  };
+  const patternSection = {
+    label: 'Patterns', href: '#Patterns', indexLabel: 'Interaction patterns', prompt: 'Pattern', links: patterns
+  };
+  const sections = [componentSection, foundationSection, patternSection];
+  const componentOptions = groups.map(label => ({
+    label, options: catalog.filter(item => item.group === label).map(({ name }) => ({ value: name, label: name }))
+  }));
+  const destinations = new Set([...catalog, ...patterns, ...foundationSections].map(item => item.href));
   const system = matchMedia('(prefers-color-scheme: dark)');
+  const forcedColors = new MediaQuery('(forced-colors: active)');
   const initialTheme = document.documentElement.dataset.theme;
   let dark = $state(initialTheme ? initialTheme === 'dark' : system.matches);
   let query = $state('');
-  let reset = $state(0);
-  let feedback = $state('');
-  let exampleStyle = $state('refined');
-  const exampleStyles = [
-    { label: 'Base', value: 'base' },
-    { label: 'Refined', value: 'refined' }
-  ];
-  let timer: ReturnType<typeof setTimeout>;
+  const motionReason = $derived([
+    prefersReducedMotion.current && 'prefers reduced motion',
+    forcedColors.current && 'uses forced colors'
+  ].filter(Boolean).join(' and '));
+  let momentum = $state(true);
+  let scroller: ReturnType<typeof trackGuide>;
 
-  function pageName() {
-    const hash = location.hash.slice(1);
-    return hash === 'Foundations' || catalog.some(item => item.name === hash) ? hash : 'Button';
+  function destination(href: string) {
+    return destinations.has(href) ? href : componentSection.href;
   }
-  let name = $state(pageName());
-  let current = $derived(catalog.find(item => item.name === name));
-  let exampleSource = $derived(current?.source);
+  let hash = $state(destination(location.hash));
+  const pattern = $derived(patterns.find(item => item.href === hash));
+  const foundation = $derived(foundationSections.find(item => item.href === hash));
+  const section = $derived(pattern ? patternSection : foundation ? foundationSection : componentSection);
+  const name = $derived(hash.slice(1));
+  const options = $derived(section.links?.map(({ href, label }) => ({ value: href.slice(1), label })) ?? componentOptions);
+  type Slide = { id: string; label: string; entry: GuideEntry };
+  const slides: Slide[] = $derived((section === patternSection ? patterns : catalog)
+    .map(entry => ({ id: entry.href, label: entry.label, entry })));
+  const index = $derived(slides.findIndex(item => item.id === hash));
+  const itemName = $derived(pattern ? 'pattern' : 'component');
+  const topic = $derived(foundation?.href === foundationSection.href ? undefined : foundation);
+  const title = $derived(pattern ? `${pattern.label} · Patterns` : topic ? `${topic.label} · Foundations` : name);
   let term = $derived(query.trim().toLowerCase());
   let categorySearch = $derived(catalog.some(item => item.category.toLowerCase() === term));
   let matches = $derived(catalog.filter(item =>
@@ -40,10 +62,7 @@
       : `${item.name} ${item.group} ${item.category}`.toLowerCase().includes(term)
   ));
 
-  async function revealCurrent() {
-    if (!current) return;
-    await tick();
-
+  function revealCurrent() {
     // Keep the document and keyboard focus in place while revealing the link.
     const list = document.getElementById(`${uid}-groups`);
     const link = list?.querySelector('a[aria-current="page"]');
@@ -54,200 +73,175 @@
     if (bounds.top < top) list.scrollTop -= Math.ceil(top - bounds.top);
     else if (bounds.bottom > bottom) list.scrollTop += Math.ceil(bounds.bottom - bottom);
   }
-  function navigate() {
-    name = pageName();
-    if (current && !matches.includes(current)) query = '';
-    void revealCurrent();
-    feedback = '';
-    document.getElementById(`${uid}-main`)?.focus({ preventScroll: true });
-    window.scrollTo(0, 0);
+  function notifyPreview() {
+    // History API writes don't fire hashchange. Only signal the opted-in, same-origin frame.
+    const frame = window.frameElement;
+    if (frame?.hasAttribute('data-ob-guide-preview')) frame.dispatchEvent(new Event('ob-guide-hashchange'));
+  }
+  async function followScroll(href: string) {
+    // A native link can change the URL before its hashchange event arrives.
+    if (destination(location.hash) !== hash) return;
+    hash = href;
+    if (location.hash !== href) history.replaceState(history.state, '', href);
+    notifyPreview();
+    await tick();
+    revealCurrent();
+  }
+  async function navigate(href: string, push = false, fromTrack = false) {
+    const previous = section;
+    const repeat = href === hash;
+    hash = destination(href);
+    if (push && location.hash !== hash) history.pushState(null, '', hash);
+    notifyPreview();
+    if (section === componentSection && !matches.some(item => item.href === hash)) query = '';
+    await tick();
+    scroller.go(foundation?.href, push && section === previous);
+    if (!foundation && !fromTrack) {
+      const article = document.getElementById(name);
+      if (repeat) article?.scrollIntoView({ block: 'start', behavior: 'instant' });
+      article?.focus({ preventScroll: true });
+    }
+    revealCurrent();
+  }
+  function changeSlide(next: number | undefined) {
+    if (next === undefined || next === index) return;
+    void navigate(slides[next].id, true, true);
+  }
+  function followLink(item: { href: string }, event: MouseEvent) {
+    event.preventDefault();
+    void navigate(item.href, true);
   }
   async function updateSearch(value: string) {
     const wasSearching = !!term;
     query = value;
+    await tick();
     if (!term) {
-      if (wasSearching) void revealCurrent();
+      if (wasSearching) revealCurrent();
       return;
     }
-    await tick();
     const list = document.getElementById(`${uid}-groups`);
     if (list) list.scrollTop = 0;
-  }
-  async function clearSearch() {
-    updateSearch('');
-    await tick();
-    document.getElementById(`${uid}-search`)?.focus();
   }
   function changeTheme(checked: boolean) {
     dark = checked;
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   }
-  // Reattach after navigation/reset, never remount the demo for a style change.
-  function previewEffects(component: string, _revision: number) {
-    return (host: HTMLElement) => {
-      const effects = refinedHybrid(host);
-      const picker = component === 'Select' || component === 'Notice'
-        ? host.querySelector<HTMLSelectElement>('select.ob-control') : null;
-      const stopSelection = picker ? selectionMotion(picker) : undefined;
-      return () => {
-        stopSelection?.();
-        effects.destroy();
-      };
-    };
-  }
-  function fitIndex(index: HTMLElement) {
-    let frame = 0;
-    const measure = () => {
-      frame = 0;
-      const top = Math.max(10, index.getBoundingClientRect().top);
-      index.style.setProperty('--index-available', `${Math.max(0, innerHeight - top - 10)}px`);
-    };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(measure);
-    };
-    const observer = new ResizeObserver(schedule);
-    observer.observe(document.querySelector('.masthead')!);
-    window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule);
-    measure();
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', schedule);
-      cancelAnimationFrame(frame);
-    };
-  }
   onMount(() => {
-    void revealCurrent();
+    const main = document.getElementById(`${uid}-main`)!;
+    scroller = trackGuide(main, followScroll, () => momentum && !motionReason && !main.closest('[data-ob-motion="off"]'));
+    const initial = hash;
+    scroller.go(foundation?.href, false, false);
+    revealCurrent();
+    // Browser scroll anchoring can shift the first destination as the embedded fonts settle.
+    void document.fonts.ready.then(() => {
+      if (main.isConnected && hash === initial) {
+        if (foundation) scroller.go(initial, false, false);
+        revealCurrent();
+      }
+    });
     const follow = () => {
       if (!document.documentElement.dataset.theme) dark = system.matches;
     };
     system.addEventListener('change', follow);
     return () => {
       system.removeEventListener('change', follow);
-      clearTimeout(timer);
+      scroller.destroy();
     };
   });
-  async function copy() {
-    const source = exampleSource;
-    if (!source) return;
-    clearTimeout(timer);
-    try {
-      await navigator.clipboard.writeText(source);
-      if (source !== exampleSource) return;
-      feedback = 'Copied';
-    } catch {
-      if (source !== exampleSource) return;
-      const selection = window.getSelection();
-      const codeBlock = document.getElementById(`${uid}-code`);
-      if (selection && codeBlock) {
-        selection.selectAllChildren(codeBlock);
-        feedback = 'Code selected. Use Ctrl+C or ⌘C.';
-      } else feedback = 'Clipboard unavailable. Select the code manually.';
-    }
-    timer = setTimeout(() => feedback = '', 4000);
-  }
 </script>
 
-<svelte:head><title>{name} · Obando UI</title></svelte:head>
-<svelte:window onhashchange={navigate} />
+<svelte:head><title>{title} · Obando UI</title></svelte:head>
+<svelte:window onhashchange={() => navigate(location.hash)} />
 
-<header class="masthead ob-refined ob-cluster" use:refinedHybrid>
+<header class="masthead ob-cluster" use:refinedHybrid>
   <div class="brand">
     <img src={dark ? darkLogo : lightLogo} class="brand-glasses" alt="" width="72" height="30" />
     Obando UI <small>v{version}</small>
   </div>
   <div class="header-tools ob-cluster">
-    <TopNav label="Reference sections" items={sections} current={current ? '#Button' : '#Foundations'} />
+    <TopNav label="Reference sections" items={sections} current={section.href} onNavigate={followLink} />
     <Switch label="Dark mode" bind:checked={() => dark, changeTheme} />
   </div>
 </header>
 
 <div class="book">
-  <aside class="index ob-refined" aria-label="Component index" use:refinedHybrid {@attach fitIndex}>
+  <aside class="index" aria-label={section.indexLabel} use:refinedHybrid>
     <div class="index-search">
-      <div class="index-title">Components <span>{catalog.length}</span></div>
-      <TextField id="{uid}-search" type="search" label="Find a component" bind:value={() => query, updateSearch} />
+      <div class="index-title">{section.label} <span>{section.links?.length ?? catalog.length}</span></div>
+      {#if section === componentSection}
+        <SearchField id="{uid}-search" label="Find a component" bind:value={() => query, updateSearch}
+          count={term ? matches.length : undefined} resultLabel={matches.length === 1 ? 'component' : 'components'} />
+      {/if}
     </div>
     <div class="index-groups" id="{uid}-groups">
-      {#each groups as group, index (group)}
-        {@const items = matches.filter(item => item.group === group)}
-        {#if items.length}
-          <section class="index-group" aria-labelledby="{uid}-group-{index}">
-            <h2 id="{uid}-group-{index}">{group} <span class="index-count">{items.length}</span></h2>
-            <SideNav label={group} collapsible={false}
-              items={items.map(item => ({ label: item.name, href: `#${item.name}` }))}
-              current="#{name}" />
-          </section>
-        {/if}
-      {/each}
-      {#if !matches.length}
-        <div class="ob-stack">
-          <p role="status">No matches.</p>
-          <Button variant="secondary" onclick={clearSearch}>Clear search</Button>
+      {#if section.links}
+        <div class="index-group">
+          <SideNav label={section.indexLabel} collapsible={false} items={section.links} current={hash} onNavigate={followLink} />
         </div>
+      {:else}
+        {#each groups as group, index (group)}
+          {@const items = matches.filter(item => item.group === group)}
+          {#if items.length}
+            <section class="index-group" aria-labelledby="{uid}-group-{index}">
+              <h2 id="{uid}-group-{index}">{group} <span class="index-count">{items.length}</span></h2>
+              <SideNav label={group} collapsible={false} {items} current={hash} onNavigate={followLink} />
+            </section>
+          {/if}
+        {/each}
+        {#if !matches.length}
+          <p role="status">No matches.</p>
+        {/if}
       {/if}
     </div>
   </aside>
-  {#if current}
-    <nav class="mobile-index ob-refined" aria-label="Component index" use:refinedHybrid>
-      <label for="explore">Explore</label>
-      <select id="explore" class="ob-control" value={name} {@attach selectionMotion}
-        onchange={(e) => location.hash = e.currentTarget.value}>
-        {#each groups as group (group)}
-          <optgroup label={group}>
-            {#each catalog.filter(item => item.group === group) as item (item.name)}
-              <option>{item.name}</option>
-            {/each}
-          </optgroup>
-        {/each}
-      </select>
-    </nav>
-  {/if}
-  <main id="{uid}-main" tabindex="-1">
-    {#if current}
-      {@const Example = current.demo}
-      <div class="heading"><h1>{name}</h1><span>{current.group}</span></div>
-      <p class="description">{current.description}</p>
-      <section class="live ob-surface" aria-label="Live example">
-        <div class="strip ob-cluster ob-refined" use:refinedHybrid>
-          <h2>Live example</h2>
-          <RadioGroup label="Example style" name="{uid}-example-style" class="example-style"
-            segmented options={exampleStyles} bind:value={exampleStyle} />
-          <Button variant="secondary" class="quiet" onclick={() => reset++}>
-            <span class="ob-cluster">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>Reset
-            </span>
-          </Button>
-        </div>
-        <div class={['play', exampleStyle === 'refined' && 'ob-refined ob-honeycomb']}
-          {@attach exampleStyle === 'refined' && previewEffects(name, reset)}>
-          <div class="example">
-            {#key `${name}:${reset}`}<Example />{/key}
-          </div>
-        </div>
-      </section>
-      <div class="keyboard">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1m4 0h.1m4 0h.1m4 0h.1M6 12h.1m4 0h.1m4 0h.1m4 0h.1M8 15h8"/></svg>
-        <p><strong>Keyboard</strong> {current.keyboard}</p>
-      </div>
-    {:else}
+  <nav class="mobile-index" aria-label={section.indexLabel} use:refinedHybrid>
+    <Select id="explore" label={section.prompt} {options} value={name} {@attach selectionMotion}
+      onchange={event => navigate(`#${event.currentTarget.value}`, true)} />
+  </nav>
+  <main id="{uid}-main" class={{ paged: !foundation }}>
+    {#if foundation}
       <Foundations />
-    {/if}
-    {#if exampleSource}
-      <section class="source ob-surface ob-refined" aria-label="Svelte example" use:refinedHybrid>
-        <div class="strip ob-cluster">
-          <h2>{name}.svelte</h2>
-          <Button variant="secondary" class="quiet" onclick={copy}>
-            <span class="ob-cluster">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16q-1 0-1-2V5q0-2 2-2h9q2 0 2 1"/></svg>
-              Copy code
-            </span>
-          </Button>
+    {:else}
+      <h1 class="guide-title">{section.label}</h1>
+      {#key section}
+        <div class="guide-pages" data-ob-motion={momentum && !motionReason ? 'on' : 'off'}>
+          <GestureCarousel label={section.label} orientation="vertical" pageScroll {slides} bind:index={() => index, changeSlide}>
+            {#snippet slide(item: Slide, i: number)}
+              {@const position = `${i + 1} / ${slides.length}`}
+              {@const next = slides[i + 1]}
+              {@const advance = next ? () => navigate(next.id, true) : undefined}
+              <GuideExample entry={item.entry} bind:momentum {motionReason}>
+                {#snippet navigation()}
+                  <div class="guide-paging ob-cluster" role="group" aria-label="Browse {section.label}">
+                    <IconButton label="Previous {itemName}" disabled={i === 0}
+                      onclick={() => navigate(slides[i - 1].id, true)}>
+                      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7" /></svg>
+                    </IconButton>
+                    <span>{position}</span>
+                    <IconButton label="Next {itemName}" disabled={!next} onclick={advance}>
+                      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7" /></svg>
+                    </IconButton>
+                  </div>
+                {/snippet}
+                {#snippet continuation()}
+                  {#if next}
+                    <div class="guide-next ob-cluster">
+                      <span>{position}</span>
+                      <span>Scroll again to continue</span>
+                      <Button variant="secondary" class="quiet" onclick={advance}>
+                        <span class="ob-cluster">
+                          Next: {next.label}
+                          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7" /></svg>
+                        </span>
+                      </Button>
+                    </div>
+                  {/if}
+                {/snippet}
+              </GuideExample>
+            {/snippet}
+          </GestureCarousel>
         </div>
-        <div class="feedback" role="status">{feedback}</div>
-        <pre><code id="{uid}-code">{exampleSource}</code></pre>
-      </section>
+      {/key}
     {/if}
   </main>
 </div>
