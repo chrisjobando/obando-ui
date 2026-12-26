@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 
 const guide = pathToFileURL(resolve('guide.html')).href;
 const components = readdirSync('dist').filter(file => file.endsWith('.svelte'));
+const windowsSnapshots: string[] = [];
 const triggers = new Map([
   ['ActionMenu', 'Sort by'], ['Dropdown', 'Filters'], ['Dialog', 'Review draft'], ['Drawer', 'View details'],
   ['Combobox', 'Browse books'], ['FilterBar', 'More filters']
@@ -96,6 +97,8 @@ for (const [size, viewport] of Object.entries(sizes)) {
       });
 
       for (const colorScheme of ['light', 'dark'] as const) {
+        const snapshot = `${name}-${size}-${colorScheme}`;
+        windowsSnapshots.push(`${snapshot}-win32.png`);
         test(`${colorScheme} @visual`, async ({ page }) => {
           await page.emulateMedia({ colorScheme });
           const entry = await visit(page, name);
@@ -113,11 +116,12 @@ for (const [size, viewport] of Object.entries(sizes)) {
             await expect(target.getByRole('button', { name: 'Remove Personal from comparison' })).toBeFocused();
           }
           await expect(target).toBeInViewport({ ratio: 1 });
-          const snapshot = `${name}-${size}-${colorScheme}`;
           const capture = { animations: 'disabled', caret: 'hide', scale: 'css' } as const;
           const info = test.info();
           // With --update-snapshots=none, Playwright fails before capturing a missing image.
-          if (info.config.updateSnapshots === 'none' && !existsSync(info.snapshotPath(`${snapshot}.png`, { kind: 'screenshot' }))) {
+          const baseline = info.snapshotPath(`${snapshot}.png`, { kind: 'screenshot' });
+          if (info.config.updateSnapshots === 'none' && !existsSync(baseline)) {
+            info.annotations.push({ type: 'missing-snapshot', description: basename(baseline) });
             await info.attach(`${snapshot}-actual.png`, {
               body: await target.screenshot(capture), contentType: 'image/png'
             });
@@ -127,4 +131,15 @@ for (const [size, viewport] of Object.entries(sizes)) {
       }
     });
   }
+}
+
+// Registration above runs even when the local command filters out pixel comparisons.
+if (process.platform !== 'win32') {
+  test('Windows screenshot inventory only (pixel comparisons require Windows)', ({}, info) => {
+    const files = new Set(readdirSync(info.snapshotDir, { withFileTypes: true })
+      .filter(file => file.isFile()).map(file => file.name));
+    const missing = windowsSnapshots.filter(name => !files.has(name));
+    for (const name of missing) info.annotations.push({ type: 'missing-snapshot', description: name });
+    expect(missing, 'Missing Windows baselines. Review the Windows preflight captures before adding them.').toEqual([]);
+  });
 }

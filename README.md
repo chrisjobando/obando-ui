@@ -396,30 +396,32 @@ For plain HTML, call `const layer = parallax(element)` on the mounted `.ob-dots`
 
 ## Run the pull request checks
 
-Use Node 24, the pnpm version pinned in `package.json` and `tar`. From the repository root:
+Use Node 24, the pnpm version pinned in `package.json` and `tar`. From the repository root, install dependencies and Playwright's Chromium, then run the verification command:
 
 ```sh
 pnpm install --frozen-lockfile
-node --test scripts/release-notes.test.mjs
-pnpm check:pack
-pnpm check:types
-pnpm build:guide
 pnpm exec playwright install --only-shell chromium
-pnpm test:guide
-pnpm test:visual # Windows only
+pnpm verify
 ```
 
-`check:pack` builds `dist` through `prepack`, creates `obando-ui.tgz` and checks the files inside it. To check an existing archive without rebuilding, run `pnpm verify:pack path/to/archive.tgz` from the same checkout. Start with `check:pack` after changing the library.
+On Linux, add `--with-deps` to the Playwright install command. In the GitHub Copilot app, review and accept [the repository configuration](.github/github-app.yml) to run **Verify** manually. It runs the same `pnpm verify` command, not a background check on every new session.
 
-`test:guide` runs offline interactions and full-page axe scans of every component, every pattern and Foundations on light desktop and dark mobile, plus separate scans with the action menu, dropdown, combobox, filter menu, dialog and drawer open. It also runs the packed preview tests. On Linux, add `--with-deps` to the Playwright install command to install system dependencies.
+`pnpm verify` runs the same two steps as Library CI:
+
+1. `pnpm verify:build` tests the scripts, builds and verifies the package, checks types and builds the offline guide. `pnpm check:pack` builds `dist` through `prepack` and checks `obando-ui.tgz`. To verify an existing archive without rebuilding, use `pnpm verify:pack path/to/archive.tgz`.
+2. `pnpm verify:browser` runs the guide interactions, accessibility scans and packed preview tests. **Windows** also compares the screenshots without updating them. **macOS and Linux** check for missing Windows filenames across all components, sizes and themes. This inventory does not compare pixels.
+
+For a shorter run, `pnpm test:guide` uses the existing guide and omits pixel comparisons. It runs full-page axe scans of every component, every pattern and Foundations on light desktop and dark mobile, plus separate scans with the action menu, dropdown, combobox, filter menu, dialog and drawer open.
 
 Run `pnpm test:preview` for just the [local preview](#development-only-local-preview). An isolated, loopback-only fixture loads the packed library and checks app state, iframe hydration, viewport sizing, keyboard controls, themes, tool mounting and production exclusion. To exercise a specific archive without repacking, set `OBANDO_PREVIEW_ARCHIVE` to its path and run `pnpm exec playwright test preview.spec.ts`.
 
 Run `test:visual` **on Windows** with Playwright's bundled Chromium, as in CI. It compares each example (overlays open) with checked-in light and dark screenshots at desktop and mobile widths. For an intentional change, run `pnpm test:visual --update-snapshots=changed`, review the changed PNGs under `reference/examples.spec.ts-snapshots`, then rerun without the update flag. Don't generate baselines on another OS.
 
+The first push that creates a branch runs **Windows preflight**. To check a later revision before opening a PR, choose **Actions → Library CI → Run workflow** and select the branch. Preflight is advisory. Pull requests and pushes to `main` run **verify**. To merge into `main`, the PR branch must be up to date and the required GitHub Actions `verify` check must pass on the current revision.
+
 To review a pull request without building locally, open its **Library CI** run in GitHub Actions. Under **Artifacts**, download **obando-ui-guide**, unzip it and open `guide.html` in a browser. The guide runs offline. The Chromium suite checks all component examples in that same file.
 
-For browser failures, unzip the **playwright-report** artifact and run `pnpm exec playwright show-report path/to/extracted-folder`. Open the failing test for the axe rule and affected element or the expected, actual and diff images. When a baseline is missing, CI attaches the actual screenshot for review and still fails the test.
+For browser failures, start with the run summary. It separates behavior and accessibility failures from missing and changed screenshots. Unzip **playwright-report** and run `pnpm exec playwright show-report path/to/extracted-folder` for traces, axe details and expected, actual and diff images. When a baseline is missing, CI attaches the actual screenshot for review and still fails the test.
 
 ## Contributing
 

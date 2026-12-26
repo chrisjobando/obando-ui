@@ -11,6 +11,8 @@ For a bug, [open an issue](https://github.com/chrisjobando/obando-ui/issues/new/
 
 ## Before opening a pull request
 
-Run the [pull request checks](README.md#run-the-pull-request-checks) from the repository root. Use `pnpm test` to rebuild the guide and run the non-visual suite offline during development. If you change a public export or a bundled asset, also [pack and install the archive](README.md#local-package-archive) in a consuming app such as [project-starter](https://github.com/chrisjobando/project-starter).
+Run focused tests while developing, then run [`pnpm verify`](README.md#run-the-pull-request-checks) before handoff. Check focus immediately, wait for the relevant animation to finish before measuring final layout, and sample an intermediate frame when testing motion itself. Review missing and changed images on Windows; a local filename check is not a pixel comparison.
+
+If you change a public export or a bundled asset, also [pack and install the archive](README.md#local-package-archive) in a consuming app such as [project-starter](https://github.com/chrisjobando/project-starter).
 
 Keep the pull request focused. Describe what changed, how you checked it and any compatibility impact. Include a screenshot for visible changes. Leave generated archives and build output out of the commit.
