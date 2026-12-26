@@ -5,7 +5,6 @@ import './lab.css';
 import './studio.css';
 import './surfaces.css';
 import Lab from './Lab.svelte';
-import '../src/lib/refined.css';
 
 const target = document.getElementById('app');
 if (!target) throw new Error('The design playground needs an app element.');

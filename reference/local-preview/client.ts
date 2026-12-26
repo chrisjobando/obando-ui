@@ -5,7 +5,9 @@ if (import.meta.env.DEV) {
   void import('./host').then(({ start }) => start());
 } else {
   const link = document.createElement('a');
-  link.href = '/guide.html';
+  const updateLink = () => { link.href = `/guide.html${location.hash}`; };
+  updateLink();
+  window.addEventListener('hashchange', updateLink);
   link.textContent = 'Open standalone guide';
   document.getElementById('app')!.append(link);
 }

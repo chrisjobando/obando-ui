@@ -218,7 +218,7 @@
   <div class="motion-pair" data-ob-range-group>
     {#each samples as { treatment, label } (treatment)}
       {const momentum = $derived(treatment === 'momentum')}
-      <section class="motion-sample ob-surface ob-refined" class:ob-solid={!momentum}
+      <section class="motion-sample ob-surface ob-refined" data-ob-motion={momentum ? 'on' : 'off'}
         data-theme={theme} data-treatment={treatment} aria-label={label}>
         <header>
           <h3>{label}</h3>

@@ -1,13 +1,14 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const guide = pathToFileURL(resolve('guide.html')).href;
 const components = readdirSync('dist').filter(file => file.endsWith('.svelte'));
 const triggers = new Map([
-  ['ActionMenu', 'Sort by'], ['Dropdown', 'Filters'], ['Dialog', 'Review draft'], ['Drawer', 'View details']
+  ['ActionMenu', 'Sort by'], ['Dropdown', 'Filters'], ['Dialog', 'Review draft'], ['Drawer', 'View details'],
+  ['Combobox', 'Browse books'], ['FilterBar', 'More filters']
 ]);
 const sizes = {
   desktop: { width: 1280, height: 800 },
@@ -18,16 +19,21 @@ test.use({ offline: true, reducedMotion: 'reduce', deviceScaleFactor: 1 });
 
 async function visit(page: Page, name: string) {
   await page.goto(`${guide}#${name}`);
-  await expect(page.locator('h1')).toHaveText(name);
-  await expect(page.locator('.example > *').first()).toBeVisible();
+  const entry = page.getByRole('article', { name, exact: true });
+  await expect(entry.locator('.entry-title')).toHaveText(name);
+  await expect(entry.locator('.example > *').first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
+  return entry;
 }
 
 async function openOverlay(page: Page, name: string, trigger: string) {
-  await page.getByRole('button', { name: trigger }).press('Enter');
-  const overlay = name === 'ActionMenu' || name === 'Dropdown'
-    ? page.getByRole('group', { name: trigger })
-    : page.getByRole('dialog');
+  const entry = page.getByRole('article', { name, exact: true });
+  await entry.getByRole('button', { name: trigger }).press('Enter');
+  const overlay = name === 'Combobox'
+    ? entry.getByRole('listbox')
+    : name === 'Dialog' || name === 'Drawer'
+      ? entry.getByRole('dialog')
+      : entry.getByRole('group', { name: trigger, exact: true });
   await expect(overlay).toBeVisible();
   return overlay;
 }
@@ -45,10 +51,37 @@ async function scan(page: Page, state: string) {
   expect.soft(failures, state).toEqual([]);
 }
 
-for (const file of components) {
-  const name = basename(file, '.svelte');
-  const trigger = triggers.get(name);
-  for (const [size, viewport] of Object.entries(sizes)) {
+for (const [size, viewport] of Object.entries(sizes)) {
+  test.describe(`Guide ${size}`, () => {
+    test.use({ viewport, colorScheme: size === 'desktop' ? 'light' : 'dark' });
+
+    test('Foundations accessibility', async ({ page }) => {
+      await page.goto(`${guide}#Foundations`);
+      await expect(page.locator('h1')).toHaveText('Foundations');
+      await page.evaluate(() => document.fonts.ready);
+      await scan(page, 'Foundations');
+    });
+
+    test('Patterns accessibility', async ({ page }) => {
+      await page.goto(`${guide}#Patterns`);
+      await expect(page.locator('h1')).toHaveText('Patterns');
+      const links = page.locator('.index a');
+      await expect(links.first()).toBeAttached();
+      const routes = await links.evaluateAll(links => links.map(link => link.getAttribute('href')!));
+      for (const route of routes) {
+        await page.goto(guide + route);
+        const entry = page.locator('.guide-entry');
+        await expect(entry).toHaveAttribute('id', route.slice(1));
+        await expect(entry.locator('.example > *').first()).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        await scan(page, route.slice(1).replace('/', '-'));
+      }
+    });
+  });
+
+  for (const file of components) {
+    const name = basename(file, '.svelte');
+    const trigger = triggers.get(name);
     test.describe(`${name} ${size}`, () => {
       test.use({ viewport });
 
@@ -65,15 +98,22 @@ for (const file of components) {
       for (const colorScheme of ['light', 'dark'] as const) {
         test(`${colorScheme} @visual`, async ({ page }) => {
           await page.emulateMedia({ colorScheme });
-          await visit(page, name);
-          const target = trigger ? await openOverlay(page, name, trigger) : page.locator('.play');
+          const entry = await visit(page, name);
+          const target = trigger ? await openOverlay(page, name, trigger) : entry.locator('.play');
           // Keep unrelated page content out of the dialog's rounded corners.
           if (name === 'Dialog') {
             await page.addStyleTag({ content: '.ob-dialog::backdrop { background: var(--ob-bg); }' });
           }
-          await expect(target).toHaveScreenshot(`${name}-${size}-${colorScheme}.png`, {
-            animations: 'disabled', caret: 'hide', maxDiffPixels: 0
-          });
+          const snapshot = `${name}-${size}-${colorScheme}`;
+          const capture = { animations: 'disabled', caret: 'hide', scale: 'css' } as const;
+          const info = test.info();
+          // With --update-snapshots=none, Playwright fails before capturing a missing image.
+          if (info.config.updateSnapshots === 'none' && !existsSync(info.snapshotPath(`${snapshot}.png`, { kind: 'screenshot' }))) {
+            await info.attach(`${snapshot}-actual.png`, {
+              body: await target.screenshot(capture), contentType: 'image/png'
+            });
+          }
+          await expect(target).toHaveScreenshot(`${snapshot}.png`, { ...capture, maxDiffPixels: 0 });
         });
       }
     });

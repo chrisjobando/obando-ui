@@ -1,9 +1,10 @@
+import { motionEnabled, watchMotion } from './internal/motion.js';
+
 /** Attach to the non-interactive .ob-dots layer inside a positioned container. */
 export function parallax(layer: HTMLElement) {
   const host = layer.parentElement;
   if (!host) throw new Error('The dot layer needs a parent element.');
 
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const fine = window.matchMedia('(hover: hover) and (pointer: fine)');
   let frame = 0;
   let pointer: { x: number; y: number } | undefined;
@@ -19,10 +20,10 @@ export function parallax(layer: HTMLElement) {
     layer.style.setProperty('--ob-pan-y', `${progress * 32 - 10 * Math.max(-0.5, Math.min(0.5, y))}px`);
   };
   function schedule() {
-    if (!frame && !reduced.matches) frame = requestAnimationFrame(paint);
+    if (!frame && motionEnabled(layer)) frame = requestAnimationFrame(paint);
   }
   function move(event: PointerEvent) {
-    if (reduced.matches || !fine.matches || event.pointerType === 'touch') return;
+    if (!motionEnabled(layer) || !fine.matches || event.pointerType === 'touch') return;
     pointer = { x: event.clientX, y: event.clientY };
     schedule();
   }
@@ -38,7 +39,7 @@ export function parallax(layer: HTMLElement) {
     layer.style.removeProperty('--ob-pan-y');
   }
   function preference() {
-    if (reduced.matches) stop();
+    if (!motionEnabled(layer)) stop();
     else schedule();
   }
 
@@ -49,12 +50,13 @@ export function parallax(layer: HTMLElement) {
   host.addEventListener('pointercancel', leave, options);
   window.addEventListener('scroll', schedule, { ...options, capture: true });
   window.addEventListener('resize', schedule, options);
-  reduced.addEventListener('change', preference, options);
+  const unwatch = watchMotion(layer, preference);
   fine.addEventListener('change', leave, options);
   schedule();
   return {
     destroy() {
       controller.abort();
+      unwatch();
       stop();
     }
   };

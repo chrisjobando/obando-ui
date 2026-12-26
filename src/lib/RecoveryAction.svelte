@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick, type Snippet } from 'svelte';
-  import { prefersReducedMotion } from 'svelte/motion';
   import { fade } from 'svelte/transition';
+  import { motionTransition } from './internal/transition.js';
   import Button from './Button.svelte';
   import FeedbackCaption from './FeedbackCaption.svelte';
   import Notice from './Notice.svelte';
@@ -30,6 +30,9 @@
     ready: label, pending: pendingLabel, cancelled: label, rejected: 'Retry',
     unconfirmed: 'Check status', checking: 'Checking…', success: successLabel
   }[phase]);
+  function recoveryFade(node: Element) {
+    return motionTransition(node, fade(node, { duration: 140 }));
+  }
 
   async function run(event: MouseEvent) {
     if (busy || done) return;
@@ -64,7 +67,7 @@
     </Button>
     <!-- Key by operation so the outgoing label stays intact throughout the fade. -->
     {#each busy && oncancel ? [phase] : [] as operation (operation)}
-      <div class="recovery-secondary" transition:fade={{ duration: prefersReducedMotion.current ? 0 : 140 }}>
+      <div class="recovery-secondary" transition:recoveryFade>
         <Button id="{uid}-{operation}" variant="secondary" onclick={() => {
           if (phase === operation) oncancel?.();
         }}>

@@ -14,4 +14,4 @@
   }
 </script>
 
-<TopNav label="Reading Room" {items} {current} {onNavigate} />
+<TopNav label="Reading Room header" {items} {current} {onNavigate} />

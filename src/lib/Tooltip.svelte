@@ -1,21 +1,54 @@
 <script lang="ts">
   import { onDestroy, type Snippet } from 'svelte';
-  import type { HTMLButtonAttributes } from 'svelte/elements';
+  import type { Attachment } from 'svelte/attachments';
+  import type { ClassValue, HTMLButtonAttributes } from 'svelte/elements';
   import { getTooltipGroup } from './TooltipGroup.svelte';
 
-  type Props = {
+  type Shortcut = {
+    trigger?: never;
     label: string;
-    text?: string;
+    text?: string | Snippet;
     /** Noninteractive trigger markup. The label remains the accessible name. */
     content?: Snippet;
     pressed?: boolean;
     onclick?: HTMLButtonAttributes['onclick'];
   };
-  let { label, text, content, pressed, onclick }: Props = $props();
+  type Attached = {
+    /** Attach describe to one control with its own accessible name and action. */
+    trigger: Snippet<[describe: Attachment<HTMLElement>]>;
+    /** Short, noninteractive guidance. */
+    text: string | Snippet;
+    label?: never;
+    content?: never;
+    pressed?: never;
+    onclick?: never;
+  };
+  type Props = (Shortcut | Attached) & { class?: ClassValue };
+  let { trigger, label, text, content, pressed, onclick, class: classes }: Props = $props();
   const uid = $props.id();
   const group = getTooltipGroup();
   let standaloneOpen = $state(false);
   let open = $derived(group ? group.visible === uid : standaloneOpen);
+
+  function describe(control: HTMLElement) {
+    const attribute = 'aria-describedby';
+    function linkHint(include: boolean) {
+      const ids: string[] = control.getAttribute(attribute)?.match(/\S+/g) ?? [];
+      if (ids.includes(uid) === include) return;
+      const next = include ? [...ids, uid] : ids.filter(id => id !== uid);
+      if (next.length) control.setAttribute(attribute, next.join(' '));
+      else control.removeAttribute(attribute);
+    }
+
+    // The control can replace its own descriptions without remounting.
+    linkHint(true);
+    const observer = new MutationObserver(() => linkHint(true));
+    observer.observe(control, { attributeFilter: [attribute] });
+    return () => {
+      observer.disconnect();
+      linkHint(false);
+    };
+  }
 
   function show() {
     if (group) group.show(uid);
@@ -39,6 +72,7 @@
     }
 
     window.addEventListener('pointerdown', outside, options);
+    window.addEventListener('click', outside, options);
     window.addEventListener('focusin', outside, options);
     window.addEventListener('keydown', event => {
       if (event.key === 'Escape') dismiss();
@@ -48,19 +82,28 @@
   }
 </script>
 
-<div class="ob-tooltip" role="group" {@attach dismissWhileOpen}
-  onpointerenter={event => { if (event.pointerType !== 'touch') group?.enter(uid); }}
+<div class={['ob-tooltip', classes]} data-attached={trigger ? true : undefined} role="group" {@attach dismissWhileOpen}
+  onfocuscapture={show} onblurcapture={dismiss} onclickcapture={show}
+  onpointerenter={event => {
+    if (event.pointerType === 'touch') return;
+    if (group) group.enter(uid);
+    else show();
+  }}
   onpointerleave={event => {
     if (event.pointerType === 'touch') return;
     if (group) group.leave(uid);
     else if (!event.currentTarget.matches(':focus-within')) dismiss();
   }}>
-  <button type="button" aria-label={content ? label : undefined} aria-pressed={pressed} aria-describedby={uid}
-    onpointerenter={event => { if (!group && event.pointerType !== 'touch') show(); }}
-    onfocus={show} onblur={dismiss} onclick={event => { show(); onclick?.(event); }}>
-    {#if content}{@render content()}{:else}{label}{/if}
-  </button>
-  <span id={uid} role="tooltip" data-reveal={group?.reveal} hidden={!open}>{text ?? label}</span>
+  {#if trigger}
+    {@render trigger(describe)}
+  {:else}
+    <button type="button" aria-label={content ? label : undefined} aria-pressed={pressed} aria-describedby={uid} {onclick}>
+      {#if content}{@render content()}{:else}{label}{/if}
+    </button>
+  {/if}
+  <span id={uid} role="tooltip" data-reveal={group?.reveal} hidden={!open}>
+    {#if typeof text === 'function'}{@render text()}{:else}{text ?? label}{/if}
+  </span>
 </div>
 
 <style>
@@ -71,10 +114,10 @@
 
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     .ob-tooltip > span[role=tooltip]:not([hidden])[data-reveal=hover] {
-      animation: hint-in var(--ob-menu) var(--ob-ease);
+      animation: var(--ob-still, hint-in var(--ob-menu) var(--ob-ease));
     }
     .ob-tooltip > span[role=tooltip]:not([hidden])[data-reveal=handoff] {
-      animation: hint-fade 80ms var(--ob-ease);
+      animation: var(--ob-still, hint-fade 80ms var(--ob-ease));
     }
   }
 

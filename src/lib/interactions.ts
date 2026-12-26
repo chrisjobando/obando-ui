@@ -1,3 +1,5 @@
+import { motionEnabled, watchMotion } from './internal/motion.js';
+
 // Text fields can match :focus-visible even after a click. Only suppress the
 // outer ring for the current pointer focus, never for keyboard entry.
 export function trackFieldFocus(host: HTMLElement, enabled = true) {
@@ -51,7 +53,7 @@ export function magneticPress(host: HTMLElement, enabled = true) {
   }
   function paint() {
     frame = 0;
-    if (!target) return;
+    if (!target || !motionEnabled(target)) return clear();
     const rect = target.getBoundingClientRect();
     if (!rect.width || !rect.height) return clear();
     // Read the stationary hit target, not the moving face.
@@ -65,7 +67,7 @@ export function magneticPress(host: HTMLElement, enabled = true) {
       ? event.target.closest<HTMLElement>(':is(.ob-button,.ob-row,select.ob-control):enabled:not([aria-expanded="true"],[aria-pressed="true"]),.ob-choice')
       : null;
     if (target && target !== next) clear();
-    if (!next || !host.contains(next) || event.buttons) return;
+    if (!next || !host.contains(next) || event.buttons || !motionEnabled(next)) return;
     target = next;
     x = event.clientX;
     y = event.clientY;
@@ -74,7 +76,7 @@ export function magneticPress(host: HTMLElement, enabled = true) {
   function configure() {
     listeners?.abort();
     clear();
-    if (!enabled || !fine.matches) return;
+    if (!enabled || !fine.matches || !motionEnabled(host)) return;
     listeners = new AbortController();
     const options = { passive: true, signal: listeners.signal };
     host.addEventListener('pointermove', move, options);
@@ -86,11 +88,13 @@ export function magneticPress(host: HTMLElement, enabled = true) {
     window.addEventListener('resize', clear, options);
   }
   fine.addEventListener('change', configure);
+  const unwatch = watchMotion(host, configure);
   configure();
   return {
     update(next: boolean) { enabled = next; configure(); },
     destroy() {
       fine.removeEventListener('change', configure);
+      unwatch();
       listeners?.abort();
       clear();
     }
@@ -202,12 +206,11 @@ function labelSwap(host: HTMLElement, reset: () => void) {
 
 /** Blend short labels without replacing the live value or its parent control. */
 export function valueMotion(host: HTMLElement, value: string | number | undefined) {
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const { clear, track } = labelSwap(host, () => {
     delete host.dataset.previous;
     delete host.dataset.direction;
   });
-  reduced.addEventListener('change', clear);
+  const unwatch = watchMotion(host, clear);
   return {
     update(next: typeof value) {
       const previous = value;
@@ -218,14 +221,14 @@ export function valueMotion(host: HTMLElement, value: string | number | undefine
         // Flush the old pair before restarting a rapid sequence of changes.
         host.getAnimations({ subtree: true });
       }
-      if (previous === undefined || next === undefined || reduced.matches) return;
+      if (previous === undefined || next === undefined || !motionEnabled(host)) return;
       host.dataset.direction = typeof next === 'number' && typeof previous === 'number' && next < previous
         ? 'down' : 'up';
       host.dataset.previous = String(previous);
       track();
     },
     destroy() {
-      reduced.removeEventListener('change', clear);
+      unwatch();
       clear();
     }
   };
@@ -247,7 +250,6 @@ export function selectionMotion(select: HTMLSelectElement) {
   previous.append(outgoing);
   face.append(current, previous);
   select.prepend(face);
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const { clear, track } = labelSwap(face, () => {
     face.removeAttribute('data-swap');
     outgoing.data = '';
@@ -255,7 +257,7 @@ export function selectionMotion(select: HTMLSelectElement) {
   const observer = new MutationObserver(records => {
     const oldLabel = records[0].removedNodes[0]?.textContent;
     const effect = select.dataset.selectionEffect ?? 'shift';
-    if (reduced.matches || effect === 'off') return clear();
+    if (!motionEnabled(select) || effect === 'off') return clear();
     // A controlled select can echo the same label before the first frame.
     if (!oldLabel || oldLabel === current.textContent) return;
     if (face.hasAttribute('data-swap')) {
@@ -267,10 +269,10 @@ export function selectionMotion(select: HTMLSelectElement) {
     track();
   });
   observer.observe(current, { childList: true });
-  reduced.addEventListener('change', clear);
+  const unwatch = watchMotion(select, clear);
   return () => {
     observer.disconnect();
-    reduced.removeEventListener('change', clear);
+    unwatch();
     clear();
     face.remove();
   };

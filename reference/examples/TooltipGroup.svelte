@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Tooltip, TooltipGroup } from '@chrisjobando/obando-ui/svelte';
+  import { Button, Tooltip, TooltipGroup } from '@chrisjobando/obando-ui/svelte';
 
   let bookmarked = $state(false);
   let read = $state(false);
@@ -9,10 +9,18 @@
   <span role="status">Treasure Island · {read ? 'Read' : 'Unread'}{bookmarked ? ' · Bookmarked' : ''}</span>
   <div class="ob-cluster" role="group" aria-label="Book tools">
     <TooltipGroup>
-      <Tooltip label="Bookmark" text={bookmarked ? 'Remove bookmark' : 'Save your place'}
-        pressed={bookmarked} onclick={() => bookmarked = !bookmarked} />
-      <Tooltip label="Mark as read" text={read ? 'Mark unread' : 'Finish this book'}
-        pressed={read} onclick={() => read = !read} />
+      <Tooltip text={bookmarked ? 'Remove bookmark' : 'Save your place'}>
+        {#snippet trigger(describe)}
+          <Button {@attach describe} variant="secondary" aria-pressed={bookmarked}
+            onclick={() => bookmarked = !bookmarked}>Bookmark</Button>
+        {/snippet}
+      </Tooltip>
+      <Tooltip text={read ? 'Mark unread' : 'Finish this book'}>
+        {#snippet trigger(describe)}
+          <Button {@attach describe} variant="secondary" aria-pressed={read}
+            onclick={() => read = !read}>Mark as read</Button>
+        {/snippet}
+      </Tooltip>
     </TooltipGroup>
   </div>
 </div>

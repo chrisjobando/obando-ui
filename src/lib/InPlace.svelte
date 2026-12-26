@@ -66,20 +66,16 @@
 <style>
   .ob-in-place, .layer { display: grid; grid-template-columns: minmax(0, 1fr); }
   .ob-in-place { overflow: clip; overflow-clip-margin: 6px; }
-  .layer { grid-area: 1 / 1; gap: var(--ob-gap); }
-  .layer[inert] { visibility: hidden; opacity: 0; }
-  /* Keep the list footprint, but don't reserve space for an old expanded draft. */
-  .editor[inert] { contain: size; }
-  .editor:focus-visible { outline: 2px solid var(--ob-focus); outline-offset: 4px; }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .layer {
-      --shift: 18px;
-      transition: transform var(--ob-drawer) var(--ob-ease), opacity var(--ob-drawer) var(--ob-ease), visibility 0s;
-    }
-    .layer:dir(rtl) { --shift: -18px; }
-    .layer[inert] { transition-delay: 0s, 0s, var(--ob-drawer); }
-    .list[inert] { transform: translateX(calc(-1 * var(--shift))); }
-    .editor[inert] { transform: translateX(var(--shift)); }
+  .layer {
+    grid-area: 1 / 1;
+    gap: var(--ob-gap);
+    --shift: 18px;
+    transition: var(--ob-still, transform var(--ob-drawer) var(--ob-ease), opacity var(--ob-drawer) var(--ob-ease), visibility 0s);
   }
+  .layer:dir(rtl) { --shift: -18px; }
+  .layer[inert] { visibility: hidden; opacity: 0; transition-delay: 0s, 0s, var(--ob-drawer); }
+  .list[inert] { transform: translateX(calc(-1 * var(--shift))); }
+  /* Keep the list footprint, but don't reserve space for an old expanded draft. */
+  .editor[inert] { contain: size; transform: translateX(var(--shift)); }
+  .editor:focus-visible { outline: 2px solid var(--ob-focus); outline-offset: 4px; }
 </style>

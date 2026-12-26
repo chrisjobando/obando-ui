@@ -15,4 +15,4 @@
   }
 </script>
 
-<BottomNav label="Reading Room" {items} {current} {onNavigate} />
+<BottomNav label="Reading Room footer" {items} {current} {onNavigate} />
