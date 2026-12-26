@@ -55,7 +55,7 @@
   .embedded li:last-child { padding-block-end: 0; }
   strong { font: 600 1rem/1.3 var(--ob-heading); }
   small, .meta { color: var(--ob-muted); font-size: .875rem; }
-  .meta { font-weight: 500; }
+  .meta { font-weight: 500; text-wrap: pretty; }
   @container (width >= 21rem) {
     li { flex-direction: row; align-items: center; gap: var(--ob-space-4); padding-block: var(--ob-space-4); }
     .meta { flex: none; max-inline-size: 40%; margin-inline-start: auto; text-align: end; }

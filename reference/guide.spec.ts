@@ -1052,6 +1052,28 @@ test('FilterBar preserves selections between chips and menu and exposes removabl
   await expect(books).toHaveText(['The Secret Garden', 'Treasure Island', 'Little Women', 'The Moonstone']);
 });
 
+test('ComparisonTable keeps the focused action and its label clear of the pinned column', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(url + '#ComparisonTable');
+  await page.evaluate(() => document.fonts.ready);
+  const region = entry(page, 'ComparisonTable').getByRole('region', { name: 'Borrowing limits' });
+  const headers = region.getByRole('columnheader', { name: /Remove / });
+  await expect(headers).toHaveCount(7);
+  const columns = await headers.all();
+  await region.focus();
+  const edge = (await region.boundingBox())!;
+  const pinned = (await region.getByRole('columnheader', { name: 'Detail' }).boundingBox())!;
+  for (const [key, order] of [['Tab', columns], ['Shift+Tab', columns.slice(0, -1).reverse()]] as const) {
+    for (const column of order) {
+      await page.keyboard.press(key);
+      await expect(column.getByRole('button')).toBeFocused();
+      const box = (await column.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(Math.floor(pinned.x + pinned.width));
+      expect(box.x + box.width).toBeLessThanOrEqual(edge.x + edge.width);
+    }
+  }
+});
+
 test('ComparisonTable transposes, hides equal fields and keeps removal focus in the table', async ({ page }) => {
   await page.goto(url + '#ComparisonTable');
   const demo = entry(page, 'ComparisonTable').locator('.example');

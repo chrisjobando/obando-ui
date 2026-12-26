@@ -100,10 +100,19 @@ for (const [size, viewport] of Object.entries(sizes)) {
           await page.emulateMedia({ colorScheme });
           const entry = await visit(page, name);
           const target = trigger ? await openOverlay(page, name, trigger) : entry.locator('.play');
-          // Keep unrelated page content out of the dialog's rounded corners.
-          if (name === 'Dialog') {
+          if (!trigger) {
+            // Chromium can leave the bottom of a tall example unpainted below the sticky guide header.
+            await page.addStyleTag({ content: ':root { scroll-padding: 0; } .masthead, .mobile-index { position: static; }' });
+            await target.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+          } else if (name === 'Dialog') {
+            // Keep unrelated page content out of the dialog's rounded corners.
             await page.addStyleTag({ content: '.ob-dialog::backdrop { background: var(--ob-bg); }' });
           }
+          if (name === 'ComparisonTable') {
+            await entry.getByRole('region', { name: 'Borrowing limits' }).press('Tab');
+            await expect(target.getByRole('button', { name: 'Remove Personal from comparison' })).toBeFocused();
+          }
+          await expect(target).toBeInViewport({ ratio: 1 });
           const snapshot = `${name}-${size}-${colorScheme}`;
           const capture = { animations: 'disabled', caret: 'hide', scale: 'css' } as const;
           const info = test.info();
