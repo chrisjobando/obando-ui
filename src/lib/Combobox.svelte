@@ -107,7 +107,7 @@
     aria-controls={listId} aria-expanded={open} aria-activedescendant={activeId}
     aria-describedby={open && !matches.length ? `${id}-empty` : undefined}
     onfocus={show} onclick={show} oninput={show} onkeydown={keydown} />
-  <IconButton class="picker-toggle" tabindex={-1} label={optionsLabel ?? `${label} options`}
+  <IconButton class="picker-toggle ob-inline-icon" tabindex={-1} label={optionsLabel ?? `${label} options`}
     aria-controls={listId} aria-expanded={open} aria-haspopup="listbox"
     onmousedown={event => event.preventDefault()} onclick={toggle}>
     <span class="ob-chevron" aria-hidden="true"></span>
@@ -133,7 +133,7 @@
 
 <style>
   .combobox { position: relative; min-width: 0; width: 100%; height: fit-content; }
-  .combobox :global(input) { padding-inline-end: 44px; }
+  .combobox :global(input) { padding-inline-end: calc(44px + var(--ob-space-2)); }
   .combobox :global(.picker-toggle) {
     position: absolute;
     inset-inline-end: 0;

@@ -679,6 +679,14 @@ test('row fitting reserves space for More filters, reflows and respects an indep
   const last = (await more.boundingBox())!;
   expect(last.y).toBeCloseTo(first.y, 0);
   expect(last.x + last.width).toBeLessThanOrEqual(320);
+  await chips.last().press('Tab');
+  await expect(more).toBeFocused();
+  const chip = (await chips.last().boundingBox())!;
+  const ring = await more.evaluate(el => {
+    const css = getComputedStyle(el);
+    return parseFloat(css.outlineWidth) + parseFloat(css.outlineOffset);
+  });
+  expect(last.x - ring).toBeGreaterThan(chip.x + chip.width);
   await count.press('Home');
   await expect(chips).toHaveCount(3);
   await expect(more).toBeHidden();
@@ -839,6 +847,11 @@ test('test bench keeps row actions independent of reordering and recovers focus 
   const list = page.getByRole('list', { name: 'Draft shortlist' });
   const rows = list.getByRole('listitem');
   const preview = list.getByRole('button', { name: 'Preview Emberkit' });
+  const remove = list.getByRole('button', { name: 'Remove Emberkit' });
+  const previewBox = (await preview.boundingBox())!;
+  const removeBox = (await remove.boundingBox())!;
+  expect(removeBox.x - previewBox.x - previewBox.width).toBeGreaterThanOrEqual(8);
+  expect(Math.min(previewBox.width, removeBox.width)).toBeGreaterThanOrEqual(44);
   await preview.press('ArrowUp');
   await preview.press('Enter');
   await expect(rows.nth(1)).toContainText('Pick 2');

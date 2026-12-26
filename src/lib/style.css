@@ -238,6 +238,18 @@
   flex-wrap: wrap;
   gap: var(--ob-space-1) var(--ob-space-2);
 }
+/* Paint hover and focus on a 24px face without shrinking the hit target. */
+.ob-icon-button.ob-inline-icon:where([data-variant=secondary]:not([data-labeled],[aria-pressed])),
+.ob-dialog-heading[data-close-icon] > .ob-button,
+.ob-order > li > button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--ob-space-4);
+  padding: 10px;
+  background-clip: content-box;
+  &:focus-visible { outline-offset: -12px; }
+}
 /* The label and face move together, never the native hit target. */
 .ob-button:enabled:not([data-variant=secondary]) {
   --ob-face-x: 0px;
@@ -958,15 +970,9 @@ select.ob-control > .ob-select-face {
 .ob-dialog-heading[data-close-icon] h2 { font-size: 1.25rem; line-height: 1.2; }
 .ob-dialog-heading[data-close-icon] > .ob-button {
   flex: none;
-  width: 44px;
-  height: 44px;
   margin-block: -10px;
   margin-inline-end: -10px;
-  padding: 0;
   color: var(--ob-muted);
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
 }
 .ob-dialog-actions { display: flex; flex-wrap: wrap; gap: var(--ob-space-2); justify-content: flex-end; align-items: center; }
 @media (max-width: 40rem) {
@@ -1252,7 +1258,7 @@ select.ob-control > .ob-select-face {
   overscroll-behavior: contain;
   transform: translateX(100%);
 }
-.ob-drawer-panel .ob-dialog-heading { flex-wrap: wrap; gap: 4px; }
+.ob-drawer-panel .ob-dialog-heading { flex-wrap: wrap; }
 .ob-drawer-panel .ob-dialog-heading :is(h2,h3) { font-size: 1.25rem; }
 .ob-drawer-panel.ob-surface:dir(rtl) { transform: translateX(-100%); }
 .ob-drawer-layer[data-open=true] .ob-drawer-panel.ob-surface { transform: translateX(0); }
@@ -1511,9 +1517,9 @@ select.ob-control > .ob-select-face {
   font: 500 .875rem/1.35 var(--ob-body);
   overflow-wrap: anywhere;
 }
-.ob-order > li > button { width: 38px; padding: 0; }
+.ob-order > li > button { display: grid; place-items: center; }
 .ob-order-content { min-width: 0; }
-.ob-order > li > .ob-grip { touch-action: none; cursor: grab; }
+.ob-order > li > .ob-grip { margin-inline-end: var(--ob-space-2); touch-action: none; cursor: grab; }
 .ob-order[data-dragging] { user-select: none; }
 .ob-order[data-dragging] > li:not([data-held]) { transition: var(--ob-still, translate var(--ob-select) var(--ob-ease)); }
 .ob-order > li[data-held] { z-index: 1; border-color: var(--ob-focus); box-shadow: 0 3px 10px rgb(12 16 35 / 10%); }

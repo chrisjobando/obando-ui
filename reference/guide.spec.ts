@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -8,6 +8,19 @@ test.use({ channel: process.env.PLAYWRIGHT_CHANNEL, offline: true });
 
 function entry(page: Page, id: string) {
   return page.locator(`.guide-entry[id="${id}"]`);
+}
+
+async function expectInlineFocus(button: Locator) {
+  await expect(button).toBeFocused();
+  await expect(button).toHaveCSS('outline-style', 'solid');
+  const { hit, ring } = await button.evaluate(el => {
+    const { width, height } = el.getBoundingClientRect();
+    const css = getComputedStyle(el);
+    const outset = parseFloat(css.outlineOffset) + parseFloat(css.outlineWidth);
+    return { hit: Math.min(width, height), ring: Math.max(width, height) + 2 * outset };
+  });
+  expect(hit).toBeGreaterThanOrEqual(44);
+  expect(ring).toBeCloseTo(24, 0);
 }
 
 async function expectAtTop(page: Page, id: string) {
@@ -70,6 +83,10 @@ test('component index groups stay open, match Explore and keep search visible', 
   await clear.hover();
   expect(await count.boundingBox()).toEqual(resting);
   expect((await clear.boundingBox())!.x - resting.x - resting.width).toBeGreaterThanOrEqual(8);
+  await search.press('Tab');
+  await expectInlineFocus(clear);
+  await clear.press('Enter');
+  await expect(search).toBeFocused();
   await search.fill('selectable');
   await expect(index.getByRole('link')).toHaveText(['SelectableCard', 'SelectableRow']);
   await expect(index.locator('.index-count')).toHaveText('2');
@@ -1161,6 +1178,7 @@ test('InPlace and adaptive Dialog preserve the saved reminder when cancelled', a
   await demo.getByRole('radio', { name: 'Dialog' }).check();
   await edit.press('Enter');
   const dialog = demo.getByRole('dialog', { name: 'Edit reminder' });
+  await expectInlineFocus(dialog.getByRole('button', { name: 'Close' }));
   await expect(dialog.getByRole('radio', { name: '1 day before' })).toBeChecked();
   await dialog.getByRole('button', { name: 'Close' }).press('Enter');
   await expect(edit).toBeFocused();
@@ -1257,6 +1275,27 @@ test('DrillDown restores the correct row when skipping an ancestor', async ({ pa
   await expect(demo).toContainText('Bookmark: page 57');
   await demo.getByRole('button', { name: 'Library' }).press('Enter');
   await expect(shelf).toBeFocused();
+});
+
+test('paging and reordering leave room for focus without shrinking the touch targets', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(url + '#ReorderableList');
+  const article = entry(page, 'ReorderableList');
+  await article.getByRole('button', { name: 'Previous component' }).press('Tab');
+  await expectInlineFocus(article.getByRole('button', { name: 'Next component' }));
+  const row = article.getByRole('listitem').first();
+  const grip = row.getByRole('button', { name: 'Move The Secret Garden', exact: true });
+  await grip.focus();
+  await expectInlineFocus(grip);
+  const handle = (await grip.boundingBox())!;
+  const title = (await row.getByText('The Secret Garden', { exact: true }).boundingBox())!;
+  expect(title.x - handle.x - handle.width).toBeGreaterThanOrEqual(8);
+  const down = row.getByRole('button', { name: 'Move The Secret Garden down' });
+  await down.focus();
+  await expectInlineFocus(down);
+  await down.click({ position: { x: 3, y: 22 } });
+  await expect(row).toContainText('Treasure Island');
 });
 
 test('ReorderableList keeps focus and preserves the bound records when moved', async ({ page }) => {

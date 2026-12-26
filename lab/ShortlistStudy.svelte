@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import Badge from '../src/lib/Badge.svelte';
-  import Button from '../src/lib/Button.svelte';
+  import IconButton from '../src/lib/IconButton.svelte';
   import ReorderableList from '../src/lib/ReorderableList.svelte';
 
   const uid = $props.id();
@@ -40,19 +40,19 @@
             {/if}
           </div>
           <div class="actions">
-            <Button variant="secondary" aria-label="Preview {item.label}" title="Preview"
+            <IconButton class="ob-inline-icon" label="Preview {item.label}" title="Preview"
               aria-expanded={expanded} aria-controls={details} onclick={() => preview = expanded ? undefined : item.id}>
               <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                 <path d="M2 12Q12-4 22 12Q12 28 2 12Z" /><circle cx="12" cy="12" r="3.25" />
               </svg>
-            </Button>
-            <Button variant="secondary" aria-label="Remove {item.label}" title="Remove" data-remove
+            </IconButton>
+            <IconButton class="ob-inline-icon" label="Remove {item.label}" title="Remove" data-remove
               onclick={() => remove(index)}>
               <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" />
               </svg>
-            </Button>
+            </IconButton>
           </div>
         </div>
         <p id={details} hidden={!expanded}><strong>Pick {index + 1} · {item.type}</strong> — {item.note}</p>
@@ -78,8 +78,7 @@
   p { margin: 0 0 var(--ob-space-3); line-height: 1.5; }
   .empty { margin: var(--ob-space-4) 0; text-align: center; }
   .empty:focus-visible { outline: 2px solid var(--ob-focus); outline-offset: var(--ob-space-1); }
-  .actions { display: flex; }
-  .actions :global(.ob-button) { width: 40px; padding: 0; }
+  .actions { display: flex; gap: var(--ob-space-2); }
   svg { display: block; }
   .portrait {
     --ink: var(--ob-success);
@@ -119,7 +118,7 @@
     rotate: none;
     clip-path: polygon(70% 0, 55% 40%, 100% 30%, 35% 100%, 45% 60%, 0 70%);
   }
-  @container (width < 21rem) {
+  @container (width < 22rem) {
     .pick { grid-template-columns: auto minmax(0, 1fr); gap: var(--ob-space-1); padding-bottom: 0; }
     .actions { grid-column: 1 / -1; justify-content: center; }
   }

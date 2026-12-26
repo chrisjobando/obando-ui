@@ -64,17 +64,17 @@ Copy `style.css`, `ibm-plex-sans.woff2` and `outfit.woff2` from `dist/` into a d
 
 ### Local package archive
 
-Obando UI isn't published to npm. [Download and verify a release archive](docs/releasing.md#verify-and-install-the-archive) or run these commands in the **library** checkout after installing dependencies. Use the version from [package.json](package.json) (shown for `0.7.0`):
+Obando UI isn't published to npm. [Download and verify a release archive](docs/releasing.md#verify-and-install-the-archive) or run these commands in the **library** checkout after installing dependencies. Use the version from [package.json](package.json) (shown for `0.7.1`):
 
 ```sh
-pnpm pack --out obando-ui-0.7.0.tgz
-pnpm verify:pack obando-ui-0.7.0.tgz
+pnpm pack --out obando-ui-0.7.1.tgz
+pnpm verify:pack obando-ui-0.7.1.tgz
 ```
 
 Packing rebuilds `dist/` but doesn't include `guide.html`. If you already have the matching `.tgz` from [project-starter](https://github.com/chrisjobando/project-starter/tree/main/vendor), skip packing. Copy the archive into your **app's** `vendor/` directory and run this from the app root:
 
 ```sh
-pnpm add ./vendor/obando-ui-0.7.0.tgz
+pnpm add ./vendor/obando-ui-0.7.1.tgz
 ```
 
 Keep the archive with the app so other checkouts can install it. Import the stylesheet once in your root layout or bundler entry:
@@ -364,7 +364,7 @@ For custom triggers, choice labels and accordion summaries, keep the snippet non
 | `ReorderableList` | Pass `label` and `bind:items` with stable unique `id` and `label`. Extra fields stay attached. The optional `itemContent(item, index)` snippet replaces the visible label, not the movement controls. | Drag the grip, use Up or Down on it, or activate a move button. Escape cancels a drag. The app persists the reordered array. |
 | `Tooltip` | [Attach to a control](#attach-a-tooltip-to-an-existing-control) or supply `label` for a standalone button. Keep essential instructions outside the tooltip. | Hover, focus or tap to reveal it. Escape dismisses it without moving focus. |
 | `Button` | Primary by default; use `variant="secondary"` for alternatives. Pass `type="submit"` explicitly. | Native Enter/Space activation. `busy` disables repeat clicks; provide descriptive busy text. |
-| [IconButton](reference/examples/IconButton.svelte) | Supply a required `label` and a decorative icon as children. Secondary by default. Set `showLabel` for visible text and `aria-pressed` for a toggle. | A native button with the same accessible name in both modes. Enter and Space activate it. Attach `Tooltip` to the button to explain an icon on hover or focus. |
+| [IconButton](reference/examples/IconButton.svelte) | Supply a required `label` and a decorative icon as children. Secondary by default. Set `showLabel` for visible text and `aria-pressed` for a toggle. For a secondary icon-only action beside text, `class="ob-inline-icon"` centers a 24px hover background and focus ring inside the 44px target. It does not change toggles. | A native button with the same accessible name in both modes. Enter and Space activate it. Attach `Tooltip` to the button to explain an icon on hover or focus. |
 | `FeedbackCaption` | Put inside a `Button` with `phase` and a visible `label`. `effect` defaults to `spinner`; `progress` and `label` are alternatives. | `sending` shows progress; `sent` shows a check unless using `label`. The application controls timing, disabled state, status announcements and recovery. |
 | `TabGroup` | Give the group a `label` and pass `tabs` with unique `value`, `label`, `content` snippet and optional `disabled`. Use `bind:value` for the selected tab. | Left and Right wrap between enabled tabs. Home and End jump to the first and last enabled tabs. Inactive panels stay mounted to preserve edits. |
 | `Slider` | Use `label`, numeric `bind:value`, `min`, `max` and `step` for an adjustable range. Add `unit` to clarify the reading. | Native range input with keyboard and touch support. Arrow keys adjust the value. Home and End jump to the limits. |
