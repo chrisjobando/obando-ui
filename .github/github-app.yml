@@ -1,0 +1,10 @@
+instructions: |
+  Run pnpm verify before handing off code changes. Report local results separately from Windows pixel comparisons.
+  Check keyboard focus immediately. Measure final geometry after motion settles; sample a specific frame when testing motion itself.
+  Review missing and changed screenshots on Windows. Never generate baselines on another OS or accept diffs automatically.
+  Before merging, confirm the PR is up to date with main and Library CI's verify job passed on that revision. A branch preflight is not a substitute.
+  Before publishing, follow the publish-release skill and verify both main push workflows on the exact merge commit.
+
+scripts:
+  - name: Verify
+    command: pnpm verify

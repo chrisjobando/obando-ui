@@ -13,7 +13,11 @@ function entry(page: Page, id: string) {
 async function expectInlineFocus(button: Locator) {
   await expect(button).toBeFocused();
   await expect(button).toHaveCSS('outline-style', 'solid');
-  const { hit, ring } = await button.evaluate(el => {
+  const { hit, ring } = await button.evaluate(async el => {
+    // During the dialog lift Chromium can round the two edges of a 44px box differently.
+    const lift = el.closest('dialog')?.getAnimations().find(animation =>
+      animation instanceof CSSAnimation && animation.animationName === 'ob-dialog-lift');
+    if (lift) await lift.finished;
     const { width, height } = el.getBoundingClientRect();
     const css = getComputedStyle(el);
     const outset = parseFloat(css.outlineOffset) + parseFloat(css.outlineWidth);
