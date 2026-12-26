@@ -8,6 +8,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src/**/*", "reference/**/*.svelte", "reference/client.ts", "reference/catalog.ts", "lab/**/*.svelte", "lab/**/*.ts"],
-  "exclude": ["lab/**/*.spec.ts"]
+  "include": ["src/**/*", "reference/**/*.svelte", "reference/client.ts", "reference/catalog.ts"]
 }

@@ -117,12 +117,13 @@
   thead .numeric > span, thead .numeric :global(.ob-button > span) { flex-direction: row-reverse; }
   th[aria-sort] { color: var(--ob-focus); }
   svg { flex: none; opacity: 0; transition: var(--ob-still, opacity var(--ob-press), rotate var(--ob-select) var(--ob-ease)); }
-  th[aria-sort] svg, :global(.ob-button:is(:hover, :focus-visible)) svg { opacity: 1; }
+  th[aria-sort] svg, :global(.ob-button:focus-visible) svg { opacity: 1; }
   th[aria-sort=descending] svg { rotate: 180deg; }
   tbody th { font: 600 1rem/1.3 var(--ob-heading); }
   tbody td { font-weight: 500; }
   tbody tr + tr > * { border-block-start: 1px solid var(--ob-surface-line); }
   @media (hover: hover) and (pointer: fine) {
+    :global(.ob-button:hover:not([data-ob-touch])) svg { opacity: 1; }
     tbody tr:hover > * { background-color: color-mix(in srgb, var(--ob-accent) 14%, var(--ob-surface)); }
   }
   @container (width < 24rem) {

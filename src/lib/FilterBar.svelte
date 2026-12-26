@@ -157,7 +157,6 @@
   .chip-content { display: flex; align-items: center; gap: 6px; }
   svg { flex: none; }
   @media (max-width: 480px) {
-    .filter-row, .applied { column-gap: var(--ob-space-1); }
     .ob-filter-bar :global(.chip) { font-size: .8125rem; padding-inline: var(--ob-space-2); }
   }
 </style>

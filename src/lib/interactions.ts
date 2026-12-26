@@ -1,5 +1,75 @@
 import { motionEnabled, watchMotion } from './internal/motion.js';
 
+// Touch :active may arrive only after release. Paint contact without taking
+// capture, preventing a scroll or replacing the browser's click.
+export function touchPress(button: HTMLButtonElement) {
+  let contact: AbortController | undefined;
+
+  function reset() {
+    contact?.abort();
+    contact = undefined;
+    button.removeAttribute('data-ob-touch');
+    button.removeEventListener('pointerenter', resumeHover);
+    button.removeEventListener('pointermove', resumeHover);
+  }
+  function resumeHover(event: PointerEvent) {
+    if (event.pointerType !== 'touch') reset();
+  }
+  function down(event: PointerEvent) {
+    if (!event.isPrimary || event.button !== 0 || button.matches(':disabled,[aria-disabled=true]')) return;
+    if (button.hasAttribute('data-ob-touch')) reset();
+    if (event.pointerType !== 'touch') return;
+
+    const { pointerId } = event;
+    contact = new AbortController();
+    const options = { capture: true, passive: true, signal: contact.signal };
+    if (button.dataset.variant === 'primary' && motionEnabled(button)) {
+      // Press toward the landing point, not toward the direction of the text.
+      const box = button.getBoundingClientRect();
+      const axis = (point: number, size: number) => Math.max(-1, Math.min(1, 2 * point / size - 1));
+      if (box.width && box.height) {
+        button.style.setProperty('--ob-touch-x', String(axis(event.clientX - box.left, box.width)));
+        button.style.setProperty('--ob-touch-y', String(axis(event.clientY - box.top, box.height)));
+        contact.signal.addEventListener('abort', () => {
+          button.style.removeProperty('--ob-touch-x');
+          button.style.removeProperty('--ob-touch-y');
+        });
+      }
+    }
+    button.dataset.obTouch = 'down';
+    function release() {
+      contact?.abort();
+      contact = undefined;
+      // A hybrid device can still match (hover: hover) after a tap.
+      button.dataset.obTouch = 'up';
+      button.addEventListener('pointerenter', resumeHover);
+      button.addEventListener('pointermove', resumeHover);
+    }
+    function end(next: PointerEvent) {
+      if (next.pointerId === pointerId) release();
+    }
+    button.addEventListener('pointermove', next => {
+      if (next.pointerId !== pointerId) return;
+      // A finger can leave the button under implicit pointer capture.
+      const box = button.getBoundingClientRect();
+      if (next.clientX < box.left || next.clientX >= box.right ||
+          next.clientY < box.top || next.clientY >= box.bottom) release();
+    }, options);
+    button.addEventListener('pointerleave', end, options);
+    button.addEventListener('lostpointercapture', end, options);
+    button.addEventListener('blur', release, options);
+    window.addEventListener('pointerup', end, options);
+    window.addEventListener('pointercancel', end, options);
+    window.addEventListener('blur', release, { signal: contact.signal });
+  }
+
+  button.addEventListener('pointerdown', down);
+  return () => {
+    button.removeEventListener('pointerdown', down);
+    reset();
+  };
+}
+
 // Text fields can match :focus-visible even after a click. Only suppress the
 // outer ring for the current pointer focus, never for keyboard entry.
 export function trackFieldFocus(host: HTMLElement, enabled = true) {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { HTMLFieldsetAttributes } from 'svelte/elements';
+  import { choiceDrag } from './internal/choice-drag.js';
   import { radioMotion, segmentMotion } from './momentum.js';
 
   type Option = {
@@ -45,7 +46,7 @@
   <legend>{label}</legend>
   {#if segmented}
     <div class="ob-segments" style:--ob-segments={options.length} style:--ob-selected={index}
-      use:segmentMotion={index} data-empty={index < 0}>
+      use:segmentMotion={index} data-empty={index < 0} {@attach choiceDrag}>
       {@render choices()}
       <span class="ob-segment-ink" aria-hidden="true">
         {#each options as option (option.value)}

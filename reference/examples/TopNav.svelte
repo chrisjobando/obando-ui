@@ -2,9 +2,9 @@
   import { TopNav } from '@chrisjobando/obando-ui/svelte';
 
   const items = [
-    { label: 'Library', href: './style-lab.html#navigation' },
-    { label: 'Reading list', href: './style-lab.html#navigation/reading-list' },
-    { label: 'Activity', href: './style-lab.html#navigation/activity' }
+    { label: 'Library', href: '#library' },
+    { label: 'Reading list', href: '#reading-list' },
+    { label: 'Activity', href: '#activity' }
   ];
   let current = $state(items[0].href);
 

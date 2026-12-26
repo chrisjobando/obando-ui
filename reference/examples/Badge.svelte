@@ -4,8 +4,8 @@
   let count = $state(17);
   let inboxOpen = $state(false);
   const items = [
-    { label: 'Library', href: './style-lab.html#navigation', icon: 'M4 4v16M8 4v16M12 6v14M16 5l4 15' },
-    { label: 'Activity', href: './style-lab.html#navigation/activity', icon: 'M2 12h5l3-9 4 18 3-9h5', badge: { count: 3 } }
+    { label: 'Library', href: '#library', icon: 'M4 4v16M8 4v16M12 6v14M16 5l4 15' },
+    { label: 'Activity', href: '#activity', icon: 'M2 12h5l3-9 4 18 3-9h5', badge: { count: 3 } }
   ];
   let current = $state(items[0].href);
   const tabs = [

@@ -78,7 +78,7 @@
   <div class="identity">
     <span>{title}</span>
     {#if onremove}
-      <IconButton label="Remove {title} from comparison" data-remove
+      <IconButton class="ob-inline-icon" label="Remove {title} from comparison" data-remove
         onfocus={event => revealRemoveButton(event.currentTarget)}
         onclick={event => remove(item, event.currentTarget)}>
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"
@@ -200,16 +200,10 @@
     font: 600 1rem/1.25 var(--ob-heading);
   }
   .identity > span { min-width: 0; }
-  /* Keep the 44px hit target, but paint hover and focus on a 24px face. */
   .identity :global(.ob-icon-button) {
     color: var(--ob-muted);
     scroll-margin: var(--ob-space-2);
-    border: 0;
-    border-radius: var(--ob-space-4);
-    padding: 10px;
-    background-clip: content-box;
   }
-  .identity :global(.ob-icon-button:focus-visible) { outline-offset: -12px; }
   .rows .identity { justify-content: space-between; }
   .rows td { overflow-wrap: normal; }
   .rows th:not(:first-child) { white-space: nowrap; }

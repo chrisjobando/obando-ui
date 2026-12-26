@@ -1,17 +1,25 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { tabMotion } from './momentum.js';
+  import GestureCarousel from './GestureCarousel.svelte';
+  import { carouselMotion } from './momentum.js';
 
   type Props = {
     label: string;
+    slidesLabel?: string;
     slides: readonly { label: string; content: Snippet }[];
     index?: number;
   };
   const uid = $props.id();
-  let { label, slides, index: selected = $bindable() }: Props = $props();
-  const count = $derived(slides?.length ?? 0);
+  let { label, slidesLabel, slides, index: selected = $bindable() }: Props = $props();
+  const items = $derived((slides ?? []).map((slide, id) => ({ ...slide, id })));
+  const count = $derived(items.length);
   const index = $derived(selected !== undefined && Number.isFinite(selected)
     ? Math.max(0, Math.min(Math.trunc(selected), count - 1)) : 0);
+
+  let gesture = $state<{ getPosition(): number }>();
+  const position = $derived(gesture?.getPosition() ?? index);
+  const first = $derived(Math.floor(position));
+  const last = $derived(Math.ceil(position));
 
   // Keep the parent binding in range when the collection shrinks.
   $effect(() => {
@@ -20,14 +28,26 @@
 </script>
 
 {#if count}
-  <div id="{uid}-slide" aria-live="polite" aria-atomic="true">
-    {@render slides[index].content()}
+  <div class="slides" id="{uid}-slide" aria-atomic="true">
+    <GestureCarousel label={slidesLabel ?? `${label} slides`} slides={items} bind:index={selected} bind:this={gesture}>
+      {#snippet slide(item, i)}
+        <!-- Keep the committed slide and only the previews crossing the viewport. -->
+        {#if i === index || i === first || i === last}
+          {@render item.content()}
+        {/if}
+      {/snippet}
+    </GestureCarousel>
   </div>
   <div class="ob-track ob-carousel" role="group" aria-label={label}
-    use:tabMotion={index} style:--ob-current={index}>
-    {#each slides as slide, i (i)}
+    use:carouselMotion={position} style:--ob-current={position}>
+    {#each items as slide, i (slide.id)}
       <button type="button" aria-label="Slide {i + 1}: {slide.label}" aria-controls="{uid}-slide"
         aria-pressed={index === i} onclick={() => selected = i}></button>
     {/each}
   </div>
 {/if}
+
+<style>
+  /* The slide snippet supplies its own surface. */
+  .slides > :global(.ob-gesture) { background: none; color: inherit; border-radius: 0; }
+</style>

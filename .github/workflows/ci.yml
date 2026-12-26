@@ -33,15 +33,14 @@ jobs:
       - run: pnpm check:pack
       - run: pnpm check:types
       - run: pnpm build:guide
-      - run: pnpm lab:build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: obando-ui-guide
           path: guide.html
           if-no-files-found: error
       - run: pnpm exec playwright install --only-shell chromium
-      - name: Check guide and playground interactions, accessibility and screenshots
-        run: pnpm exec playwright test reference lab/lab.spec.ts --workers=2 --update-snapshots=none --reporter="list,html"
+      - name: Check guide interactions, accessibility and screenshots
+        run: pnpm exec playwright test reference --workers=2 --update-snapshots=none --reporter="list,html"
         env:
           PLAYWRIGHT_HTML_OPEN: never
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -43,7 +43,7 @@
     <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" />
   </svg>
   {#if clearable}
-    <IconButton class="ob-search-clear" label={clearLabel}
+    <IconButton class="ob-search-clear ob-inline-icon" label={clearLabel}
       onmousedown={event => event.preventDefault()} onclick={clear}>
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
         stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8m0-8-8 8" /></svg>

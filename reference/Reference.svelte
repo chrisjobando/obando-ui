@@ -213,12 +213,12 @@
               <GuideExample entry={item.entry} bind:momentum {motionReason}>
                 {#snippet navigation()}
                   <div class="guide-paging ob-cluster" role="group" aria-label="Browse {section.label}">
-                    <IconButton label="Previous {itemName}" disabled={i === 0}
+                    <IconButton class="ob-inline-icon" label="Previous {itemName}" disabled={i === 0}
                       onclick={() => navigate(slides[i - 1].id, true)}>
                       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7" /></svg>
                     </IconButton>
                     <span>{position}</span>
-                    <IconButton label="Next {itemName}" disabled={!next} onclick={advance}>
+                    <IconButton class="ob-inline-icon" label="Next {itemName}" disabled={!next} onclick={advance}>
                       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7" /></svg>
                     </IconButton>
                   </div>

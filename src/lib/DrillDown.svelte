@@ -81,9 +81,11 @@
     text-underline-offset: 4px;
     overflow-wrap: anywhere;
   }
-  button:hover { color: var(--ob-focus); }
   :is(button, h3):focus-visible { outline: 2px solid var(--ob-focus); outline-offset: 4px; }
   nav:dir(rtl) span { transform: scaleX(-1); }
+  @media (hover: hover) and (pointer: fine) {
+    button:hover { color: var(--ob-focus); }
+  }
   @media (max-width: 700px) {
     .header { flex-direction: column; align-items: start; gap: 4px; }
   }

@@ -1,7 +1,6 @@
 <script lang="ts">
   import { Button, Checkbox, SideNav } from '@chrisjobando/obando-ui/svelte';
 
-  const libraryHref = './style-lab.html#navigation';
   let largeCount = $state(false);
   let unread: number = $derived(largeCount ? 12345 : 17);
   const commands = $derived([
@@ -11,12 +10,12 @@
     { id: 'activity', label: 'Activity', icon: 'M2 12h5l3-9 4 18 3-9h5', disabled: true }
   ]);
   const items = $derived(commands.map(({ id, label, icon, count }) => ({
-    label, icon, count, href: id === 'library' ? libraryHref : `${libraryHref}/${id}`
+    label, icon, count, href: `#${id}`
   })));
   let useCommands = $state(false);
   let fixed = $state(false);
   let currentCommand = $state('library');
-  let current = $state(libraryHref);
+  let current = $state('#library');
   let collapsed = $state(false);
 
   function onNavigate(item: { href: string }, event: MouseEvent) {
