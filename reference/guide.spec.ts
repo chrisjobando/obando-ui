@@ -800,6 +800,11 @@ test.describe('touch controls', () => {
     const demo = entry(page, 'Switch').locator('.example');
     const toggle = demo.getByRole('switch', { name: 'Show summary' });
     const summary = demo.getByText('Three entries updated today.');
+    const changes = await toggle.evaluateHandle((input: HTMLInputElement) => {
+      const values: boolean[] = [];
+      input.addEventListener('change', () => values.push(input.checked));
+      return values;
+    });
     await page.evaluate(() => document.fonts.ready);
     const touch = await touchInput(page);
     const box = (await toggle.boundingBox())!;
@@ -813,16 +818,24 @@ test.describe('touch controls', () => {
     await expect.poll(height).toBe(1);
     await expect(toggle).toBeChecked();
 
-    await touch('touchStart', at(30));
-    await touch('touchMove', at(12));
-    await touch('touchEnd');
-    await expect(toggle).not.toBeChecked();
-    await expect(summary).toBeHidden();
-    expect(await toggle.boundingBox()).toEqual(box);
+    async function dragOff(x: number) {
+      await touch('touchStart', at(30));
+      await touch('touchMove', at(x));
+      await expect(toggle).toBeChecked();
+      await touch('touchEnd');
+      await expect(toggle).not.toBeChecked();
+      await expect(summary).toBeHidden();
+      expect(await toggle.boundingBox()).toEqual(box);
+    }
+    // Cross the midpoint within Chromium's tap slop so it also sends a compatibility click.
+    // A full swipe can instead start a fling that consumes the next tap on Windows.
+    await dragOff(16);
     await toggle.tap();
     await expect(toggle).toBeChecked();
     await expect(summary).toBeVisible();
     expect(await toggle.boundingBox()).toEqual(box);
+    await dragOff(12);
+    expect(await changes.jsonValue()).toEqual([false, true, false]);
   });
 
   test('segmented radios stretch and reverse without selecting before release', async ({ page }) => {
