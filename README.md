@@ -31,7 +31,7 @@ pnpm install --frozen-lockfile
 pnpm build
 ```
 
-Open `guide.html` for the component reference or `style-lab.html` for the design playground. Both work offline. The library files are in `dist/`. See [Match the guide in your app](#match-the-guide-in-your-app) for motion settings and migration from 0.6.
+Open `guide.html` for the offline component reference or run `pnpm dev` for the [local preview](#development-only-local-preview). The library files are in `dist/`. See [Match the guide in your app](#match-the-guide-in-your-app) for motion settings and migration from 0.6.
 
 ## Use Obando UI in an app
 
@@ -64,17 +64,17 @@ Copy `style.css`, `ibm-plex-sans.woff2` and `outfit.woff2` from `dist/` into a d
 
 ### Local package archive
 
-Obando UI isn't published to npm. [Download and verify a release archive](docs/releasing.md#verify-and-install-the-archive) or run these commands in the **library** checkout after installing dependencies. Use the version from [package.json](package.json) (shown for `0.7.0`):
+Obando UI isn't published to npm. [Download and verify a release archive](docs/releasing.md#verify-and-install-the-archive) or run these commands in the **library** checkout after installing dependencies. Use the version from [package.json](package.json) (shown for `0.7.1`):
 
 ```sh
-pnpm pack --out obando-ui-0.7.0.tgz
-pnpm verify:pack obando-ui-0.7.0.tgz
+pnpm pack --out obando-ui-0.7.1.tgz
+pnpm verify:pack obando-ui-0.7.1.tgz
 ```
 
 Packing rebuilds `dist/` but doesn't include `guide.html`. If you already have the matching `.tgz` from [project-starter](https://github.com/chrisjobando/project-starter/tree/main/vendor), skip packing. Copy the archive into your **app's** `vendor/` directory and run this from the app root:
 
 ```sh
-pnpm add ./vendor/obando-ui-0.7.0.tgz
+pnpm add ./vendor/obando-ui-0.7.1.tgz
 ```
 
 Keep the archive with the app so other checkouts can install it. Import the stylesheet once in your root layout or bundler entry:
@@ -152,124 +152,19 @@ if (import.meta.env.DEV) {
 
 Keep the production app entry unchanged. In SvelteKit, restrict preview routes to local development on both server and client. Preserve the same server-rendered app or iframe during hydration. Verify that production output contains neither the shell nor the fixture tools; hiding a static import behind `{#if dev}` alone is not enough.
 
-To preview the guide in the shell, run `pnpm build` and `pnpm lab:dev`. Open **http://127.0.0.1:4187/**. It redirects to `/reference/local-preview/`, which loads the packaged toolbar and the built `guide.html` in one persistent iframe. Changing the viewport keeps the current example and its state.
+To preview the guide in the shell, run `pnpm build` and `pnpm dev`. Open **http://127.0.0.1:4187/**. It redirects to `/reference/local-preview/`, which loads the packaged toolbar and the built `guide.html` in one persistent iframe. Changing the viewport keeps the current example and its state.
 
 The address bar follows the guide. Bookmark a component (`/reference/local-preview/#FilterBar`), pattern (`#Patterns/states`) or foundation topic (`#foundation-form`) to return directly to it. **Open standalone guide** opens the same destination without the shell.
 
+The viewport selector changes layout, not input. To try touch gestures, open the standalone guide on a touch device or use [Chrome Device Mode](https://developer.chrome.com/docs/devtools/device-mode#type).
+
 After library changes, rerun `pnpm build` to refresh both the shell and the guide. For guide-only edits, run `pnpm build:guide`.
-
-## Design playground
-
-Run `pnpm lab:dev` and open `http://127.0.0.1:4187/lab.html` to try Obando UI without changing the library defaults. `pnpm build` also generates `style-lab.html`, a standalone offline copy beside the component reference. To build just the playground, use `pnpm lab:build`.
-
-Open **Extras → Search & compare** (`style-lab.html#search-compare`) to try the [four search and comparison components](#search-filter-and-compare-in-07) together with nine Comic Desk series. Search for `Northstar` and choose **Unread** to see the result count inside the search field.
-
-**Filter count** sets how many filters are available. In **Chips** mode, **Collapse after** limits how many stay visible. **Fit one row** independently moves chips into **More filters** when the row runs out of room. If both are on, the smaller limit wins. Choose **No limit** and turn off **Fit one row** to let all chips wrap. **Menu** puts every filter in a dropdown. Applied menu options appear as removable chips. Changing layout keeps your filters; shrinking the sample clears only options that are no longer available.
-
-Select a library row or type `Field` in **Add a series**. **Details** shows the publisher and year when provided. **The Ferry Home** demonstrates a title-only suggestion in the same list. **Titles** hides details for all suggestions. Arrow keys highlight suggestions, Enter adds one and Escape cancels.
-
-**ComparisonTable** offers both **Columns** (default) and **Rows**. Switching layouts keeps your selected series and **Differences only** setting. The first column and header row stay pinned, each showing a thin Layered edge only while data passes behind it. **Reset samples** restores the initial choices without changing the theme or saved favorites.
-
-Open **Extras → Test bench** (`style-lab.html#test-bench`) to try four independent examples. **Reset all examples** restores the starting data without changing your theme or saved comparisons.
-
-- [ReorderableList](lab/ShortlistStudy.svelte): use `itemContent(item, index)` for status and actions alongside the grip. Keep `label` short for move buttons and announcements. The app manages focus after removing an item.
-- [Accordion](lab/ValidationStudy.svelte): submit the empty form with the section closed. The form validates, sets `open` to the invalid section ID, then waits for `tick()` before focusing the field. Keep native `<details>` for independent disclosures that don't need controlled expansion.
-- [Select](lab/SelectStudy.svelte): repeat an add command, then choose an unavailable game to see the last successful choice restored.
-- [Dropdown](lab/StickyStudy.svelte): keep the trigger and sticky bar in the same local stacking context. Use `bind:open` to raise the trigger's container above the bar only while expanded. Raising the panel alone cannot move it above a sibling of its parent stacking context.
-
-**Extras → Light mode logo** (`#logo`) compares the previous Garnet mark with the approved Ink violet rims (`#60398e`) and Pewter wire (`#858296`). Adjusting colors affects the preview only. The dark logo is unchanged.
-
-All six approved interaction studies are under **Extras**. They use local Comic Desk samples. The honeycomb behind them scrolls at quarter speed, or with the page when reduced motion is enabled. **Reset** or leaving a study clears its trial, not your Style lab settings or favorites. Nothing is sent or scheduled.
-
-In **Extras → Undo or confirm?** (`#undo`), the approved **Lift** motion fades the row and moves it up 8px as the gap closes over 240 ms. Undo within ten seconds, or wait and add it back. **Confirm first** uses the same motion after confirmation. **Slow motion** plays removal and restoration at quarter speed without extending the ten-second window.
-
-Open **Extras → Feedback and recovery** (`#recovery`) to send a recommendation. **Rejected** offers a retry. **Unconfirmed** checks the original delivery without increasing the attempt count.
-
-Open **Extras → Gesture physics** (`#gestures`) to try the approved combination of **Release velocity** and **Edge resistance**. Flick a cover or drag past an edge. **Reset** turns both back on.
-
-Open **Extras → Progressive disclosure** (`#disclosure`) to try both approved editors. **In place** swaps the list and reminder editor inside the same panel. **Adaptive sheet** opens at the bottom on phones and in the center on larger screens. Both use the **Advanced settings** accordion and return focus to the edited row.
-
-Open **Extras → Semantic zoom** (`#zoom`) to try the approved **Drill-down** with 220 ms transitions in both directions. Find **Signal / Noise** under **Northstar Press**, then use the breadcrumbs to return. **Density** and **Original tabs** remain available for comparison.
-
-Open **Extras → Tooltips** (`#tooltips`) to try the approved **Shared delay**. Hover for 500 ms, then move to a neighbor within 350 ms. The next hint fades in immediately over 80 ms without moving. Tab or tap for an immediate hint.
-
-**Extras** also contains **Dropdown**, **Feedback**, **Interaction studio**, **Motion**, **Navigation**, **Reference**, **Showcase**, **Style lab** (`#styles`), **Surface studio**, **Test bench**, **Turn alerts** and **Typography**. Their existing links still work offline.
-
-Open **Extras → Dropdown** (`style-lab.html#dropdown`) to filter a reading list. Check **Available** and **Favorites** together, then **Apply** to see the matching books. **Clear all** clears the draft choices. Escape or clicking outside discards unapplied edits in this example. Turn on **Slow motion** to watch the chevron reverse when you toggle the panel.
-
-Open **Extras → Turn alerts** (`style-lab.html#turn-alerts`) to try two independent `Switch` controls inside a `Dropdown`. Each change takes effect immediately without closing the panel. Enable turn sound to hear a sample, then choose **Simulate turn** to replay it. Browser alerts are simulated on the page without requesting notification permission.
-
-Open **Extras → Showcase** (`http://127.0.0.1:4187/lab.html#showcase` or `style-lab.html#showcase`) to use one sample app at a time. Use the app picker to switch between MC Deck Builder, PokeDrafter, Comic Desk, Update Hub and Session settings. Each app starts fresh when selected. **Dark mode** changes the theme without resetting your work. **Full screen** hides the browser chrome where supported; press Escape to exit. **Playground** returns to the Style lab without replacing your comparison or favorites.
-
-In **Style lab**, compare two independently styled previews of the component gallery, MC Deck Builder, PokeDrafter, Comic Desk or Update Hub. These are representative workflows with synthetic data, not connected copies of those apps. Deck edits, draft picks, comic actions and update approvals affect only the playground; they never access accounts, files, devices or application services.
-
-Use **Dark mode** in the header to switch the whole playground, including both previews and their dialogs. Each pane has its own background, container dots, button treatment, accent, density and motion. Settings and named favorites stay in this browser; they do not update the design system or sync to the original applications. Loading a favorite also restores its theme for the whole playground. Use `pnpm test:lab` for the playground's focused browser checks.
-
-Both previews start with the same controls, fine honeycomb at 25% scroll speed, 2% container dots, violet accents and text-only secondary actions. Change **Appearance settings** or **Motion** in one pane to compare it with the other. **Reset defaults** restores the starting pair. Older comparisons and favorites retain their appearance and grid settings, but no longer switch interaction styles.
-
-Try the paired **+ / −** quantity keys in MC Deck Builder. In PokeDrafter, select a different species to see the HP, Attack and Speed meters move from the previous values. Selection does not draft a pick. On narrow screens, the current pick and actions stay within reach while you scroll the pool.
-
-In Comic Desk, filtering keeps details and actions on a visible series. In Update Hub, each queue retains its selection, but **Review selected** only includes the current queue. In Session settings, reviewing a blank name returns focus to the field and its error.
-
-Once you save a favorite, choose a **Saved baseline**, then **Compare from baseline**. Both panes receive that favorite's scene and styling; A starts **Fixed** and B uses **Deep parallax**. The favorite is not modified. When upgrading an older comparison, the page takes A's theme. Older favorites retain their own theme; mouse-following and static modes become **Natural**, and scroll-only becomes **Deep parallax**.
-
-Scroll **inside** either preview, or focus its frame and use the arrow or Page Down keys. **Fixed** keeps the grid stationary. With **Deep parallax**, adjust **Grid speed** live from 0% (fixed) to 100% (natural). **Natural** scrolls the grid with the content. **Hover illumination** lights the pattern near the pointer without moving it sideways. Reduced motion matches the grid to the content and disables illumination.
-
-### Navigation review
-
-Open **Extras → Navigation** (`style-lab.html#navigation`) to try the four packaged navigation components in Reading Room. Choose **TopNav**, **BottomNav**, **SideNav** or **NavDrawer** under **Navigation type**. TopNav and BottomNav use a tapered underline; SideNav and NavDrawer use a moving row highlight. Hover to preview a destination, then select it to change pages. Each layout keeps the current page and reading preferences. **Menu** opens NavDrawer inside Reading Room, leaving the playground controls accessible. Use Back and Forward to revisit pages.
-
-### Momentum and motion
-
-Open **Extras → Motion** (`style-lab.html#motion`) to compare **Solid** and **Momentum**, starting with **Accordion**. Choose a demo from the alphabetical sidebar, or scroll the same list horizontally on smaller screens. Try either sample to update both, or choose **Play both**. Each example keeps its own state.
-
-The examples are Accordion, Button, Carousel, Checkbox, Drag and drop, Drawer, Dropdown, Indicator, NavDrawer, Pagination, RadioGroup, Selectable cards, SideNav, Slider & Meter, Stepper, Switch, TabGroup, Text field and Tooltip. In Drag and drop, drag a book by its grip, use the up and down buttons, or focus the grip and press the arrow keys.
-
-Move the pointer toward the opposite end of the Momentum switch or toward an inactive tab. The thumb or highlight leans toward the target without changing the selection. Move away to release it, or click to complete the movement. Text-only labels stay put; the indicator or handle provides the cue. A slider's position represents a value, so its thumb stays put on hover and stretches around its center during a drag.
-
-In TabGroup, try **Books → Lists** and then **Books → Notes**. Longer jumps stretch the marker farther, even when travel time reaches its limit. The same rule applies to the dots in Carousel and Stepper and the highlights in NavDrawer, Pagination and SideNav. Moving markers travel slightly past their target and snap back once. In RadioGroup, the dot shrinks toward the next option and emerges from its near edge without crossing the labels. Stretch and squeeze vary slightly between movements, but stay consistent throughout each slider drag. **Slow motion** plays the transitions at quarter speed. With reduced motion enabled, both samples update immediately.
-
-### Interaction studio
-
-Choose **Extras → Interaction studio** or go to `http://127.0.0.1:4187/lab.html#interactions`. Hold a button, open the dropdown, or toggle a selection and move away to compare momentary and persistent press states. **Reset controls** starts the exercise over without touching saved favorites.
-
-Raised buttons and menu items show a crisp 2px inset while pressed. Selected tabs keep the 2px inset after release. Checkboxes, switches and radio buttons use a lighter 1px inset when selected, with no blur.
-
-Use **Tab style** to compare **Sliding segment**, **Sliding underline** and **Separate keys** without resetting your edits. Click a preset or use Left/Right, Home and End on the tabs. The panel changes immediately; only the indicator travels, and it snaps into place with reduced motion.
-
-The sliding segment uses the full accent in both themes, with dark lettering over the moving fill. Hover over **Preset name** to try **Caret reveal**. A caret fades in once at the end of the text and stays still. Click anywhere to place the real caret. Focus the input, open **Sound** or select **Keep notes** to see the same crisp 2px inset at the top. Keyboard focus uses a distinct 2px outline. Browsers that support customizable selects also show a rotating chevron and full-accent selected option; other browsers keep their native picker.
-
-### Surface studio
-
-Choose **Extras → Surface studio** or go to `http://127.0.0.1:4187/lab.html#surfaces`. **Layered**, a muted 1px edge, matches the guide. Compare it with **Balanced** (2px with a slight offset) and **Dimensional** (3px accent edge). Change **Accent**, toggle **Dark mode**, or drag **Container dots** between 0% and 4% to compare textures.
-
-Open **Series** to inspect the dropdown, **Edit card** for a dialog, and **Details** for a drawer. Saving a title updates the sample card and notification in that column only. Dismiss or restore the notification to compare it against the container. **Reset samples** restores all three reading queues without changing the palette, texture, or saved Style lab favorites. Sample edits last only while this studio is open.
-
-### Feedback, typography and reference
-
-**Feedback** (`#feedback`) compares the **Subtle lift** baseline (3px in 160ms) with **Soft lift** (6px in 220ms). Use **List actions → Preview list** to compare menu and dialog entrances. Submit an empty address for validation or choose **Use sample email** to try sending. Cancel during loading, or enable **Fail next send** to try recovery with **Retry**. These are local simulations; nothing is sent or saved. Reduced motion removes both transitions.
-
-Both samples start with **Spinner + check**. Use **Button feedback** to compare **Progress + check** or **Label only**. **Try both** fills blank addresses with sample data and starts the two simulations together. A successful button shows **Sent** briefly, then **Send again**. The confirmation remains visible.
-
-**Typography** (`#typography`) keeps **Editorial** (Outfit headings and IBM Plex Sans text) as the baseline alongside **Desk view** (IBM Plex Sans throughout). Match the density and weights to isolate the typeface, or adjust one sample at a time. **Reset samples** restores both starting points.
-
-**Reference** (`#reference`) groups the components under Actions, Forms and Feedback. In **Actions**, check **Simulate busy** to hold the bookmark button in its saving state. Uncheck it to see **Spinner + check** finish with a brief **Saved** confirmation. This does not change the bookmark.
-
-In **Forms**, choose a **Field focus** treatment and click or tap **Series title** and **Reading note**. Compare **Gentle press** (a recessed top edge), **Accent sweep** (a line spreading from the center), **Soft tint** (a change in fill) and **Inner line** (the original). Switching treatments keeps your edits. Tab between the fields to see the keyboard focus ring.
-
-Toggle **Notes** while **Covers** is checked to see the **Include all extras** mark transition between partial and full selection.
-
-Opening **Read next** uses the same crisp 2px inset as **Gentle press**. Dropdown samples use **Layered** (a muted 1px menu edge) and **Shift** (a 2px label transition). Dropdown and action menus use **Subtle lift** (3px in 160ms). In Reference, compare **Shift**, **Fade** and **Off** for the selected label. Browsers without customizable selects and users who prefer reduced motion get an immediate label change.
-
-Under **Reference → Feedback**, **Subtle lift** is the dialog baseline. The dialog rises 3px using the dropdown's 160ms timing and easing. Dialogs and drawers use a text-only **Close** action and dim the page with a 2px backdrop blur. Use **Dialog entrance** and **Open dialog** to compare Subtle lift with Gentle scale, Backdrop only and Original fade. These options affect only the sample dialog, not drawers or library defaults.
-
-**Notice** shows all five states. Each uses a 2px leading edge and a 6% background tint: the accent for info, loading and empty, green for success, and red for errors. The message stays in the regular text color.
 
 ## Component contracts
 
 ### Search, filter and compare in 0.7
 
-Import these controls from `@chrisjobando/obando-ui/svelte` with `style.css` loaded. Each linked example is also available in the guide. The [combined playground](lab/SearchCompareStudio.svelte) keeps the comparison independent of the search results.
+Import these controls from `@chrisjobando/obando-ui/svelte` with `style.css` loaded. Each linked example is also available in the guide.
 
 - [SearchField](reference/examples/SearchField.svelte) filters a list through `bind:value`. Pass `label`, the matching `count` and optionally `total` and `resultLabel` for an inline count. The app computes the results. Escape and **Clear search** clear the query and return focus to the native search input. `clearLabel` overrides the button name.
 - [Combobox](reference/examples/Combobox.svelte) adds a choice from `options` with unique `{ value, label }` pairs. Each option can include `detail`, `keywords` and `disabled`. The input searches labels and keywords; a missing detail takes no space. Up and Down skip disabled choices. Enter or a tap calls `onpick(option)` and clears the input for another pick. Escape and Tab dismiss without picking. The app owns the selection. Set `label`, and optionally `optionsLabel`, `listLabel` and `emptyMessage`.
@@ -290,7 +185,7 @@ Import these components from `@chrisjobando/obando-ui/svelte` with `style.css` l
 
 ### Vertical pages in 0.7
 
-[GestureCarousel](reference/examples/GestureCarousel.svelte) stays horizontal by default. Set `orientation="vertical"` for Up and Down navigation. Home and End jump to the first and last slides; Escape cancels a drag. Vertical mode mounts only the current slide and, during travel, one adjacent or directly selected slide. Keep state that must survive a visit in the parent.
+[GestureCarousel](reference/examples/GestureCarousel.svelte) stays horizontal by default. Set `orientation="vertical"` for Up and Down navigation. Home and End jump to the first and last slides; Escape cancels a drag. Vertical mode mounts only the current slide and, during travel, one adjacent or directly selected slide. Keep state that must survive a visit in the parent. To synchronize a custom indicator, read `getPosition()` on the component instance for the fractional slide position. Use `bind:index` for the actual selection.
 
 Use `--ob-gesture-height` to size an embedded vertical carousel. For a document like the [guide](reference/Reference.svelte), add `pageScroll` to one vertical carousel instead. The browser scrolls the full content, and a fresh gesture at the boundary changes pages. Interactive controls and nested scroll areas keep their own input. In this mode `--ob-gesture-height` is a minimum height (allow for sticky navigation), and `--ob-gesture-gap` sets the space between moving pages.
 
@@ -342,7 +237,7 @@ Navigation items and `TabGroup` tabs accept `badge: { count: 17 }`, `badge: { do
 
 Use [Preview](reference/examples/Preview.svelte) in a local development shell. Bind `mode` (`mobile`, `tablet` or `desktop`) and pass the unscaled CSS `width` and `height` of your app viewport plus an optional `scale` ratio. The host owns the presets, frame, demo data and persistence. Resize the same frame instead of remounting the app.
 
-The toolbar follows the surrounding theme. Below 40rem of container width the title and readout remain available to assistive technology. Below 24rem the buttons show icons only. Enter and Space select a view; arrow keys wrap. With Momentum on, only the highlight moves. With Momentum off, reduced motion or forced colors, the selection changes immediately.
+The toolbar follows the surrounding theme. Below 40rem of container width the title and readout remain available to assistive technology. Below 24rem the buttons show icons only. Enter and Space select a view; arrow keys wrap. Drag across the buttons and release to resize, or press Escape to cancel. With Momentum on, only the highlight moves. With Momentum off, reduced motion or forced colors, the selection changes without animation.
 
 ### Props and interaction
 
@@ -355,16 +250,16 @@ For custom triggers, choice labels and accordion summaries, keep the snippet non
 | `SideNav` | Use `bind:collapsed` for a collapsible sidebar or `collapsible={false}` for a fixed one. | Counts remain visible when collapsed. Links and commands keep their accessible names. |
 | `NavDrawer` | Place the trigger inside a `position: relative` container with room for the panel. Use `bind:open` and make covered siblings inert while open. | Close, Escape, the shade or selecting a destination dismisses the panel. The surrounding page stays available. |
 | `Pagination` | Pass `label`, `count` and one-based `bind:page`. Update the result set in your app. | A small window of pages and previous/next controls keeps large lists manageable. |
-| `Stepper` | Pass `label`, string `steps` and zero-based `bind:index`. | Each step is a button. The app controls the content for that stage. |
-| `Carousel` | Provide `label`, `slides` with `label` and `content` snippets, and zero-based `bind:index`. | Slide controls are keyboard accessible. Nothing advances automatically. |
+| `Stepper` | Pass `label`, string `steps` and zero-based `bind:index`. | Each step is a button. The fill and pulse move along a fixed rail while the labels stay in place. The app controls the content for that stage. |
+| [Carousel](reference/examples/Carousel.svelte) | Provide `label` for the dots, `slides` with `label` and `content` snippets, and zero-based `bind:index`. Optional `slidesLabel` names the slide area. | Drag horizontally or pick a dot. The dot follows the drag; release to select or press Escape to cancel. Focus the slides for Left, Right, Home and End. Only the selected content stays mounted at rest. Nothing advances automatically. |
 | `Accordion` | Pass `items` with unique `id`, `label` and `content` snippet. An optional noninteractive `summary` snippet can show a count or icon. `bind:open` holds the open ID or `undefined`. | Enter or Space toggles a single section. Closed sections stay mounted but inert. |
 | `SelectableCard` | Pass `selected`, `onclick` and noninteractive children. | Enter or Space activates the button; the pressed state reflects `selected`. |
 | [List](reference/examples/List.svelte) | Give a read-only list an accessible `label` and `items` with a stable, unique `id` (string or number), `label`, optional `detail` and optional trailing `meta`. Set `embedded` inside an existing surface. | Native list items add no tab stops. Use `liftChanges` for reversible insertions and removals, not live filtering. Show a `Notice` instead of an empty list when there are no results. |
 | [DescriptionList](reference/examples/DescriptionList.svelte) | Describe one record with a `label` and `items` containing unique `label` strings and `value` strings or numbers. Set `embedded` inside an existing surface. | A native `dl` adds no tab stops. `layout="paired"` (default) aligns each label with its value; `"stacked"` places the value underneath. |
-| `ReorderableList` | Pass `label` and `bind:items` with stable unique `id` and `label`. Extra fields stay attached. The optional `itemContent(item, index)` snippet replaces the visible label, not the movement controls. | Drag the grip, use Up or Down on it, or activate a move button. Escape cancels a drag. The app persists the reordered array. |
+| `ReorderableList` | Pass `label` and `bind:items` with stable unique `id` and `label`. Extra fields stay attached. The optional `itemContent(item, index)` snippet replaces the visible label, not the movement controls. | Drag the grip with a mouse or touch. The row lifts on pickup and settles into the new slot on release without delaying the reorder. Escape cancels. Up/Down on the grip and the move buttons work without dragging. The app persists the reordered array. |
 | `Tooltip` | [Attach to a control](#attach-a-tooltip-to-an-existing-control) or supply `label` for a standalone button. Keep essential instructions outside the tooltip. | Hover, focus or tap to reveal it. Escape dismisses it without moving focus. |
-| `Button` | Primary by default; use `variant="secondary"` for alternatives. Pass `type="submit"` explicitly. | Native Enter/Space activation. `busy` disables repeat clicks; provide descriptive busy text. |
-| [IconButton](reference/examples/IconButton.svelte) | Supply a required `label` and a decorative icon as children. Secondary by default. Set `showLabel` for visible text and `aria-pressed` for a toggle. | A native button with the same accessible name in both modes. Enter and Space activate it. Attach `Tooltip` to the button to explain an icon on hover or focus. |
+| `Button` | Primary by default; use `variant="secondary"` for alternatives. Pass `type="submit"` explicitly. | Primary buttons press toward the touch point without moving the target. A completed tap, Enter or Space activates the button. Scrolling or cancellation clears the press. `busy` disables repeat clicks; provide descriptive busy text. |
+| [IconButton](reference/examples/IconButton.svelte) | Supply a required `label` and a decorative icon as children. Secondary and icon-only by default. Set `showLabel` when someone needs to identify the action before tapping. Use `aria-pressed` for a toggle. For a secondary icon-only action beside text, `class="ob-inline-icon"` centers a 24px hover background and focus ring inside the 44px target. It does not change toggles. | Both modes keep the same accessible name. A tap, Enter or Space activates the button. A tap clears the hover tint, not a real selection. Attach `Tooltip` for supplemental guidance on hover or focus. |
 | `FeedbackCaption` | Put inside a `Button` with `phase` and a visible `label`. `effect` defaults to `spinner`; `progress` and `label` are alternatives. | `sending` shows progress; `sent` shows a check unless using `label`. The application controls timing, disabled state, status announcements and recovery. |
 | `TabGroup` | Give the group a `label` and pass `tabs` with unique `value`, `label`, `content` snippet and optional `disabled`. Use `bind:value` for the selected tab. | Left and Right wrap between enabled tabs. Home and End jump to the first and last enabled tabs. Inactive panels stay mounted to preserve edits. |
 | `Slider` | Use `label`, numeric `bind:value`, `min`, `max` and `step` for an adjustable range. Add `unit` to clarify the reading. | Native range input with keyboard and touch support. Arrow keys adjust the value. Home and End jump to the limits. |
@@ -374,8 +269,8 @@ For custom triggers, choice labels and accordion summaries, keep the snippet non
 | `TextField` | Pass a visible `label`, `name` and `bind:value`. Use `placeholder="e.g. Alex"` for an example and `hint` for persistent instructions. | Native text controls. Errors replace hints, set `aria-invalid` and are linked to the field. Validate again on the server for real submissions. |
 | `Textarea` | Use `bind:value` for multiline text. Accepts the same `label`, `placeholder`, `hint` and `error` as `TextField`, plus native `rows` and `maxlength`. | Enter adds a new line. The field resizes vertically. |
 | `Checkbox` | For independent choices or explicit confirmation. Use `bind:checked` and optional `bind:indeterminate`. A `content` snippet can illustrate the accessible `label`. | Space toggles the native checkbox. A mixed mark does not change the form value; only checked controls submit. |
-| `RadioGroup` | One selection from unique `{ value, label, disabled?, content? }` options. Give each group a distinct `name`, a `label` and `bind:value`. Use `segmented` for compact choices such as [theme icons](reference/examples/RadioGroup.svelte). | Native fieldset and legend; arrow keys move within the group. `required` and `error` apply to the group. Keep `content` noninteractive and free of IDs: the moving fill uses a decorative copy. |
-| `Switch` | Use a stable `label` and `bind:checked` for a setting that changes immediately. | A binary native checkbox with switch semantics. Space toggles it. The thumb moves even without color; reduced motion removes the transition. |
+| `RadioGroup` | One selection from unique `{ value, label, disabled?, content? }` options. Give each group a distinct `name`, a `label` and `bind:value`. Use `segmented` for compact choices such as [theme icons](reference/examples/RadioGroup.svelte). | Native fieldset and legend; arrow keys move within the group. Drag across segments and release on an enabled option to select it. Escape cancels. `required` and `error` apply to the group. Keep `content` noninteractive and free of IDs: the moving fill uses a decorative copy. |
+| `Switch` | Use a stable `label` and `bind:checked` for a setting that changes immediately. | Tap or press Space to toggle the native checkbox. Drag the thumb to preview the setting, then release to apply or press Escape to cancel. Reduced motion removes the transition. |
 | `Select` | Single string `bind:value` and unique `{ value, label, disabled? }` options. Mix in `{ label, options, disabled? }` groups for native `optgroup` sections. `onchange` receives the native event after the binding updates. Assign the prompt or last accepted value to the binding to reset or reject a choice. | Native keyboard and touch selection. Browsers without customizable selects keep the OS popup. |
 | `SelectableRow` | Controlled `selected` boolean and `onclick`. Supply text or spans, not nested buttons. | In forced colors, an inset selection edge and checkmark stay distinct from the dashed keyboard focus outline without resizing the row. |
 | `ActionMenu` | Short list of `{ label, run, disabled? }` actions with distinct labels. Add `chevron` for a disclosure arrow that animates with Momentum on. | Native buttons, Tab, arrows, Escape and outside dismissal. The menu fits the visible space inside scrolling or clipped containers and scrolls internally when needed. |
@@ -457,6 +352,8 @@ The violet palette keeps Outfit headings and IBM Plex Sans body text. **Layered*
 
 `Switch`, `TabGroup` and `RadioGroup` animate changes from clicks, keyboard input and bound values without delaying selection. A second change during travel keeps the current position and velocity of the switch thumb or tab indicator. `Slider` stretches around the current reading; `Meter` follows the updated value. These behaviors need no additional component props or motion imports.
 
+With Momentum on, `TopNav`, `BottomNav`, `Carousel` and `Stepper` use the Pulled motion by default. The underline, dot or pulse stretches toward the destination and rounds off as it settles. The controls and labels stay in place.
+
 `ob-honeycomb` adds the optional fine grid. The `refinedHybrid` action adds scroll-only grid movement at 25% speed, gentle pointer pull, pointer-specific field focus and a single caret reveal on hover. Put the grid and action on the scrolling element or inside it, not on a wrapper around an independently scrolling child. Keyboard and invalid-field focus remain visible. Reduced motion makes the background scroll naturally and removes animated travel. For plain HTML call `const effects = refinedHybrid(wrapper)` once after mounting, then `effects.destroy()` on teardown. Do not layer the separate dot parallax on top.
 
 For `img-src 'self'`, copy the exported `@chrisjobando/obando-ui/honeycomb.svg` to a same-origin static URL and set `--ob-honeycomb-image: url('/honeycomb.svg')` on the grid or an ancestor. Ensure your bundler does not inline the file. Without an override, the original embedded tile still works offline.
@@ -467,7 +364,7 @@ On hover, `TextField` and `Textarea` show a decorative caret at the start of an 
 
 `selectionMotion` is a separate attachment on a single `Select`, not its wrapper. It shifts the outgoing and incoming labels without delaying the underlying value change. Repeating the selected label does not interrupt a swap, and changes while hidden do not replay. Set `data-selection-effect="fade"` or `"off"` on the select to change that behavior. With plain HTML, call `const detach = selectionMotion(select)` after mounting and `detach?.()` on removal. Unsupported browsers keep the native picker.
 
-For short display values, `valueMotion` blends the old and new text over `--ob-select` without replacing the control. Use a stable outer span and put the current text in its child. Numeric changes shift up or down; `undefined` disables the effect. The initial value renders immediately. If `display: none` hides the control during an update, it shows the latest value without replaying the change when it returns. Try the deck quantities, draft slots and Comic Desk unread badge in **Showcase**.
+For short display values, `valueMotion` blends the old and new text over `--ob-select` without replacing the control. Use a stable outer span and put the current text in its child. Numeric changes shift up or down; `undefined` disables the effect. The initial value renders immediately. If `display: none` hides the control during an update, it shows the latest value without replaying the change when it returns.
 
 ```svelte
 <script lang="ts">
@@ -478,7 +375,7 @@ For short display values, `valueMotion` blends the old and new text over `--ob-s
 <span class="ob-value" use:valueMotion={count}><span>{count}</span></span> unread
 ```
 
-See `lab/ComponentReference.svelte` for the live `#reference` examples. Place `ob-cover` on a cover inside a selectable row for a subtle hover lift, and `ob-reveal` on newly mounted preview content. Use [TabGroup](reference/examples/TabGroup.svelte) for sliding tabs with keyboard navigation and linked panels. Use links instead when navigating to separate pages. Experimental studio settings are not package defaults.
+Place `ob-cover` on a cover inside a selectable row for a subtle hover lift, and `ob-reveal` on newly mounted preview content. Use [TabGroup](reference/examples/TabGroup.svelte) for sliding tabs with keyboard navigation and linked panels. Use links instead when navigating to separate pages.
 
 ## Optional dot parallax
 
@@ -509,7 +406,6 @@ pnpm check:types
 pnpm build:guide
 pnpm exec playwright install --only-shell chromium
 pnpm test:guide
-pnpm test:lab
 pnpm test:visual # Windows only
 ```
 

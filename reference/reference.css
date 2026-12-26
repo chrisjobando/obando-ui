@@ -61,7 +61,7 @@ main.paged { padding-bottom:0; }
 .guide-paging { margin-inline-start:auto;gap:var(--ob-space-1);font-variant-numeric:tabular-nums; }
 .guide-next {
   margin-top:var(--ob-space-4);
-  gap:var(--ob-space-1) var(--ob-gap);
+  gap:var(--ob-space-2) var(--ob-gap);
   color:var(--ob-muted);
   font-size:.875rem;
   font-variant-numeric:tabular-nums;
@@ -120,7 +120,7 @@ main.paged { padding-bottom:0; }
 .keyboard svg { margin-top:2px;color:var(--ob-focus); }
 .keyboard strong { margin-right:5px;color:var(--ob-text);font-weight:600; }
 .source .strip h3 { font:600 .875rem var(--ob-body);letter-spacing:0;overflow-wrap:anywhere; }
-.source-actions { margin-inline-start:auto;gap:var(--ob-space-1); }
+.source-actions { margin-inline-start:auto;gap:var(--ob-space-2); }
 .source:has(pre[hidden]) .strip { border:0;border-radius:inherit; }
 .source { min-width:0; }
 .source pre,.licenses pre { padding:18px 20px;overflow:auto;max-width:100%;font-size:.85rem;line-height:1.65;tab-size:2; }

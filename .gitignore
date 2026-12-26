@@ -3,6 +3,5 @@ dist/
 .svelte-kit/
 *.tgz
 guide.html
-style-lab.html
 test-results/
 playwright-report/

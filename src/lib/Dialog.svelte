@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { HTMLDialogAttributes } from 'svelte/elements';
+  import { touchPress } from './interactions.js';
 
   type Props = Pick<HTMLDialogAttributes, 'oncancel' | 'onclose'> & {
     title: string;
@@ -35,7 +36,7 @@
   <div class="ob-dialog-heading" data-close-icon={closeIcon || undefined}>
     <h2 id={uid}>{title}</h2>
     <button type="button" class="ob-button" data-variant="secondary" onclick={() => open = false}
-      aria-label={closeIcon ? 'Close' : undefined}>
+      aria-label={closeIcon ? 'Close' : undefined} {@attach touchPress}>
       {#if closeIcon}
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
           <path d="M6 6l12 12M18 6L6 18" />

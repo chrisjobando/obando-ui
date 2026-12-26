@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -8,6 +8,19 @@ test.use({ channel: process.env.PLAYWRIGHT_CHANNEL, offline: true });
 
 function entry(page: Page, id: string) {
   return page.locator(`.guide-entry[id="${id}"]`);
+}
+
+async function expectInlineFocus(button: Locator) {
+  await expect(button).toBeFocused();
+  await expect(button).toHaveCSS('outline-style', 'solid');
+  const { hit, ring } = await button.evaluate(el => {
+    const { width, height } = el.getBoundingClientRect();
+    const css = getComputedStyle(el);
+    const outset = parseFloat(css.outlineOffset) + parseFloat(css.outlineWidth);
+    return { hit: Math.min(width, height), ring: Math.max(width, height) + 2 * outset };
+  });
+  expect(hit).toBeGreaterThanOrEqual(44);
+  expect(ring).toBeCloseTo(24, 0);
 }
 
 async function expectAtTop(page: Page, id: string) {
@@ -28,6 +41,22 @@ async function pauseGuide(page: Page, name: string) {
   await page.goto(`${url}#${name}`);
   await page.evaluate(() => document.fonts.ready);
   await page.clock.pauseAt(60_000);
+}
+
+async function touchInput(page: Page) {
+  const input = await page.context().newCDPSession(page);
+  return (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', point?: { x: number; y: number }) =>
+    input.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
+}
+
+async function pauseTravel(track: Locator) {
+  await track.evaluate(async el => {
+    for (const animation of el.getAnimations({ subtree: true })) {
+      animation.pause();
+      animation.currentTime = Number(animation.effect!.getTiming().duration) * .3;
+    }
+    await new Promise(requestAnimationFrame);
+  });
 }
 
 async function captureCopy(page: Page) {
@@ -70,6 +99,10 @@ test('component index groups stay open, match Explore and keep search visible', 
   await clear.hover();
   expect(await count.boundingBox()).toEqual(resting);
   expect((await clear.boundingBox())!.x - resting.x - resting.width).toBeGreaterThanOrEqual(8);
+  await search.press('Tab');
+  await expectInlineFocus(clear);
+  await clear.press('Enter');
+  await expect(search).toBeFocused();
   await search.fill('selectable');
   await expect(index.getByRole('link')).toHaveText(['SelectableCard', 'SelectableRow']);
   await expect(index.locator('.index-count')).toHaveText('2');
@@ -353,15 +386,13 @@ test.describe('touch paging', () => {
 
   test('reading the end of the source does not page until the next swipe', async ({ page }) => {
     await page.goto(url + '#TextField');
-    const input = await page.context().newCDPSession(page);
+    const touch = await touchInput(page);
     const swipe = async (from: number, to: number) => {
-      await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 157, y: from }] });
+      await touch('touchStart', { x: 157, y: from });
       for (let i = 1; i <= 8; i++) {
-        await input.send('Input.dispatchTouchEvent', {
-          type: 'touchMove', touchPoints: [{ x: 157, y: from + (to - from) * i / 8 }]
-        });
+        await touch('touchMove', { x: 157, y: from + (to - from) * i / 8 });
       }
-      await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await touch('touchEnd');
     };
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -686,6 +717,199 @@ test('validation timing changes when errors appear without discarding input', as
   await name.press('Enter');
   await expect(form.getByRole('alert')).toHaveCount(0);
   await expect(form.getByRole('status')).toContainText('Next');
+});
+
+test('touch presses the button face before activation and gives hover back to a mouse', async ({ page }) => {
+  await page.goto(`${url}#Button`);
+  const guide = entry(page, 'Button');
+  const add = guide.getByRole('button', { name: 'Add one' });
+  const reset = guide.getByRole('button', { name: 'Reset', exact: true });
+  const count = guide.locator('.example').getByRole('status');
+  const depth = () => add.evaluate(button => getComputedStyle(button, '::after').boxShadow);
+  const faceX = () => add.evaluate(button => parseFloat(getComputedStyle(button, '::after').translate));
+  const tint = () => reset.evaluate(button => getComputedStyle(button).backgroundColor);
+  const resting = await depth();
+  const neutral = await tint();
+  // A touch on a hybrid device does not change its fine-pointer media query.
+  const touch = await touchInput(page);
+  async function hold(button: Locator, fraction = .5) {
+    const box = (await button.boundingBox())!;
+    await touch('touchStart', { x: box.x + box.width * fraction, y: box.y + box.height / 2 });
+  }
+  await hold(add, .15);
+  await expect.poll(depth).toContain('inset');
+  await expect.poll(faceX).toBeLessThan(-1);
+  await expect(count).toHaveText('Count: 0');
+  await touch('touchCancel');
+  await expect.poll(depth).toBe(resting);
+  await expect.poll(faceX).toBe(0);
+  await expect(count).toHaveText('Count: 0');
+
+  await hold(add);
+  await touch('touchEnd');
+  await expect(count).toHaveText('Count: 1');
+  await expect.poll(depth).toBe(resting);
+  await hold(reset);
+  await expect.poll(tint).not.toBe(neutral);
+  await touch('touchEnd');
+  await expect(count).toHaveText('Count: 0');
+  await expect.poll(tint).toBe(neutral);
+  await reset.hover();
+  await expect.poll(tint).not.toBe(neutral);
+  await add.hover({ position: { x: 8, y: 12 } });
+  await expect.poll(faceX).toBeLessThan(0);
+  await page.mouse.down();
+  await expect.poll(faceX).toBe(0);
+  await page.mouse.up();
+});
+
+test.describe('touch controls', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test('a real selection outlasts a touch, while an unselected icon returns to rest', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(`${url}#IconButton`);
+    const demo = entry(page, 'IconButton').locator('.example');
+    const bookmark = demo.getByRole('button', { name: 'Bookmark series' });
+    await expect(bookmark).toHaveText('');
+    const neutral = await bookmark.evaluate(button => getComputedStyle(button).backgroundColor);
+    await bookmark.tap();
+    await expect(bookmark).toHaveAttribute('aria-pressed', 'true');
+    await expect(bookmark).not.toHaveCSS('background-color', neutral);
+    await demo.getByRole('switch', { name: 'Show action labels' }).tap();
+    await expect(bookmark).toHaveText('Bookmark series');
+    await expect(bookmark).toHaveAttribute('aria-pressed', 'true');
+    await page.setViewportSize({ width: 320, height: 844 });
+    await expect(bookmark.locator('.label')).toBeVisible();
+    const clearance = await bookmark.evaluate(button => {
+      const text = document.createRange();
+      text.selectNodeContents(button.querySelector('.label')!);
+      const edge = button.getBoundingClientRect().right;
+      return Math.min(...Array.from(text.getClientRects(), line => edge - line.right));
+    });
+    expect(clearance).toBeGreaterThanOrEqual(12);
+    await bookmark.tap();
+    await expect(bookmark).toHaveAttribute('aria-pressed', 'false');
+    await expect(bookmark).toHaveCSS('background-color', neutral);
+    await bookmark.press('Space');
+    await expect(bookmark).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('Switch previews a drag, cancels and commits once without consuming the next tap', async ({ page }) => {
+    await page.goto(url + '#Switch');
+    const demo = entry(page, 'Switch').locator('.example');
+    const toggle = demo.getByRole('switch', { name: 'Show summary' });
+    const summary = demo.getByText('Three entries updated today.');
+    await page.evaluate(() => document.fonts.ready);
+    const touch = await touchInput(page);
+    const box = (await toggle.boundingBox())!;
+    const at = (x: number) => ({ x: box.x + x, y: box.y + box.height / 2 });
+    const height = () => toggle.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el, '::before').transform).d);
+    await touch('touchStart', at(30));
+    await touch('touchMove', at(21));
+    await expect.poll(height).toBeGreaterThan(1);
+    await expect(toggle).toBeChecked();
+    await touch('touchCancel');
+    await expect.poll(height).toBe(1);
+    await expect(toggle).toBeChecked();
+
+    await touch('touchStart', at(30));
+    await touch('touchMove', at(12));
+    await touch('touchEnd');
+    await expect(toggle).not.toBeChecked();
+    await expect(summary).toBeHidden();
+    expect(await toggle.boundingBox()).toEqual(box);
+    await toggle.tap();
+    await expect(toggle).toBeChecked();
+    await expect(summary).toBeVisible();
+    expect(await toggle.boundingBox()).toEqual(box);
+  });
+
+  test('segmented radios stretch and reverse without selecting before release', async ({ page }) => {
+    await page.goto(url + '#RadioGroup');
+    const theme = entry(page, 'RadioGroup').getByRole('group', { name: 'Theme preference' });
+    const system = theme.getByRole('radio', { name: 'System' });
+    const light = theme.getByRole('radio', { name: 'Light' });
+    const touch = await touchInput(page);
+    const first = (await system.boundingBox())!;
+    const step = (await light.boundingBox())!.x - first.x;
+    const at = (stop: number) => ({ x: first.x + first.width / 2 + stop * step, y: first.y + first.height / 2 });
+    const width = () => theme.locator('.ob-segment-ink').evaluate(el => {
+      const style = getComputedStyle(el);
+      return 3 - Number(style.getPropertyValue('--ob-segment-start')) - Number(style.getPropertyValue('--ob-segment-end'));
+    });
+    await touch('touchStart', at(0));
+    await touch('touchMove', at(1.5));
+    await expect.poll(width).toBeGreaterThan(1.1);
+    await touch('touchMove', at(1));
+    await expect(system).toBeChecked();
+    await touch('touchEnd');
+    await expect(light).toBeChecked();
+    await expect.poll(width).toBeCloseTo(1, 2);
+  });
+
+  test('the Carousel dot reverses its rounded trail without bending or selecting early', async ({ page }) => {
+    await page.goto(url + '#Carousel');
+    const demo = entry(page, 'Carousel').locator('.example');
+    const dots = demo.getByRole('group', { name: 'Featured books', exact: true });
+    const active = dots.getByRole('button', { pressed: true });
+    const box = (await demo.getByRole('group', { name: 'Featured books slides' }).boundingBox())!;
+    const at = (fraction: number) => ({ x: box.x + fraction * box.width, y: box.y + box.height / 2 });
+    const shape = () => dots.evaluate(el => {
+      const face = getComputedStyle(el, '::before');
+      const points = Array.from(face.clipPath.matchAll(/(-?[\d.]+)% (-?[\d.]+)%/g), m => ({
+        x: (+m[1] - 50) * parseFloat(face.width) / 100, y: (+m[2] - 50) * parseFloat(face.height) / 100
+      }));
+      if (!points.length) return face.clipPath;
+      const left = Math.min(...points.map(p => p.x));
+      const right = Math.max(...points.map(p => p.x));
+      return {
+        straight: points.every(p => points.some(q => q.x === p.x && Math.abs(q.y + p.y) < .01)),
+        slim: Math.max(...points.map(p => p.y)) < 6,
+        stretched: right - left > 18,
+        trailing: -left > right ? 'left' : 'right'
+      };
+    });
+    const rest = await shape();
+    const touch = await touchInput(page);
+    await touch('touchStart', at(.8));
+    await touch('touchMove', at(.3));
+    await expect.poll(shape).toEqual({ straight: true, slim: true, stretched: true, trailing: 'left' });
+    await touch('touchMove', at(.58));
+    await expect.poll(shape).toEqual({ straight: true, slim: true, stretched: true, trailing: 'right' });
+    await expect(active).toHaveAccessibleName(/The Secret Garden/);
+    await touch('touchCancel');
+    await expect.poll(shape).toEqual(rest);
+    await expect(active).toHaveAccessibleName(/The Secret Garden/);
+    await touch('touchStart', at(.8));
+    await touch('touchMove', at(.2));
+    await touch('touchEnd');
+    await expect(active).toHaveAccessibleName(/Treasure Island/);
+    await expect.poll(shape).toEqual(rest);
+  });
+
+  test('a cancelled touch reorder restores the title before the next drop', async ({ page }) => {
+    await page.goto(url + '#ReorderableList');
+    const list = entry(page, 'ReorderableList').getByRole('list', { name: 'Reading order' });
+    const rows = list.getByRole('listitem');
+    const grip = list.getByRole('button', { name: 'Move The Secret Garden', exact: true });
+    const touch = await touchInput(page);
+    const box = (await grip.boundingBox())!;
+    const target = (await rows.last().boundingBox())!;
+    const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    for (const end of ['touchCancel', 'touchEnd'] as const) {
+      await touch('touchStart', start);
+      await expect.poll(() => rows.first().evaluate(el => getComputedStyle(el, '::before').translate)).toBe('0px -4px');
+      expect(await grip.boundingBox()).toEqual(box);
+      await touch('touchMove', { x: start.x, y: target.y + target.height / 2 });
+      await touch(end);
+      await expect(end === 'touchCancel' ? rows.first() : rows.last()).toContainText('The Secret Garden');
+      await expect(list.locator('[data-raised]')).toHaveCount(0);
+    }
+    await grip.press('ArrowUp');
+    await expect(grip).toBeFocused();
+    await expect(rows.nth(1)).toContainText('The Secret Garden');
+  });
 });
 
 test('IconButton retains action names and pressed state with or without visible labels', async ({ page }) => {
@@ -1052,6 +1276,31 @@ test('FilterBar preserves selections between chips and menu and exposes removabl
   await expect(books).toHaveText(['The Secret Garden', 'Treasure Island', 'Little Women', 'The Moonstone']);
 });
 
+test('FilterBar reflows chips without crowding the focus ring on More filters', async ({ page }) => {
+  await page.goto(url + '#FilterBar');
+  await page.evaluate(() => document.fonts.ready);
+  const filters = entry(page, 'FilterBar').getByRole('group', { name: 'Book filters' });
+  const chips = filters.locator('button[aria-pressed]:visible');
+  const more = filters.getByRole('button', { name: 'More filters' });
+  await expect(more).toBeVisible();
+  const wide = await chips.count();
+  await page.setViewportSize({ width: 320, height: 740 });
+  await expect.poll(() => chips.count()).toBeLessThan(wide);
+  await chips.last().press('Tab');
+  await expect(more).toBeFocused();
+  const chip = (await chips.last().boundingBox())!;
+  const button = (await more.boundingBox())!;
+  const ring = await more.evaluate(el => {
+    const css = getComputedStyle(el);
+    return parseFloat(css.outlineWidth) + parseFloat(css.outlineOffset);
+  });
+  expect(button.y).toBeCloseTo(chip.y, 0);
+  expect(button.x - ring).toBeGreaterThan(chip.x + chip.width);
+  expect(button.x + button.width).toBeLessThanOrEqual(320);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(chips).toHaveCount(wide);
+});
+
 test('ComparisonTable keeps the focused action and its label clear of the pinned column', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(url + '#ComparisonTable');
@@ -1095,13 +1344,14 @@ test('ComparisonTable transposes, hides equal fields and keeps removal focus in 
 });
 
 test('guide navigation examples update their own destination without leaving the guide', async ({ page }) => {
-  for (const name of ['TopNav', 'BottomNav', 'SideNav', 'NavDrawer']) {
+  for (const name of ['TopNav', 'BottomNav', 'SideNav', 'NavDrawer', 'Badge']) {
     await page.goto(`${url}#${name}`);
     const example = entry(page, name).locator('.example');
     const menu = example.getByRole('button', { name: 'Menu', exact: true });
     if (name === 'NavDrawer') await menu.press('Enter');
     if (name === 'SideNav') await example.getByRole('button', { name: 'Collapse sidebar' }).click();
     const link = example.getByRole('link', { name: 'Activity' });
+    await expect(link).toHaveAttribute('href', /^#.+/);
     await link.press('Enter');
     if (name === 'NavDrawer') {
       await expect(menu).toBeFocused();
@@ -1135,6 +1385,30 @@ test('Accordion keeps only the selected answer available and Tooltip dismisses w
   await expect(trigger).toBeFocused();
 });
 
+test('TooltipGroup cancels stale hints and shares the hover delay with the next tool', async ({ page }) => {
+  await pauseGuide(page, 'TooltipGroup');
+  const tools = entry(page, 'TooltipGroup').getByRole('group', { name: 'Book tools' });
+  const first = tools.getByRole('button', { name: 'Bookmark' });
+  const next = tools.getByRole('button', { name: 'Mark as read' });
+  const tip = tools.getByRole('tooltip');
+  await first.hover();
+  await page.clock.runFor(450);
+  await next.hover();
+  await page.clock.runFor(100);
+  await expect(tip).toHaveCount(0);
+  await page.clock.runFor(400);
+  await expect(tip).toHaveText('Finish this book');
+  await first.hover();
+  await expect(tip).toHaveText('Save your place');
+  await page.keyboard.press('Escape');
+  await expect(tip).toHaveCount(0);
+  await next.focus();
+  await expect(tip).toHaveText('Finish this book');
+  await page.keyboard.press('Escape');
+  await expect(tip).toHaveCount(0);
+  await expect(next).toBeFocused();
+});
+
 test('RecoveryAction checks a lost acknowledgment without placing another hold', async ({ page }) => {
   await page.clock.install();
   await page.goto(`${url}#RecoveryAction`);
@@ -1161,9 +1435,61 @@ test('InPlace and adaptive Dialog preserve the saved reminder when cancelled', a
   await demo.getByRole('radio', { name: 'Dialog' }).check();
   await edit.press('Enter');
   const dialog = demo.getByRole('dialog', { name: 'Edit reminder' });
+  await expectInlineFocus(dialog.getByRole('button', { name: 'Close' }));
   await expect(dialog.getByRole('radio', { name: '1 day before' })).toBeChecked();
   await dialog.getByRole('button', { name: 'Close' }).press('Enter');
   await expect(edit).toBeFocused();
+});
+
+test('Carousel follows a drag in RTL, cancels without selecting and tracks a long dot jump', async ({ page }) => {
+  await pauseGuide(page, 'Carousel');
+  const demo = entry(page, 'Carousel').locator('.example');
+  await demo.evaluate(el => el.dir = 'rtl');
+  const slides = demo.getByRole('group', { name: 'Featured books slides' });
+  const dots = demo.getByRole('group', { name: 'Featured books', exact: true });
+  const active = dots.getByRole('button', { pressed: true });
+  const marker = () => dots.evaluate(el => {
+    const style = getComputedStyle(el, '::before');
+    return { x: parseFloat(style.translate) / 100, shape: style.clipPath };
+  });
+  const rest = await marker();
+  const box = (await slides.boundingBox())!;
+  const move = (fraction: number) => page.mouse.move(box.x + fraction * box.width, box.y + box.height / 2);
+  await move(.2);
+  await page.mouse.down();
+  await move(.65);
+  const held = await marker();
+  expect(held.x).toBeCloseTo(-.45);
+  const points = Array.from(held.shape.matchAll(/([\d.]+)% ([\d.]+)%/g), m => ({
+    x: +m[1] - 50, y: +m[2] - 50
+  }));
+  const xs = points.map(p => p.x);
+  const ys = points.map(p => p.y);
+  expect(Math.max(...xs)).toBeGreaterThan(-Math.min(...xs));
+  expect((Math.max(...ys) - Math.min(...ys)) * (await dots.boundingBox())!.height / 100).toBeLessThan(12);
+  await expect(active).toHaveAccessibleName(/The Secret Garden/);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await page.clock.runFor(640);
+  expect(await marker()).toEqual(rest);
+  await expect(demo.locator('.ob-caption')).toHaveText(['The Secret Garden']);
+
+  await dots.getByRole('button', { name: /Jane Eyre/ }).press('Enter');
+  await expect(active).toHaveAccessibleName(/Jane Eyre/);
+  await page.clock.runFor(80);
+  const moving = await marker();
+  const offset = await slides.evaluate(el =>
+    new DOMMatrixReadOnly(getComputedStyle(el.firstElementChild!).transform).m41 / el.clientWidth);
+  expect(offset).toBeGreaterThan(0);
+  expect(offset).toBeLessThan(3);
+  expect(moving.x).toBeCloseTo(-offset);
+  expect(moving.shape).not.toBe(rest.shape);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(demo.locator('.ob-caption')).toHaveText(['Jane Eyre']);
+  expect(await marker()).toEqual({ x: -3, shape: rest.shape });
+  await slides.press('ArrowRight');
+  await expect(active).toHaveAccessibleName(/Little Women/);
+  expect(await marker()).toEqual({ x: -2, shape: rest.shape });
 });
 
 test('GestureCarousel aligns the active slide with arrow and external controls in RTL', async ({ page }) => {
@@ -1259,6 +1585,27 @@ test('DrillDown restores the correct row when skipping an ancestor', async ({ pa
   await expect(shelf).toBeFocused();
 });
 
+test('paging and reordering leave room for focus without shrinking the touch targets', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(url + '#ReorderableList');
+  const article = entry(page, 'ReorderableList');
+  await article.getByRole('button', { name: 'Previous component' }).press('Tab');
+  await expectInlineFocus(article.getByRole('button', { name: 'Next component' }));
+  const row = article.getByRole('listitem').first();
+  const grip = row.getByRole('button', { name: 'Move The Secret Garden', exact: true });
+  await grip.focus();
+  await expectInlineFocus(grip);
+  const handle = (await grip.boundingBox())!;
+  const title = (await row.getByText('The Secret Garden', { exact: true }).boundingBox())!;
+  expect(title.x - handle.x - handle.width).toBeGreaterThanOrEqual(8);
+  const down = row.getByRole('button', { name: 'Move The Secret Garden down' });
+  await down.focus();
+  await expectInlineFocus(down);
+  await down.click({ position: { x: 3, y: 22 } });
+  await expect(row).toContainText('Treasure Island');
+});
+
 test('ReorderableList keeps focus and preserves the bound records when moved', async ({ page }) => {
   await page.goto(`${url}#ReorderableList`);
   const example = entry(page, 'ReorderableList').locator('.example');
@@ -1269,6 +1616,41 @@ test('ReorderableList keeps focus and preserves the bound records when moved', a
   await expect(example).toContainText('Up next: Treasure Island by Robert Louis Stevenson');
   await example.getByRole('button', { name: 'Move Treasure Island down' }).click();
   await expect(example).toContainText('Up next: The Secret Garden');
+});
+
+test('ReorderableList lifts the face, keeps the grip fixed and lands from an off-center release', async ({ page }) => {
+  await page.goto(`${url}#ReorderableList`);
+  const example = entry(page, 'ReorderableList').locator('.example');
+  const grip = example.getByRole('button', { name: 'Move The Secret Garden', exact: true });
+  const title = example.getByText('The Secret Garden', { exact: true });
+  await grip.hover();
+  const handle = (await grip.boundingBox())!;
+  const target = (await example.getByRole('listitem').last().boundingBox())!;
+  const top = async () => (await title.boundingBox())!.y;
+  const initial = await top();
+  await page.mouse.down();
+  await expect.poll(top).toBeCloseTo(initial - 4, 1);
+  expect(await grip.boundingBox()).toEqual(handle);
+  await page.mouse.move(handle.x + handle.width / 2, target.y + 12, { steps: 5 });
+  const released = await top();
+  await page.mouse.up();
+  const landing = await title.evaluate(async label => {
+    await new Promise(requestAnimationFrame);
+    const animation = label.parentElement!.getAnimations().find(a => a.playState === 'running')!;
+    animation.pause();
+    animation.currentTime = 0;
+    const start = label.getBoundingClientRect().top;
+    animation.currentTime = Number(animation.effect!.getTiming().duration) / 2;
+    const middle = label.getBoundingClientRect().top;
+    animation.finish();
+    return { start, middle };
+  });
+  expect(landing.start).toBeCloseTo(released, 0);
+  expect(landing.middle).toBeGreaterThan(landing.start);
+  await expect(example.getByRole('listitem').last()).toContainText('The Secret Garden');
+  await expect.poll(top).toBeGreaterThan(landing.middle);
+  await expect(example.getByRole('status')).toContainText('position 3 of 3');
+  await expect(grip).toBeFocused();
 });
 
 test('ReorderableList accepts arrow keys immediately after cancelling a drag', async ({ page }) => {
@@ -1287,6 +1669,106 @@ test('ReorderableList accepts arrow keys immediately after cancelling a drag', a
   await page.mouse.up();
   await expect(example.getByRole('status')).toContainText('The Secret Garden moved to position 2 of 3');
   await expect(grip).toBeFocused();
+});
+
+test('Stepper paints a moving pulse on a stationary rail without re-centering labels', async ({ page }) => {
+  await page.goto(`${url}#Stepper`);
+  const track = entry(page, 'Stepper').getByRole('group', { name: 'Borrow a book' });
+  await page.evaluate(() => document.fonts.ready);
+  await track.evaluate(el => el.dir = 'rtl');
+  const positions = () => track.getByRole('button').evaluateAll(buttons => buttons.map(button => {
+    const dot = button.firstElementChild!.getBoundingClientRect();
+    const label = document.createRange();
+    label.selectNodeContents(button.lastChild!);
+    const text = label.getBoundingClientRect();
+    return [dot.x, dot.y, text.x, text.y, text.width];
+  }));
+  const before = await positions();
+  const step = track.getByRole('button', { name: 'Borrow', exact: true });
+  await step.press('Enter');
+  await pauseTravel(track);
+  const during = await track.evaluate(el => {
+    const pulse = getComputedStyle(el, '::before');
+    const rail = getComputedStyle(el, '::after');
+    return {
+      shape: pulse.clipPath, at: parseFloat(pulse.translate),
+      fill: parseFloat(rail.backgroundSize), start: parseFloat(rail.backgroundPositionX), transform: rail.transform
+    };
+  });
+  await expect(step).toHaveAttribute('aria-pressed', 'true');
+  expect(during.shape).toContain('polygon');
+  expect(during.fill).toBeGreaterThan(0);
+  expect(during.fill).toBeLessThan(100);
+  expect(during.at).toBeCloseTo(-2 * during.fill, 1);
+  expect(during.start).toBe(100);
+  expect(during.transform).toBe('none');
+  expect(await positions()).toEqual(before);
+  // Opt out locally: changing the OS setting adds a notice above the demo.
+  await track.evaluate(el => el.dataset.obMotion = 'off');
+  await expect.poll(() => track.evaluate(el => getComputedStyle(el, '::before').clipPath)).toContain('circle');
+  expect(await positions()).toEqual(before);
+});
+
+test('the Stepper pulse and connector paint on the same row at fractional offsets', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url + '#Stepper');
+  const steps = entry(page, 'Stepper').getByRole('group', { name: 'Borrow a book' });
+  await page.evaluate(() => document.fonts.ready);
+  // CSS centers can agree even when rasterization snaps only the connector.
+  await page.addStyleTag({ content: '.example .ob-stepper::before { background:red } .example .ob-stepper::after { background:lime }' });
+  const paintHeight = await steps.evaluate(el => {
+    const y = el.getBoundingClientRect().top;
+    el.style.top = `${Math.floor(y) + .375 - y}px`;
+    // Windows font smoothing adds red and green pixels to the labels below the track.
+    return parseFloat(getComputedStyle(el, '::before').height);
+  });
+  await steps.getByRole('button', { name: 'Borrow', exact: true }).press('Enter');
+  await pauseTravel(steps);
+  const [pulse, rail] = await page.evaluate(async ({ image, height }) => {
+    const bytes = Uint8Array.from(atob(image), c => c.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const { width } = bitmap;
+    const ctx = new OffscreenCanvas(width, height).getContext('2d')!;
+    ctx.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const { data } = ctx.getImageData(0, 0, width, height);
+    return [0, 1].map(channel => {
+      let weight = 0, sum = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const strength = data[i + channel] - Math.max(data[i + 1 - channel], data[i + 2]);
+        if (strength < 25) continue;
+        weight += strength;
+        sum += strength * Math.floor(i / 4 / width);
+      }
+      return sum / weight;
+    });
+  }, { image: (await steps.screenshot({ scale: 'css' })).toString('base64'), height: paintHeight });
+  expect(Math.abs(pulse - rail)).toBeLessThan(.1);
+});
+
+test('SideNav and Pagination stretch toward the destination without moving the target', async ({ page }) => {
+  for (const name of ['SideNav', 'Pagination']) {
+    await page.goto(`${url}#${name}`);
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator('.guide-entry')).toHaveCount(1);
+    const vertical = name === 'SideNav';
+    const track = entry(page, name).locator(vertical ? '.ob-vertical' : '.ob-pagination');
+    const destination = track.getByRole(vertical ? 'link' : 'button').last();
+    const before = await destination.boundingBox();
+    await destination.press('Enter');
+    await pauseTravel(track);
+    await expect(destination).toHaveAttribute('aria-current', 'page');
+    expect(await destination.boundingBox()).toEqual(before);
+    const highlight = await track.evaluate((el, vertical) => {
+      const face = getComputedStyle(el, '::before');
+      const scale = new DOMMatrixReadOnly(face.transform);
+      const [x, y] = face.transformOrigin.split(' ').map(parseFloat);
+      return vertical ? { scale: scale.d, pivot: y / parseFloat(face.height) }
+        : { scale: scale.a, pivot: x / parseFloat(face.width) };
+    }, vertical);
+    expect(highlight.scale).toBeGreaterThan(1);
+    expect(highlight.pivot).toBeLessThan(.5);
+  }
 });
 
 test('page, step, slide and card selections expose the chosen item immediately', async ({ page }) => {
@@ -1344,6 +1826,78 @@ test('header navigation preserves the current section during hover in both theme
         await expect(nav.locator('a[aria-current=page]')).toHaveText(section);
       }
     }
+  }
+});
+
+test('Pulled underlines reverse from the end link without folding or jumping back', async ({ page }) => {
+  for (const name of ['TopNav', 'BottomNav']) {
+    await page.goto(`${url}#${name}`);
+    const nav = entry(page, name).locator('.example').getByRole('navigation');
+    const result = await nav.evaluate(async el => {
+      const links = el.querySelectorAll('a');
+      const face = getComputedStyle(el, '::after');
+      const x = () => new DOMMatrixReadOnly(face.transform).m41;
+      const go = async (i: number) => {
+        links[i].click();
+        await Promise.resolve();
+        return el.getAnimations({ subtree: true }).find(a =>
+          a.effect instanceof KeyframeEffect && a.effect.pseudoElement === '::after')!;
+      };
+      // Reverse on the landing frame, before another frame can clear stale ink.
+      const outward = await go(links.length - 1);
+      await outward.finished;
+      const end = x();
+      const back = await go(0);
+      back.pause();
+      back.currentTime = 0;
+      const start = x();
+      back.currentTime = Number(back.effect!.getTiming().duration) * .35;
+      const xs = Array.from(face.clipPath.matchAll(/([\d.]+)% [\d.]+%/g), m => Number(m[1]));
+      return { end, start, during: x(), width: Math.max(...xs) - Math.min(...xs),
+        rest: parseFloat(face.getPropertyValue('--ob-fill')) * 100 };
+    });
+    expect(result.start).toBeCloseTo(result.end, 1);
+    expect(result.during).toBeGreaterThan(0);
+    expect(result.during).toBeLessThan(result.start);
+    expect(result.width).toBeGreaterThan(result.rest);
+    await expect(nav.locator('[aria-current=page]')).toHaveText('Library');
+  }
+});
+
+test('navigation uses a lighter hover preview than the moving selection', async ({ page }) => {
+  for (const name of ['TopNav', 'BottomNav']) {
+    await page.goto(`${url}#${name}`);
+    const nav = entry(page, name).locator('.example').getByRole('navigation');
+    const link = nav.getByRole('link', { name: 'Reading list' });
+    await link.hover();
+    await nav.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished)));
+    await expect(nav.locator('[aria-current=page]')).toHaveText('Library');
+    const ink = () => nav.evaluate(el => {
+      const path = getComputedStyle(el, '::after').clipPath;
+      const points = Array.from(path.matchAll(/([\d.]+)% ([\d.]+)%/g), m => ({ x: +m[1], y: +m[2] }));
+      return Math.abs(points.reduce((area, a, i) => {
+        const b = points[(i + 1) % points.length];
+        return area + a.x * b.y - a.y * b.x;
+      }, 0)) / 2;
+    });
+    const preview = await ink();
+    expect(preview).toBeGreaterThan(0);
+    await link.click();
+    await nav.evaluate(el => {
+      const moving = el.getAnimations({ subtree: true }).find(a =>
+        a.effect instanceof KeyframeEffect && a.effect.pseudoElement === '::after')!;
+      moving.pause();
+      moving.currentTime = Number(moving.effect!.getTiming().duration) * .29;
+    });
+    await expect(link).toHaveAttribute('aria-current', 'page');
+    expect(await ink()).toBeGreaterThan(preview * 1.25);
+    const width = await nav.evaluate(el => {
+      const face = getComputedStyle(el, '::after');
+      const xs = Array.from(face.clipPath.matchAll(/([\d.]+)% [\d.]+%/g), m => Number(m[1]));
+      return (Math.max(...xs) - Math.min(...xs)) / 100;
+    });
+    expect(width).toBeGreaterThan(await nav.evaluate(el =>
+      parseFloat(getComputedStyle(el, '::after').getPropertyValue('--ob-fill'))));
   }
 });
 
@@ -1990,6 +2544,62 @@ test('Dialog exposes native return values and Drawer can veto Escape before clos
   await expect(details).toBeFocused();
 });
 
+test('a scaled RTL switch follows a reversed drag and changes the setting only on release', async ({ page }) => {
+  await page.goto(url + '#Switch');
+  const demo = entry(page, 'Switch').locator('.example');
+  const toggle = demo.getByRole('switch', { name: 'Show summary' });
+  await demo.evaluate(el => { el.dir = 'rtl'; el.style.scale = '.65'; });
+  await page.evaluate(() => document.fonts.ready);
+  const box = (await toggle.boundingBox())!;
+  const move = (fraction: number) => page.mouse.move(box.x + fraction * box.width, box.y + box.height / 2);
+  const thumb = () => toggle.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el, '::before').transform).m41);
+  const on = await thumb();
+  expect(on).toBeLessThan(0);
+  await move(.2);
+  await page.mouse.down();
+  await move(.8);
+  expect(await thumb()).toBeCloseTo(0);
+  await move(.2);
+  expect(await thumb()).toBeCloseTo(on);
+  await move(.8);
+  await expect(toggle).toBeChecked();
+  await expect(demo.getByText('Three entries updated today.')).toBeVisible();
+  await page.mouse.up();
+  await expect(toggle).not.toBeChecked();
+  await expect(demo.getByText('Three entries updated today.')).toBeHidden();
+  await toggle.press('Space');
+  await expect(toggle).toBeChecked();
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+});
+
+test('dragging a segment commits the native radio or preview button once, unless cancelled', async ({ page }) => {
+  for (const [name, group, role, from, to] of [
+    ['RadioGroup', 'Theme preference', 'radio', 'System', 'Dark'],
+    ['Preview', 'View mode', 'button', 'Desktop', 'Mobile']
+  ] as const) {
+    await page.goto(`${url}#${name}`);
+    const controls = entry(page, name).locator('.example').getByRole('group', { name: group });
+    const source = controls.getByRole(role, { name: from });
+    const destination = controls.getByRole(role, { name: to });
+    const selected = controls.locator('input:checked, button[aria-pressed=true]');
+    await controls.evaluate(el => el.dir = 'rtl');
+    for (const cancel of [true, false]) {
+      await source.hover();
+      const box = (await destination.boundingBox())!;
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(selected).toHaveAccessibleName(from);
+      if (cancel) await page.keyboard.press('Escape');
+      await page.mouse.up();
+      await expect(selected).toHaveAccessibleName(cancel ? from : to);
+    }
+    await expect(destination).toBeFocused();
+    await source.click();
+    await expect(selected).toHaveAccessibleName(from);
+  }
+});
+
 test('segmented radios keep native selection and align the moving copy with the icons', async ({ page }) => {
   await page.goto(url + '#RadioGroup');
   const theme = page.getByRole('group', { name: 'Theme preference' });
@@ -2151,6 +2761,9 @@ test('NavDrawer shows reading context, current links and counts while retaining 
   await expect(example.getByRole('link', { name: 'Library 17', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(example.locator('.room-content')).toHaveAttribute('inert', '');
   await example.getByRole('link', { name: 'Activity', exact: true }).click();
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  expect(await example.locator('.ob-drawer-panel nav').evaluate(nav =>
+    nav.getAnimations({ subtree: true }).length)).toBe(0);
   await expect(menu).toBeFocused();
   await expect(example.getByRole('heading', { name: 'Activity' })).toBeVisible();
   await expect(example).toContainText('Bookmark at page 42');
@@ -2344,7 +2957,7 @@ test('select label motion survives a controlled echo but never replays a hidden 
   await expect(face.locator('selectedcontent')).toHaveCSS('animation-name', 'none');
 });
 
-test('guide examples use the shared motion behaviors without playground CSS', async ({ page }) => {
+test('guide examples use the shared selection, dialog and meter motion', async ({ page }) => {
   await page.goto(url + '#Select');
   const picker = page.getByLabel('File type');
   await picker.evaluate(el => el.style.setProperty('--ob-select', '5s'));

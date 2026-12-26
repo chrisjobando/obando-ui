@@ -39,6 +39,11 @@
   let viewport: HTMLDivElement | undefined;
   let resetInput: (() => void) | undefined;
 
+  /** Read the strip's fractional position without changing its destination. */
+  export function getPosition() {
+    return position;
+  }
+
   const visible = $derived.by(() => {
     if (!vertical) return slides.map((item, i) => ({ item, i }));
     if (!count) return [];
