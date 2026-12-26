@@ -20,7 +20,7 @@
   border-radius: 10px;
   padding-inline: 16px;
 }
-.lab-nav .ob-actions > .ob-button[data-variant=secondary]:is(:hover,[aria-expanded=true]) {
+.lab-nav .ob-actions > .ob-button[data-variant=secondary]:is(:hover:where(:not([data-ob-touch])),[aria-expanded=true]) {
   background-color: color-mix(in srgb, var(--ob-accent) 20%, var(--ob-surface));
   border-color: var(--ob-focus);
 }
@@ -146,6 +146,24 @@
 }
 @media (forced-colors: active) {
   :is(.lab-nav,.ob-links) [aria-current="page"] { outline: 2px solid Highlight; outline-offset: -3px; }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .fluid-pair [data-sample=previous] .ob-carousel::before { clip-path: var(--previous-dot, circle(6px)); }
+  .fluid-pair [data-sample=previous] .ob-stepper {
+    --ob-gain: 6;
+    &::before {
+      clip-path: circle(8px);
+      transform: translateX(calc(var(--ob-inline-sign) * var(--ob-lean))) scale(var(--ob-travel-scale), var(--ob-squeeze));
+    }
+    &[data-ob-travel]::before {
+      --bias: calc(5.5px * var(--pulse) * var(--ob-flow));
+      --left: calc(8px + var(--bias));
+      --right: calc(8px - var(--bias));
+      --radius: calc(8px + 4px * var(--pulse));
+      clip-path: inset(calc(50% - var(--radius)) calc(50% - 8px)
+        round var(--left) var(--right) var(--right) var(--left) / var(--radius));
+    }
+  }
 }
 .lab:has(> .experiment-grid) { position: relative; isolation: isolate; }
 .experiment-grid { position: absolute; inset: 0; z-index: -1; pointer-events: none; }

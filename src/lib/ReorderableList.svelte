@@ -66,9 +66,9 @@
         <span>{item.label}</span>
       {/if}
       <button type="button" aria-label="Move {item.label} up" aria-disabled={i === 0}
-        onclick={() => moveItem(i, i - 1)}>↑</button>
+        onclick={() => moveItem(i, i - 1)}><span aria-hidden="true">↑</span></button>
       <button type="button" aria-label="Move {item.label} down" aria-disabled={i === items.length - 1}
-        onclick={() => moveItem(i, i + 1)}>↓</button>
+        onclick={() => moveItem(i, i + 1)}><span aria-hidden="true">↓</span></button>
     </li>
   {/each}
 </ol>

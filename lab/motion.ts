@@ -1,5 +1,6 @@
 import type { Config } from './model';
-import { attraction, choiceTargets } from '../src/lib/momentum';
+import { attraction, choiceTargets, lineShape, outline, swipePressure } from '../src/lib/momentum';
+import { motionEnabled, watchMotion } from '../src/lib/internal/motion';
 
 export { caretReveal, magneticPress, selectionMotion, trackFieldFocus, valueMotion } from '../src/lib/refined';
 export { reorderMotion } from '../src/lib/reorder';
@@ -7,6 +8,77 @@ export { lineMotion, selectionTravel, tabMotion } from '../src/lib/momentum';
 
 export function playgroundAttraction(nav: HTMLElement) {
   return attraction(nav, ':scope > a', '.ob-tabs');
+}
+
+export type SwipeLine = 'plain' | 'taper' | 'full' | 'trail';
+
+export function fullLine(length: number, pressure: number, give = 1) {
+  const amount = Math.abs(pressure);
+  return lineShape(length, .45 * amount * give, Math.sign(pressure), length * .18 * amount * give, 1 + .4 * amount);
+}
+
+function swipeClip(line: SwipeLine, pressure: number, slot: number, height: number, fill: number) {
+  const amount = Math.abs(pressure);
+  const length = slot * fill;
+  // Match a one-stop TopNav hover, without random variation between trials.
+  const points = line === 'full' ? fullLine(length, pressure) : lineShape(length, .45 * amount,
+    Math.sign(pressure), length * (line === 'trail' ? -.12 : .18) * amount, line === 'trail' ? 1 + .4 * amount : 1);
+  return outline(points, slot, height);
+}
+
+export function swipeSwatch(line: SwipeLine) {
+  return line === 'plain' ? 'inset(6px 12% round 1.5px)' : swipeClip(line, 1, 48, 15, .76);
+}
+
+export function followSwipe(desk: HTMLElement, line: SwipeLine) {
+  const nav = desk.querySelector<HTMLElement>('.ob-links, .ob-bottom');
+  const strip = desk.querySelector<HTMLElement>('.ob-gesture-strip');
+  if (!nav || !strip) throw new Error('Swipe navigation needs an indicator and a carousel strip.');
+
+  let slot = 0;
+  let height = 0;
+  let fill = 0;
+  const sample = swipePressure(0);
+  let pressure = 0;
+
+  const draw = () => {
+    if (line === 'plain' || !slot || Math.abs(pressure) < .01 || !motionEnabled(desk)) {
+      nav.removeAttribute('data-swipe-shape');
+      nav.style.removeProperty('--swipe-clip');
+      return;
+    }
+    const physical = desk.matches(':dir(rtl)') ? -pressure : pressure;
+    nav.style.setProperty('--swipe-clip', swipeClip(line, physical, slot, height, fill));
+    nav.toggleAttribute('data-swipe-shape', true);
+  };
+  const measure = () => {
+    const style = getComputedStyle(nav, '::after');
+    slot = parseFloat(style.width);
+    height = parseFloat(style.height);
+    fill = parseFloat(style.getPropertyValue('--ob-fill'));
+    draw();
+  };
+  const sync = () => {
+    const position = Number(strip.style.getPropertyValue('--position'));
+    pressure = sample(position);
+    nav.style.setProperty('--swipe-position', String(position));
+    draw();
+  };
+
+  const observer = new MutationObserver(sync);
+  observer.observe(strip, { attributeFilter: ['style'] });
+  const resize = new ResizeObserver(measure);
+  resize.observe(nav);
+  const unwatch = watchMotion(desk, draw);
+  sync();
+  return () => {
+    observer.disconnect();
+    resize.disconnect();
+    unwatch();
+    nav.style.removeProperty('--swipe-position');
+    nav.style.removeProperty('--swipe-clip');
+    nav.removeAttribute('data-swipe-shape');
+  };
 }
 
 export function motionAttraction(host: HTMLElement) {

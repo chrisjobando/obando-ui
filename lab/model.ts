@@ -152,6 +152,11 @@ export const species = [
   { name: 'Gastly', type: 'Ghost / Poison', hp: 30, attack: 35, speed: 80 },
   { name: 'Dratini', type: 'Dragon', hp: 41, attack: 64, speed: 50 }
 ] as const;
+export const readingViews = [
+  { label: 'Books', icon: 'M3 4h6a3 3 0 0 1 3 3v14a3 3 0 0 0-3-3H3z M21 4h-6a3 3 0 0 0-3 3v14a3 3 0 0 1 3-3h6z' },
+  { label: 'Lists', icon: 'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11' },
+  { label: 'Notes', icon: 'M4 3h16v12l-6 6H4z M14 21v-6h6M8 8h8M8 12h5' }
+];
 export const initialComics = [
   { id: 'orbit', title: 'The Last Orbit', publisher: 'Northstar Press', issues: 12, unread: 4, gaps: '#7', initials: 'LO', year: '2026' },
   { id: 'paper', title: 'Paper City', publisher: 'Field Notes Comics', issues: 8, unread: 8, gaps: 'None', initials: 'PC', year: '2025' },

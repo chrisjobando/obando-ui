@@ -10,7 +10,7 @@
   import Switch from '../src/lib/Switch.svelte';
   import TabGroup from '../src/lib/TabGroup.svelte';
   import TextField from '../src/lib/TextField.svelte';
-  import type { Theme } from './model';
+  import { readingViews, type Theme } from './model';
   import { caretReveal, lineMotion, motionAttraction, reorderMotion, selectionTravel } from './motion';
 
   const uid = $props.id();
@@ -59,12 +59,7 @@
     { value: 'tooltip', label: 'Tooltip', hint: 'Hover, focus or tap to check the renewal limit.',
       description: 'The tip appears beside the renewal button.' }
   ];
-  const views = ['Books', 'Lists', 'Notes'];
-  const icons = [
-    'M3 4h6a3 3 0 0 1 3 3v14a3 3 0 0 0-3-3H3z M21 4h-6a3 3 0 0 0-3 3v14a3 3 0 0 1 3-3h6z',
-    'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11',
-    'M4 3h16v12l-6 6H4z M14 21v-6h6M8 8h8M8 12h5'
-  ];
+  const views = readingViews.map(view => view.label);
   const formats = [
     { value: 'print', label: 'Print' },
     { value: 'ebook', label: 'Ebook' },
@@ -190,7 +185,7 @@
 {#snippet viewIcon(i: number)}
   <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"
     stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <path d={icons[i]} />
+    <path d={readingViews[i].icon} />
   </svg>
 {/snippet}
 

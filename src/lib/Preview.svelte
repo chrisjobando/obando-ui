@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import { choiceDrag } from './internal/choice-drag.js';
   import { segmentMotion } from './momentum.js';
 
   type Props = {
@@ -42,7 +43,8 @@
   <div class="ob-preview-bar">
     <strong>Local preview</strong>
     <div class="ob-segments" role="group" aria-label="View mode" data-empty={index < 0}
-      style:--ob-segments={choices.length} style:--ob-selected={index} use:segmentMotion={index}>
+      style:--ob-segments={choices.length} style:--ob-selected={index} use:segmentMotion={index}
+      {@attach choiceDrag}>
       {#each choices as choice, i (choice.value)}
         <button type="button" aria-label={choice.label} aria-pressed={mode === choice.value}
           onclick={() => mode = choice.value}

@@ -99,10 +99,11 @@
   .actions :global(.ob-tooltip) { display: grid; }
   .actions :global(.ob-tooltip:first-child [role=tooltip]) { left: auto; inset-inline-start: 0; translate: none; }
   @container (width < 31rem) {
+    .labeled :global(.ob-icon-button) { padding-inline: var(--ob-space-3); }
     .labeled :global(.ob-icon-button > span) { flex-direction: column; }
   }
-  @container (width < 16rem) {
-    .actions.labeled { gap: var(--ob-space-1); }
-    .labeled :global(.ob-icon-button) { padding-inline: 0; }
+  @container (width < 18.5rem) {
+    .actions.labeled { grid-template-columns: minmax(6rem, 1fr) repeat(2, minmax(0, 1fr)); gap: var(--ob-space-1); }
+    .labeled :global(.ob-icon-button) { padding-inline: var(--ob-space-1); }
   }
 </style>

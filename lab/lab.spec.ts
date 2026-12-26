@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { STORAGE_KEY } from './model';
+import { openTouchPreview } from './touch.mjs';
 
 const url = pathToFileURL(resolve('style-lab.html')).href;
 test.use({ channel: process.env.PLAYWRIGHT_CHANNEL, offline: true });
@@ -559,14 +560,14 @@ test('experiments and Extras work offline on narrow screens without replacing a 
   const extras = indicator.getByRole('button', { name: 'Extras' });
   await expect(indicator.getByRole('link')).toHaveCount(0);
   await extras.press('Enter');
-  await expect(indicator.getByRole('link')).toHaveText(['Feedback and recovery', 'Gesture physics', 'Light mode logo', 'Progressive disclosure', 'Semantic zoom', 'Tooltips', 'Undo or confirm?', 'Dropdown', 'Feedback', 'Interaction studio', 'Motion', 'Navigation', 'Reference', 'Search & compare', 'Showcase', 'Style lab', 'Surface studio', 'Test bench', 'Turn alerts', 'Typography']);
+  await expect(indicator.getByRole('link')).toHaveText(['Feedback and recovery', 'Gesture physics', 'Light mode logo', 'Progressive disclosure', 'Semantic zoom', 'Tooltips', 'Undo or confirm?', 'Dropdown', 'Feedback', 'Interaction studio', 'Motion', 'Navigation', 'Reference', 'Search & compare', 'Showcase', 'Style lab', 'Surface studio', 'Test bench', 'Touch studio', 'Turn alerts', 'Typography']);
   await page.keyboard.press('Tab');
   await expect(indicator.getByRole('link').first()).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(extras).toBeFocused();
   await chooseExtra(page, '#logo');
   await expect(page.getByRole('button', { name: 'Indigo' })).toBeVisible();
-  for (const hash of ['undo', 'zoom', 'disclosure', 'gestures', 'tooltips', 'recovery', 'surfaces', 'navigation', 'motion', 'dropdown', 'search-compare', 'test-bench', 'turn-alerts', 'feedback', 'typography', 'reference']) {
+  for (const hash of ['undo', 'zoom', 'disclosure', 'gestures', 'tooltips', 'recovery', 'surfaces', 'navigation', 'motion', 'dropdown', 'search-compare', 'test-bench', 'touch', 'turn-alerts', 'feedback', 'typography', 'reference']) {
     await chooseExtra(page, `#${hash}`);
     await expect(extras).toHaveAttribute('aria-expanded', 'false');
     await expect(activeExtra(page)).toHaveAttribute('href', `#${hash}`);
@@ -840,6 +841,641 @@ test.describe('narrow comparison', () => {
     await expect(table.getByRole('button')).toHaveCount(3);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   });
+});
+
+test('touch studio shares a reversible bookmark and leaves room after the opt-in label', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 960 });
+  await page.goto(`${url}#touch`);
+  const icon = page.getByRole('group', { name: 'Before' }).getByRole('button', { name: 'Bookmark' });
+  const labeled = page.getByRole('group', { name: '0.7.1' }).getByRole('button', { name: 'Bookmark' });
+  await expect(icon).toHaveText('');
+  await expect(labeled).toHaveText('Bookmark');
+  await page.evaluate(() => document.fonts.ready);
+  for (const dir of ['rtl', 'ltr']) {
+    await page.evaluate(direction => document.documentElement.dir = direction, dir);
+    const { start, end } = await labeled.evaluate(button => {
+      const box = button.getBoundingClientRect();
+      const icon = button.querySelector('path')!.getBoundingClientRect();
+      const text = button.querySelector('.label')!.getBoundingClientRect();
+      return button.matches(':dir(rtl)')
+        ? { start: box.right - icon.right, end: text.left - box.left }
+        : { start: icon.left - box.left, end: box.right - text.right };
+    });
+    expect(end).toBeGreaterThanOrEqual(12);
+    expect(end).toBeCloseTo(start, 0);
+  }
+  await icon.focus();
+  await expect(page.getByRole('tooltip')).toHaveText('Save your place');
+  await icon.press('Escape');
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await expect(icon).toBeFocused();
+  await expect(labeled).toHaveAttribute('aria-pressed', 'false');
+  await icon.press('Space');
+  await expect(labeled).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('tooltip')).toHaveText('Remove bookmark');
+  await page.getByRole('button', { name: 'Reset trial' }).click();
+  await expect(icon).toHaveAttribute('aria-pressed', 'false');
+
+  await page.getByRole('link', { name: 'Size preview' }).click();
+  const frame = page.frameLocator('iframe[title="Design playground"]');
+  await frame.getByRole('group', { name: '0.7.1' }).getByRole('button', { name: 'Next page' }).click();
+  await expect(frame.getByText('Last input: mouse · Hover: yes')).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Touch input' })).toHaveCount(0);
+});
+
+test('touch studies keep the selected example through history and the size preview', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto(`${url}#touch`);
+  const study = page.getByRole('combobox', { name: 'Study' });
+  await page.getByRole('banner').getByRole('switch', { name: 'Dark mode' }).check();
+  for (const [path, label] of [
+    ['weight/bottom-nav', 'BottomNav'], ['weight/carousel', 'Carousel'],
+    ['weight/segments', 'Segmented controls'], ['weight/switch', 'Switch'],
+    ['weight/side-nav', 'SideNav'], ['weight/stepper', 'Stepper'],
+    ['weight/reorder', 'ReorderableList'], ['weight/pagination', 'Pagination'],
+    ['fluid/underline', 'TopNav underline'], ['fluid/bottom-nav', 'BottomNav underline'],
+    ['fluid/dot', 'Carousel dot'], ['fluid/pulse', 'Stepper pulse'],
+    ['direction', 'Directional press'], ['controls', 'Drag controls'], ['navigation', 'Swipe navigation']
+  ]) {
+    await study.selectOption({ label });
+    await expect(page).toHaveURL(`${url}#touch/${path}`);
+    await expect(page.getByRole('heading', { name: label, exact: true })).toBeVisible();
+    await expect(activeExtra(page)).toHaveAttribute('href', '#touch');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  }
+  await page.goBack();
+  await expect(study).toHaveValue('#touch/controls');
+  await page.getByRole('link', { name: 'Size preview' }).click();
+  const preview = page.frameLocator('iframe[title="Design playground"]');
+  await expect(preview.getByRole('combobox', { name: 'Study' })).toHaveValue('#touch/controls');
+  await expect(preview.getByRole('banner').getByRole('switch', { name: 'Dark mode' })).toBeChecked();
+});
+
+test('weight changes the traveling marker but not the selected row, step or page', async ({ page }) => {
+  async function travel(track: Locator, vertical: boolean) {
+    return track.evaluate(async (el, vertical) => {
+      const animations = el.getAnimations({ subtree: true });
+      for (const animation of animations) {
+        animation.pause();
+        animation.currentTime = Number(animation.effect!.getTiming().duration) * .3;
+      }
+      await new Promise(requestAnimationFrame);
+      const face = getComputedStyle(el, '::before');
+      const matrix = new DOMMatrixReadOnly(face.transform);
+      const xs = Array.from(face.clipPath.matchAll(/([\d.]+)% [\d.]+%/g), m => Number(m[1]));
+      const circle = face.clipPath.match(/^circle\(([\d.]+)px/);
+      const width = xs.length ? (Math.max(...xs) - Math.min(...xs)) * parseFloat(face.width) / 100
+        : circle ? Number(circle[1]) * 2 : parseFloat(face.width);
+      const result = { length: vertical ? parseFloat(face.height) * matrix.d : width * matrix.a, pulse: face.maskImage };
+      animations.forEach(animation => animation.finish());
+      return result;
+    }, vertical);
+  }
+
+  for (const [kind, selector] of [
+    ['side-nav', '.ob-vertical'], ['stepper', '.ob-stepper'], ['pagination', '.ob-pagination']
+  ]) {
+    await page.goto(`${url}#touch/weight/${kind}`);
+    const vertical = kind === 'side-nav';
+    const track = page.locator('.tracks').locator(selector);
+    const choices = track.getByRole(vertical ? 'link' : 'button');
+    const active = track.locator('[aria-current=page], [aria-pressed=true]');
+    await page.getByRole('switch', { name: 'Slow motion' }).check();
+    await choices.last().press('Enter');
+    const weighted = await travel(track, vertical);
+    await page.getByRole('switch', { name: 'Weight transfer' }).uncheck();
+    await expect(active).toHaveText(await choices.last().innerText());
+    await choices.first().press('Enter');
+    const normal = await travel(track, vertical);
+    expect(weighted.length).toBeGreaterThan(normal.length);
+    if (kind === 'stepper') {
+      expect(weighted.length).toBeGreaterThan(normal.length * 1.5);
+      expect(weighted.pulse).toContain('linear-gradient');
+      expect(normal.pulse).toBe('none');
+    }
+  }
+});
+
+test('Pulled underlines reverse from the end link without folding or jumping back', async ({ page }) => {
+  for (const kind of ['underline', 'bottom-nav']) {
+    await page.goto(`${url}#touch/fluid/${kind}`);
+    const nav = page.getByRole('group', { name: 'Pulled', exact: true }).getByRole('navigation');
+    const result = await nav.evaluate(async el => {
+      const links = el.querySelectorAll('a');
+      const face = getComputedStyle(el, '::after');
+      const x = () => new DOMMatrixReadOnly(face.transform).m41;
+      const go = async (i: number) => {
+        links[i].click();
+        await Promise.resolve();
+        return el.getAnimations({ subtree: true }).find(a =>
+          a.effect instanceof KeyframeEffect && a.effect.pseudoElement === '::after')!;
+      };
+      // Return on the landing frame, before another frame can clear stale ink.
+      const outward = await go(2);
+      await outward.finished;
+      const end = x();
+      const back = await go(0);
+      back.pause();
+      back.currentTime = 0;
+      const start = x();
+      back.currentTime = Number(back.effect!.getTiming().duration) * .35;
+      const xs = Array.from(face.clipPath.matchAll(/([\d.]+)% [\d.]+%/g), m => Number(m[1]));
+      return { end, start, during: x(), width: Math.max(...xs) - Math.min(...xs),
+        rest: parseFloat(face.getPropertyValue('--ob-fill')) * 100 };
+    });
+    expect(result.start).toBeCloseTo(result.end, 1);
+    expect(result.during).toBeGreaterThan(0);
+    expect(result.during).toBeLessThan(result.start);
+    expect(result.width).toBeGreaterThan(result.rest);
+  }
+});
+
+test('Play both and direct step changes keep all slots and labels stationary', async ({ page }) => {
+  await page.goto(`${url}#touch/fluid/pulse`);
+  const pair = page.locator('.fluid-pair');
+  const buttons = pair.locator('.ob-stepper button');
+  const positions = () => buttons.evaluateAll(items => items.map(button => {
+    const slot = button.querySelector('.ob-step-dot')!.getBoundingClientRect();
+    const label = document.createRange();
+    label.selectNodeContents(button.lastChild!);
+    const text = label.getBoundingClientRect();
+    return [slot.x, slot.y, text.x, text.y, text.width];
+  }));
+  await page.evaluate(() => document.fonts.ready);
+  await page.getByRole('switch', { name: 'Slow motion' }).check();
+  const start = await positions();
+  await page.getByRole('button', { name: 'Play both' }).click();
+  await expect(pair.locator('[aria-pressed=true]')).toHaveText(['Read', 'Read']);
+  expect(await positions()).toEqual(start);
+  await buttons.last().click();
+  await expect(pair.locator('[aria-pressed=true]')).toHaveText(['Discuss', 'Discuss']);
+  expect(await positions()).toEqual(start);
+  await pair.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished)));
+  expect(await positions()).toEqual(start);
+});
+
+test('shorter Stepper details do not move the timeline at the bottom of the page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await page.goto(`${url}#touch/weight/stepper`);
+  const steps = page.locator('.ob-stepper');
+  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  const start = await steps.boundingBox();
+  await steps.getByRole('button', { name: 'Read', exact: true }).click();
+  await expect(page.locator('.step-status > :visible')).toContainText('Step 2 of 3');
+  expect(await steps.boundingBox()).toEqual(start);
+});
+
+test('the moving pulse and its connector paint on the same row at fractional offsets', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${url}#touch/fluid/pulse`);
+  const steps = page.getByRole('group', { name: 'Pulled', exact: true }).getByRole('group', { name: 'Book club' });
+  await page.evaluate(() => document.fonts.ready);
+  // The two CSS centers agree even when rasterization snaps only the connector.
+  await page.addStyleTag({ content: '.fluid-pair .ob-stepper::before { background:red } .fluid-pair .ob-stepper::after { background:lime }' });
+  await steps.evaluate(el => {
+    const y = el.getBoundingClientRect().top;
+    el.style.top = `${Math.floor(y) + .375 - y}px`;
+  });
+  await page.getByRole('switch', { name: 'Slow motion' }).check();
+  await steps.getByRole('button', { name: 'Discuss' }).press('Enter');
+  await steps.evaluate(el => {
+    for (const move of el.getAnimations({ subtree: true })) {
+      move.pause();
+      move.currentTime = Number(move.effect!.getTiming().duration) * .3;
+    }
+  });
+  const [pulse, rail] = await page.evaluate(async image => {
+    const bytes = Uint8Array.from(atob(image), c => c.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const { width, height } = bitmap;
+    const ctx = new OffscreenCanvas(width, height).getContext('2d')!;
+    ctx.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const { data } = ctx.getImageData(0, 0, width, height);
+    return [0, 1].map(channel => {
+      let weight = 0, sum = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const strength = data[i + channel] - Math.max(data[i + 1 - channel], data[i + 2]);
+        if (strength < 25) continue;
+        weight += strength;
+        sum += strength * Math.floor(i / 4 / width);
+      }
+      return sum / weight;
+    });
+  }, (await steps.screenshot()).toString('base64'));
+  expect(Math.abs(pulse - rail)).toBeLessThan(.1);
+});
+
+test('paired indicators share the destination and stop in place when motion is disabled', async ({ page }) => {
+  for (const kind of ['underline', 'bottom-nav', 'pulse']) {
+    await page.goto(`${url}#touch/fluid/${kind}`);
+    const pair = page.locator('.fluid-pair');
+    const pulled = pair.getByRole('group', { name: 'Pulled', exact: true });
+    const targets = pair.getByRole(kind === 'pulse' ? 'button' : 'link');
+    const selected = pair.locator('[aria-current=page], [aria-pressed=true]');
+    const clip = () => pulled.locator('nav, .ob-stepper').evaluate((el, pseudo) =>
+      getComputedStyle(el, pseudo).clipPath, kind === 'pulse' ? '::before' : '::after');
+    const rest = await clip();
+    await page.getByRole('switch', { name: 'Slow motion' }).check();
+    await page.getByRole('button', { name: 'Play both' }).click();
+    const middle = kind === 'pulse' ? 'Read' : 'Lists';
+    await expect(selected).toHaveText([middle, middle]);
+    await expect.poll(clip).toContain('polygon');
+    await targets.first().press('Enter');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const first = kind === 'pulse' ? 'Recap' : 'Books';
+    await expect(selected).toHaveText([first, first]);
+    await expect(targets.first()).toBeFocused();
+    await expect.poll(clip).toBe(rest);
+    await expect(page.getByRole('switch', { name: 'Slow motion' })).toBeDisabled();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+  }
+});
+
+test.describe('touch studio on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  async function touchInput(page: Page) {
+    const input = await page.context().newCDPSession(page);
+    return (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', point?: { x: number; y: number }) =>
+      input.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
+  }
+
+  test('button feedback precedes activation, cancels cleanly and leaves no false selection', async ({ page }) => {
+    await page.goto(`${url}#touch`);
+    const promoted = page.getByRole('group', { name: '0.7.1' });
+    const next = promoted.getByRole('button', { name: 'Next page' });
+    const previous = promoted.getByRole('button', { name: 'Previous' });
+    const reading = page.getByRole('slider', { name: 'Page' });
+    const depth = () => next.evaluate(button => getComputedStyle(button, '::after').boxShadow);
+    const neutral = await previous.evaluate(button => getComputedStyle(button).backgroundColor);
+    const touch = await touchInput(page);
+    const box = (await next.boundingBox())!;
+    await touch('touchStart', { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+    await expect.poll(depth).toContain('inset');
+    await expect(reading).toHaveValue('12');
+    await touch('touchCancel');
+    await expect.poll(depth).not.toContain('inset');
+    await expect(reading).toHaveValue('12');
+
+    await next.tap();
+    await expect(reading).toHaveValue('13');
+    await previous.tap();
+    await expect(reading).toHaveValue('12');
+    await expect(previous).toHaveCSS('background-color', neutral);
+    await promoted.getByRole('button', { name: 'Bookmark' }).tap();
+    await expect(page.getByRole('button', { name: 'Bookmark', pressed: true })).toHaveCount(2);
+  });
+
+  test('directional press moves the face toward contact, not the target or page count', async ({ page }) => {
+    await page.goto(`${url}#touch/direction`);
+    const sample = page.getByRole('group', { name: 'Directional', exact: true });
+    const button = sample.getByRole('button', { name: 'Next page' });
+    await page.evaluate(() => document.fonts.ready);
+    const box = (await button.boundingBox())!;
+    const touch = await touchInput(page);
+    const offset = () => button.evaluate(el => parseFloat(getComputedStyle(el, '::after').translate));
+    for (const edge of [-1, 1]) {
+      await touch('touchStart', { x: box.x + box.width * (.5 + .35 * edge), y: box.y + box.height / 2 });
+      await expect.poll(async () => edge * await offset()).toBeGreaterThan(1);
+      expect(await button.boundingBox()).toEqual(box);
+      await touch('touchCancel');
+      await expect.poll(offset).toBe(0);
+    }
+    await expect(page.getByText('Page 12 of 100')).toBeVisible();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await touch('touchStart', { x: box.x + 10, y: box.y + 12 });
+    expect(await offset()).toBe(0);
+    await touch('touchEnd');
+    await expect(page.getByText('Page 13 of 100')).toBeVisible();
+  });
+
+  test('switch drag previews, cancels and commits once without consuming the next tap', async ({ page }) => {
+    await page.goto(`${url}#touch/controls`);
+    const bold = page.getByRole('switch', { name: 'Bold text' });
+    const sample = page.getByText('The tide turned at dusk.');
+    const thumb = () => bold.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el, '::before').transform).m41);
+    const touch = await touchInput(page);
+    const box = (await bold.boundingBox())!;
+    const at = (offset: number) => ({ x: box.x + offset, y: box.y + box.height / 2 });
+    await touch('touchStart', at(12));
+    await touch('touchMove', at(23));
+    await expect.poll(thumb).toBeCloseTo(11, 0);
+    await expect(bold).not.toBeChecked();
+    await expect(sample).toHaveCSS('font-weight', '400');
+    await touch('touchCancel');
+    await expect.poll(thumb).toBe(0);
+    await expect(bold).not.toBeChecked();
+
+    await touch('touchStart', at(12));
+    await touch('touchMove', at(26));
+    await touch('touchEnd');
+    await expect(bold).toBeChecked();
+    await expect(sample).toHaveCSS('font-weight', '700');
+    await bold.tap();
+    await expect(bold).not.toBeChecked();
+  });
+
+  test('segment drag reverses before release and keeps the selection when changing modes', async ({ page }) => {
+    await page.goto(`${url}#touch/controls`);
+    const medium = page.getByRole('radio', { name: 'Medium' });
+    const small = page.getByRole('radio', { name: 'Small' });
+    const position = () => page.locator('.preferences .ob-segment-ink').evaluate(el =>
+      Number(getComputedStyle(el).getPropertyValue('--ob-segment-start')));
+    const touch = await touchInput(page);
+    const center = (await medium.boundingBox())!;
+    const step = center.x - (await small.boundingBox())!.x;
+    const at = (offset: number) => ({
+      x: center.x + center.width / 2 + step * offset, y: center.y + center.height / 2
+    });
+    await touch('touchStart', at(0));
+    await touch('touchMove', at(.6));
+    await expect.poll(position).toBeCloseTo(1.6, 1);
+    await touch('touchMove', at(-.7));
+    await expect.poll(position).toBeCloseTo(.3, 1);
+    await expect(medium).toBeChecked();
+    await touch('touchEnd');
+    await expect(small).toBeChecked();
+    await expect.poll(position).toBe(0);
+    await page.getByRole('checkbox', { name: 'Follow drag' }).tap();
+    await expect(small).toBeChecked();
+    await small.press('ArrowRight');
+    await expect(medium).toBeChecked();
+  });
+
+  function underlinePosition(nav: Locator) {
+    return nav.evaluate(el => {
+      const style = getComputedStyle(el, '::after');
+      return new DOMMatrixReadOnly(style.transform).m41 / parseFloat(style.width);
+    });
+  }
+
+  test('swipe shapes redistribute the same moving underline and return to the plain stroke', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.goto(`${url}#touch/navigation`);
+    const nav = page.getByRole('navigation', { name: 'Comic Desk' });
+    const track = page.getByRole('group', { name: 'Comic Desk pages' });
+    const clip = () => nav.evaluate(el => getComputedStyle(el, '::after').clipPath);
+    await page.evaluate(() => document.fonts.ready);
+    const initial = (await track.boundingBox())!;
+    const rest = await clip();
+    const touch = await touchInput(page);
+    async function halfway(name: string) {
+      await page.getByRole('radio', { name, exact: true }).tap();
+      const box = (await track.boundingBox())!;
+      expect(box.y).toBeCloseTo(initial.y, 0);
+      const start = { x: box.x + box.width * .75, y: box.y + box.height / 2 };
+      await touch('touchStart', start);
+      await touch('touchMove', { ...start, x: start.x - box.width / 2 });
+      await expect.poll(() => underlinePosition(nav)).toBeCloseTo(.5, 2);
+      const path = await clip();
+      await touch('touchMove', start);
+      await expect.poll(() => underlinePosition(nav)).toBeCloseTo(0, 2);
+      await touch('touchCancel');
+      await expect.poll(clip).toBe(rest);
+      return path;
+    }
+    function shape(path: string) {
+      const points = Array.from(path.matchAll(/([\d.]+)% ([\d.]+)%/g), m => ({ x: +m[1], y: +m[2] }));
+      const left = Math.min(...points.map(p => p.x));
+      const height = (leading: boolean) => Math.max(...points.filter(p => (p.x > 50) === leading).map(p => p.y - 50));
+      return { left, head: height(true), tail: height(false) };
+    }
+    expect(await halfway('Plain')).toBe(rest);
+    const taper = shape(await halfway('Taper'));
+    const full = shape(await halfway('Full'));
+    const trail = shape(await halfway('Trail'));
+    expect(taper.head).toBeGreaterThan(taper.tail);
+    expect(full.head).toBeGreaterThan(taper.head);
+    expect(trail.left).toBeLessThan(taper.left);
+    await expect(nav.locator('[aria-current=page]')).toHaveText('Books');
+    await page.getByRole('button', { name: 'Reset trial' }).tap();
+    await expect(page.getByRole('radio', { name: 'Full', exact: true })).toBeChecked();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.getByRole('radio', { name: 'Plain' })).toBeChecked();
+    await expect(page.getByRole('radio', { name: 'Trail' })).toBeDisabled();
+  });
+
+  test('the live underline previews a swipe without committing a cancelled destination', async ({ page }) => {
+    await page.goto(`${url}#touch/navigation`);
+    const nav = page.getByRole('navigation', { name: 'Comic Desk' });
+    const track = page.getByRole('group', { name: 'Comic Desk pages' });
+    const active = nav.locator('[aria-current=page]');
+    const underline = () => underlinePosition(nav);
+    const touch = await touchInput(page);
+    const box = (await track.boundingBox())!;
+    const at = (fraction: number) => ({ x: box.x + fraction * box.width, y: box.y + box.height / 2 });
+    await touch('touchStart', at(.8));
+    await touch('touchMove', at(.4));
+    await expect.poll(underline).toBeCloseTo(.4, 1);
+    await touch('touchMove', at(.6));
+    await expect.poll(underline).toBeCloseTo(.2, 1);
+    await expect(active).toHaveText('Books');
+    await touch('touchCancel');
+    await expect.poll(underline).toBeCloseTo(0, 2);
+    await expect(active).toHaveText('Books');
+
+    await page.getByRole('switch', { name: 'Live underline' }).tap();
+    await touch('touchStart', at(.8));
+    await touch('touchMove', at(.2));
+    await expect.poll(() => track.evaluate(el =>
+      new DOMMatrixReadOnly(getComputedStyle(el.firstElementChild!).transform).m41
+    )).toBeLessThan(-box.width / 2);
+    expect(await underline()).toBe(0);
+    await touch('touchEnd');
+    await expect(active).toHaveText('Lists');
+    await expect.poll(underline).toBeCloseTo(1, 2);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await nav.getByRole('link', { name: 'Notes' }).press('Enter');
+    await expect(active).toHaveText('Notes');
+    await expect(page).toHaveURL(`${url}#touch/navigation`);
+  });
+
+  for (const kind of ['bottom-nav', 'carousel']) {
+    test(`${kind} transfers weight during the swipe, not after the selection`, async ({ page }) => {
+      await page.goto(`${url}#touch/weight/${kind}`);
+      const dots = kind === 'carousel';
+      const marker = dots ? page.getByRole('group', { name: 'Choose a view' }) :
+        page.getByRole('navigation', { name: 'Comic Desk' });
+      const active = marker.locator('[aria-current=page], [aria-pressed=true]');
+      const clip = () => marker.evaluate((el, pseudo) => getComputedStyle(el, pseudo).clipPath, dots ? '::before' : '::after');
+      const rest = await clip();
+      const track = page.getByRole('group', { name: 'Comic Desk pages' });
+      const box = (await track.boundingBox())!;
+      const at = (fraction: number) => ({ x: box.x + box.width * fraction, y: box.y + box.height / 2 });
+      const touch = await touchInput(page);
+      await touch('touchStart', at(.8));
+      await touch('touchMove', at(.2));
+      await expect.poll(clip).toContain('polygon');
+      await expect(active).toHaveAccessibleName(/Books/);
+      await touch('touchEnd');
+      await expect(active).toHaveAccessibleName(/Lists/);
+      await expect.poll(clip).toBe(rest);
+
+      await page.getByRole('switch', { name: 'Weight transfer' }).tap();
+      await touch('touchStart', at(.2));
+      await touch('touchMove', at(.7));
+      await expect.poll(() => track.evaluate(el =>
+        -new DOMMatrixReadOnly(getComputedStyle(el.firstElementChild!).transform).m41 / el.clientWidth
+      )).toBeCloseTo(.5, 1);
+      expect(await clip()).toBe(rest);
+      await touch('touchCancel');
+      await expect(active).toHaveAccessibleName(/Lists/);
+    });
+  }
+
+  test('the pulled dot narrows and reverses its rounded trail without bending or selecting early', async ({ page }) => {
+    await page.goto(`${url}#touch/fluid/dot`);
+    const sample = page.getByRole('group', { name: 'Pulled', exact: true });
+    const dots = sample.getByRole('group', { name: 'Choose a book' });
+    const active = dots.getByRole('button', { pressed: true });
+    const box = (await sample.getByRole('group', { name: 'Books', exact: true }).boundingBox())!;
+    const at = (fraction: number) => ({ x: box.x + fraction * box.width, y: box.y + box.height / 2 });
+    const shape = () => dots.evaluate(el => {
+      const face = getComputedStyle(el, '::before');
+      const points = Array.from(face.clipPath.matchAll(/(-?[\d.]+)% (-?[\d.]+)%/g), m => ({
+        x: (+m[1] - 50) * parseFloat(face.width) / 100, y: (+m[2] - 50) * parseFloat(face.height) / 100
+      }));
+      if (!points.length) return face.clipPath;
+      const left = Math.min(...points.map(p => p.x));
+      const right = Math.max(...points.map(p => p.x));
+      return {
+        straight: points.every(p => points.some(q => q.x === p.x && Math.abs(q.y + p.y) < .01)),
+        slim: Math.max(...points.map(p => p.y)) < 6,
+        stretched: right - left > 18,
+        trailing: -left > right ? 'left' : 'right'
+      };
+    });
+    const rest = await shape();
+    const touch = await touchInput(page);
+    await touch('touchStart', at(.8));
+    await touch('touchMove', at(.3));
+    await expect.poll(shape).toEqual({ straight: true, slim: true, stretched: true, trailing: 'left' });
+    await touch('touchMove', at(.58));
+    await expect.poll(shape).toEqual({ straight: true, slim: true, stretched: true, trailing: 'right' });
+    await expect(active).toHaveAccessibleName(/The Last Orbit/);
+    await touch('touchCancel');
+    await expect.poll(shape).toBe(rest);
+    await expect(active).toHaveAccessibleName(/The Last Orbit/);
+  });
+
+  test('a weighted drag reshapes the switch and segment without selecting either early', async ({ page }) => {
+    await page.goto(`${url}#touch/weight/switch`);
+    const touch = await touchInput(page);
+    const bold = page.getByRole('switch', { name: 'Bold text' });
+    const weight = page.getByRole('switch', { name: 'Weight transfer' });
+    const box = (await bold.boundingBox())!;
+    const thumb = () => bold.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el, '::before').transform).d);
+    const point = (offset: number) => ({ x: box.x + offset, y: box.y + box.height / 2 });
+    await touch('touchStart', point(12));
+    await touch('touchMove', point(21));
+    await expect.poll(thumb).toBeGreaterThan(1);
+    await expect(bold).not.toBeChecked();
+    await touch('touchMove', point(29));
+    await touch('touchEnd');
+    await expect(bold).toBeChecked();
+    await expect.poll(thumb).toBe(1);
+    await weight.tap();
+    await expect(bold).toBeChecked();
+
+    await page.getByRole('combobox', { name: 'Study' }).selectOption({ label: 'Segmented controls' });
+    const medium = page.getByRole('radio', { name: 'Medium' });
+    const center = (await medium.boundingBox())!;
+    const step = (await page.getByRole('radio', { name: 'Large' }).boundingBox())!.x - center.x;
+    const at = (stop: number) => ({ x: center.x + center.width / 2 + stop * step, y: center.y + center.height / 2 });
+    const ink = page.locator('.preferences .ob-segment-ink');
+    const width = () => ink.evaluate(el => {
+      const style = getComputedStyle(el);
+      return 3 - Number(style.getPropertyValue('--ob-segment-start')) - Number(style.getPropertyValue('--ob-segment-end'));
+    });
+    await touch('touchStart', at(0));
+    await touch('touchMove', at(.5));
+    await expect.poll(width).toBeGreaterThan(1.1);
+    await expect(medium).toBeChecked();
+    await touch('touchCancel');
+    await expect.poll(width).toBeCloseTo(1, 2);
+    await expect(medium).toBeChecked();
+  });
+
+  test('a lifted title returns on cancellation and lands in the chosen slot on drop', async ({ page }) => {
+    await page.goto(`${url}#touch/weight/reorder`);
+    const list = page.getByRole('list', { name: 'Reading order' });
+    const rows = list.getByRole('listitem');
+    const grip = list.getByRole('button', { name: 'Move The Last Orbit', exact: true });
+    const lift = page.getByRole('switch', { name: 'Lift and drop' });
+    const touch = await touchInput(page);
+    const box = (await grip.boundingBox())!;
+    const target = (await rows.nth(2).boundingBox())!;
+    const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const end = { x: start.x, y: target.y + target.height / 2 };
+    await touch('touchStart', start);
+    const rise = () => grip.evaluate(el => getComputedStyle(el.closest('li')!, '::before').translate);
+    await expect.poll(rise).toBe('0px -4px');
+    expect(await grip.boundingBox()).toEqual(box);
+    await touch('touchMove', end);
+    await expect(rows.first()).toHaveAttribute('data-held', '');
+    await touch('touchCancel');
+    await expect(list.locator('[data-held]')).toHaveCount(0);
+    await expect(rows.first()).toContainText('The Last Orbit');
+    await touch('touchStart', start);
+    await expect.poll(rise).toBe('0px -4px');
+    await touch('touchMove', end);
+    await touch('touchEnd');
+    await expect(rows.nth(2)).toContainText('The Last Orbit');
+    await expect(list.locator('[data-raised]')).toHaveCount(0);
+    await lift.tap();
+    await expect(rows.nth(2)).toContainText('The Last Orbit');
+    await grip.press('ArrowUp');
+    await expect(grip).toBeFocused();
+    await expect(rows.nth(1)).toContainText('The Last Orbit');
+  });
+});
+
+test('touch simulator converts mouse input independently of the viewport and keeps the same book', async ({ page }) => {
+  await openTouchPreview(page);
+  const toggle = page.getByRole('switch', { name: 'Touch input' });
+  const frame = page.frameLocator('iframe[title="Design playground"]');
+  const reading = frame.getByRole('slider', { name: 'Page' });
+  const next = frame.getByRole('group', { name: '0.7.1' }).getByRole('button', { name: 'Next page' });
+  const capabilities = () => reading.evaluate(() => [
+    innerWidth, navigator.maxTouchPoints, matchMedia('(hover: none) and (pointer: coarse)').matches
+  ]);
+  await expect.poll(capabilities).toEqual([390, 1, true]);
+  await toggle.press('Space');
+  await expect.poll(capabilities).toEqual([390, 0, false]);
+  await expect(toggle).toBeFocused();
+  await next.click();
+  await expect(frame.getByText('Last input: mouse · Hover: yes')).toBeVisible();
+  await page.getByRole('button', { name: 'Tablet' }).press('Enter');
+  await expect.poll(capabilities).toEqual([768, 0, false]);
+  await toggle.press('Space');
+  await expect.poll(capabilities).toEqual([768, 1, true]);
+  await expect(reading).toHaveValue('13');
+
+  // Device Mode consumes the mouse commands without always acknowledging them.
+  // Observe the converted event in the frame, then detach the input session.
+  const input = await page.context().newCDPSession(page);
+  try {
+    const box = (await next.boundingBox())!;
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await input.send('Input.dispatchMouseEvent', { ...point, type: 'mouseMoved' });
+    const click = { ...point, button: 'left', clickCount: 1 } as const;
+    const tap = Promise.all([
+      input.send('Input.dispatchMouseEvent', { ...click, type: 'mousePressed', buttons: 1 }),
+      input.send('Input.dispatchMouseEvent', { ...click, type: 'mouseReleased', buttons: 0 })
+    ]);
+    const received = frame.getByText('Last input: touch · Hover: no');
+    await Promise.race([tap, received.waitFor()]);
+    await expect(received).toBeVisible();
+    await expect(reading).toHaveValue('14');
+  } finally {
+    await input.detach();
+  }
+  await toggle.press('Space');
+  await expect.poll(capabilities).toEqual([768, 0, false]);
+  await page.reload();
+  await expect(toggle).not.toBeChecked();
 });
 
 test('test bench keeps row actions independent of reordering and recovers focus after removal', async ({ page }) => {

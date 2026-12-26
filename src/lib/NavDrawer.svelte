@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { touchPress } from './interactions.js';
   import { tabMotion } from './momentum.js';
   import type { NavigationItem, NavigationProps } from './navigation.js';
   import { navigationLinks } from './TopNav.svelte';
@@ -51,9 +52,10 @@
     <div class="ob-dialog-heading">
       <h3>{label}</h3>
       <button type="button" class="ob-button" data-variant="secondary" id="{uid}-close"
-        onclick={dismiss}>Close</button>
+        onclick={dismiss} {@attach touchPress}>Close</button>
     </div>
-    <nav class="ob-vertical" aria-label={label} style:--ob-current={index} use:tabMotion={index}>
+    <nav class="ob-vertical" aria-label={label} data-ob-motion={open ? undefined : 'off'}
+      style:--ob-current={index} use:tabMotion={index}>
       {@render navigationLinks(items, index, navigate)}
     </nav>
   </div>

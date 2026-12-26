@@ -23,6 +23,7 @@
   import SurfaceStudio from './SurfaceStudio.svelte';
   import TestBench from './TestBench.svelte';
   import TooltipStudy from './TooltipStudy.svelte';
+  import TouchStudio from './TouchStudio.svelte';
   import TurnAlertsStudio from './TurnAlertsStudio.svelte';
   import TypographyStudio from './TypographyStudio.svelte';
   import UndoStudy from './UndoStudy.svelte';
@@ -67,6 +68,7 @@
     { hash: '#styles', label: 'Style lab' },
     { hash: '#surfaces', label: 'Surface studio' },
     { hash: '#test-bench', label: 'Test bench' },
+    { hash: '#touch', label: 'Touch studio' },
     { hash: '#turn-alerts', label: 'Turn alerts' },
     { hash: '#typography', label: 'Typography' }
   ];
@@ -74,6 +76,7 @@
   function currentPage() {
     const { hash } = window.location;
     if (hash.startsWith('#navigation/')) return '#navigation';
+    if (hash.startsWith('#touch/')) return '#touch';
     return experiments.some(item => item.hash === hash) || studios.some(item => item.hash === hash)
       ? hash : primaryStudios[0]?.hash ?? '#undo';
   }
@@ -478,6 +481,8 @@
     <SurfaceStudio {theme} />
   {:else if page === '#test-bench'}
     <TestBench {theme} />
+  {:else if page === '#touch'}
+    <TouchStudio {theme} />
   {:else if page === '#search-compare'}
     <SearchCompareStudio {theme} />
   {:else if page === '#turn-alerts'}

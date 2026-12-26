@@ -44,6 +44,7 @@
     "build:guide": "node reference/build.mjs",
     "lab:dev": "vite --host 127.0.0.1 --port 4187 --strictPort",
     "lab:build": "node lab/build.mjs",
+    "lab:touch": "pnpm lab:build && node lab/touch.mjs",
     "test:lab": "pnpm lab:build && playwright test lab/lab.spec.ts",
     "test": "pnpm build && pnpm check:pack && playwright test reference lab/lab.spec.ts --grep-invert @visual",
     "test:guide": "pnpm check:pack && playwright test reference --grep-invert @visual",

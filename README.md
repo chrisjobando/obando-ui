@@ -193,7 +193,7 @@ Open **Extras → Semantic zoom** (`#zoom`) to try the approved **Drill-down** w
 
 Open **Extras → Tooltips** (`#tooltips`) to try the approved **Shared delay**. Hover for 500 ms, then move to a neighbor within 350 ms. The next hint fades in immediately over 80 ms without moving. Tab or tap for an immediate hint.
 
-**Extras** also contains **Dropdown**, **Feedback**, **Interaction studio**, **Motion**, **Navigation**, **Reference**, **Showcase**, **Style lab** (`#styles`), **Surface studio**, **Test bench**, **Turn alerts** and **Typography**. Their existing links still work offline.
+**Extras** also contains **Dropdown**, **Feedback**, **Interaction studio**, **Motion**, **Navigation**, **Reference**, **Showcase**, **Style lab** (`#styles`), **Surface studio**, **Test bench**, [Touch studio](#touch-studio), **Turn alerts** and **Typography**. Their links also work offline.
 
 Open **Extras → Dropdown** (`style-lab.html#dropdown`) to filter a reading list. Check **Available** and **Favorites** together, then **Apply** to see the matching books. **Clear all** clears the draft choices. Escape or clicking outside discards unapplied edits in this example. Turn on **Slow motion** to watch the chevron reverse when you toggle the panel.
 
@@ -215,9 +215,44 @@ Once you save a favorite, choose a **Saved baseline**, then **Compare from basel
 
 Scroll **inside** either preview, or focus its frame and use the arrow or Page Down keys. **Fixed** keeps the grid stationary. With **Deep parallax**, adjust **Grid speed** live from 0% (fixed) to 100% (natural). **Natural** scrolls the grid with the content. **Hover illumination** lights the pattern near the pointer without moving it sideways. Reduced motion matches the grid to the content and disables illumination.
 
+### Touch studio
+
+Open **Extras → Touch studio** at `http://127.0.0.1:4187/lab.html#touch` or `style-lab.html#touch`. **Button feedback** compares the previous behavior with **0.7.1** on one book. Hold **Next page** to compare when the button recesses and tap **Previous** to check that the tint clears. Both **Bookmark** controls toggle in one tap; only the labeled example opts into `showLabel`. **Reset trial** restores the active study without touching saved comparisons.
+
+Use **Study** to compare the shared controls with their earlier behavior. The comparison toggles and alternative swipe shapes are playground-only.
+
+- **Directional press** (`#touch/direction`): press near opposite edges of the button. Compare how the face responds without moving the hit area.
+- **Drag controls** (`#touch/controls`): drag the switch thumb or slide across the segments. Reverse direction before releasing and compare that with an ordinary tap.
+- **Swipe navigation** (`#touch/navigation`): **Full** is the approved shape and the reset default. Drag halfway from **Books** to **Lists**, pause, then reverse. Full adds weight to the navigation hover curve. Compare **Plain** (straight), **Taper** (the hover shape) and **Trail** (a longer back edge). All settle to the same line. Turn off **Live underline** to wait for selection instead. The links and arrow keys also work without dragging.
+
+**Size preview** changes layout, not input. For touch on a desktop, use [Chrome Device Mode](https://developer.chrome.com/docs/devtools/device-mode#type) or run `pnpm lab:touch`. The command rebuilds the offline playground and opens it in an isolated Chromium window. If you have only the headless test shell, install the full browser first with `pnpm exec playwright install chromium`.
+
+In that window, switch **Touch input** off and on at the same width. With it on, clicks become taps and dragging scrolls or moves the **Page** slider. The toolbar reports pointer and hover capabilities; **Last input** reports what the sample received. Change **Mobile**, **Tablet** or **Desktop** without resetting the example, or use **Extras** to try other studies. Close the window to finish. This emulates Chromium input, not a physical phone or tablet.
+
+#### Weight transfer
+
+In **Study**, choose an example under **Weight transfer**. Start with `http://127.0.0.1:4187/lab.html#touch/weight/carousel`. Turn **Weight transfer** (or **Lift and drop** for reordering) off to compare the same selection without the extra movement. Use **Slow motion** where available to inspect the landing. Reduced motion and forced colors turn off the extra motion automatically. These are playground comparisons, not new component props.
+
+| Study | Try it |
+|---|---|
+| BottomNav (`#touch/weight/bottom-nav`) | Swipe the list. The Full underline gathers above the next icon. |
+| Carousel (`#touch/weight/carousel`) | Pause halfway between views. The active dot gets thinner as it stretches and rounds off again at a stop. |
+| Segmented controls (`#touch/weight/segments`) | Drag Text size in both directions. The leading edge widens while the labels stay still. |
+| Switch (`#touch/weight/switch`) | Drag the Bold text thumb slowly. It compresses during travel; the sample changes only on release. |
+| SideNav (`#touch/weight/side-nav`) | Go from **Library** to **Finished** and back. The thicker edge of the highlight follows the direction of travel. |
+| Stepper (`#touch/weight/stepper`) | Change steps and watch the pulse travel along the connector. |
+| ReorderableList (`#touch/weight/reorder`) | **Lift and drop** uses the same raised row as the main component. Turn it off to compare the earlier drag behavior. |
+| Pagination (`#touch/weight/pagination`) | Compare a short hop and a jump across the page numbers. The highlight reaches toward the destination. |
+
+#### Fluid motion
+
+In **Study → Fluid motion**, compare **Previous** with **Pulled**, the shared 0.7.1 treatment. Start at `http://127.0.0.1:4187/lab.html#touch/fluid/dot`. Drag the lower carousel halfway and hold: the dot narrows as its rounded back stretches out. Release to select or press Escape to cancel. **Play both** moves both examples to the same destination.
+
+Try the TopNav underline (`#touch/fluid/underline`), BottomNav underline (`#touch/fluid/bottom-nav`) and Stepper pulse (`#touch/fluid/pulse`) at normal speed, then use **Slow motion** to inspect a reversal. The navigation line stretches along a straight path. The Stepper fills a fixed rail without moving the labels or stops.
+
 ### Navigation review
 
-Open **Extras → Navigation** (`style-lab.html#navigation`) to try the four packaged navigation components in Reading Room. Choose **TopNav**, **BottomNav**, **SideNav** or **NavDrawer** under **Navigation type**. TopNav and BottomNav use a tapered underline; SideNav and NavDrawer use a moving row highlight. Hover to preview a destination, then select it to change pages. Each layout keeps the current page and reading preferences. **Menu** opens NavDrawer inside Reading Room, leaving the playground controls accessible. Use Back and Forward to revisit pages.
+Open **Extras → Navigation** (`style-lab.html#navigation`) to try the four packaged navigation components in Reading Room. Choose **TopNav**, **BottomNav**, **SideNav** or **NavDrawer** under **Navigation type**. TopNav and BottomNav use a lighter underline on hover and the Pulled shape when the destination changes. SideNav moves the row highlight toward the new page. **Menu** opens NavDrawer inside Reading Room; choosing a destination closes it immediately. Each layout keeps the current page and reading preferences. Use Back and Forward to revisit pages.
 
 ### Momentum and motion
 
@@ -290,7 +325,7 @@ Import these components from `@chrisjobando/obando-ui/svelte` with `style.css` l
 
 ### Vertical pages in 0.7
 
-[GestureCarousel](reference/examples/GestureCarousel.svelte) stays horizontal by default. Set `orientation="vertical"` for Up and Down navigation. Home and End jump to the first and last slides; Escape cancels a drag. Vertical mode mounts only the current slide and, during travel, one adjacent or directly selected slide. Keep state that must survive a visit in the parent.
+[GestureCarousel](reference/examples/GestureCarousel.svelte) stays horizontal by default. Set `orientation="vertical"` for Up and Down navigation. Home and End jump to the first and last slides; Escape cancels a drag. Vertical mode mounts only the current slide and, during travel, one adjacent or directly selected slide. Keep state that must survive a visit in the parent. To synchronize a custom indicator, read `getPosition()` on the component instance for the fractional slide position. Use `bind:index` for the actual selection.
 
 Use `--ob-gesture-height` to size an embedded vertical carousel. For a document like the [guide](reference/Reference.svelte), add `pageScroll` to one vertical carousel instead. The browser scrolls the full content, and a fresh gesture at the boundary changes pages. Interactive controls and nested scroll areas keep their own input. In this mode `--ob-gesture-height` is a minimum height (allow for sticky navigation), and `--ob-gesture-gap` sets the space between moving pages.
 
@@ -342,7 +377,7 @@ Navigation items and `TabGroup` tabs accept `badge: { count: 17 }`, `badge: { do
 
 Use [Preview](reference/examples/Preview.svelte) in a local development shell. Bind `mode` (`mobile`, `tablet` or `desktop`) and pass the unscaled CSS `width` and `height` of your app viewport plus an optional `scale` ratio. The host owns the presets, frame, demo data and persistence. Resize the same frame instead of remounting the app.
 
-The toolbar follows the surrounding theme. Below 40rem of container width the title and readout remain available to assistive technology. Below 24rem the buttons show icons only. Enter and Space select a view; arrow keys wrap. With Momentum on, only the highlight moves. With Momentum off, reduced motion or forced colors, the selection changes immediately.
+The toolbar follows the surrounding theme. Below 40rem of container width the title and readout remain available to assistive technology. Below 24rem the buttons show icons only. Enter and Space select a view; arrow keys wrap. Drag across the buttons and release to resize, or press Escape to cancel. With Momentum on, only the highlight moves. With Momentum off, reduced motion or forced colors, the selection changes without animation.
 
 ### Props and interaction
 
@@ -355,16 +390,16 @@ For custom triggers, choice labels and accordion summaries, keep the snippet non
 | `SideNav` | Use `bind:collapsed` for a collapsible sidebar or `collapsible={false}` for a fixed one. | Counts remain visible when collapsed. Links and commands keep their accessible names. |
 | `NavDrawer` | Place the trigger inside a `position: relative` container with room for the panel. Use `bind:open` and make covered siblings inert while open. | Close, Escape, the shade or selecting a destination dismisses the panel. The surrounding page stays available. |
 | `Pagination` | Pass `label`, `count` and one-based `bind:page`. Update the result set in your app. | A small window of pages and previous/next controls keeps large lists manageable. |
-| `Stepper` | Pass `label`, string `steps` and zero-based `bind:index`. | Each step is a button. The app controls the content for that stage. |
-| `Carousel` | Provide `label`, `slides` with `label` and `content` snippets, and zero-based `bind:index`. | Slide controls are keyboard accessible. Nothing advances automatically. |
+| `Stepper` | Pass `label`, string `steps` and zero-based `bind:index`. | Each step is a button. The fill and pulse move along a fixed rail while the labels stay in place. The app controls the content for that stage. |
+| [Carousel](reference/examples/Carousel.svelte) | Provide `label` for the dots, `slides` with `label` and `content` snippets, and zero-based `bind:index`. Optional `slidesLabel` names the slide area. | Drag horizontally or pick a dot. The dot follows the drag; release to select or press Escape to cancel. Focus the slides for Left, Right, Home and End. Only the selected content stays mounted at rest. Nothing advances automatically. |
 | `Accordion` | Pass `items` with unique `id`, `label` and `content` snippet. An optional noninteractive `summary` snippet can show a count or icon. `bind:open` holds the open ID or `undefined`. | Enter or Space toggles a single section. Closed sections stay mounted but inert. |
 | `SelectableCard` | Pass `selected`, `onclick` and noninteractive children. | Enter or Space activates the button; the pressed state reflects `selected`. |
 | [List](reference/examples/List.svelte) | Give a read-only list an accessible `label` and `items` with a stable, unique `id` (string or number), `label`, optional `detail` and optional trailing `meta`. Set `embedded` inside an existing surface. | Native list items add no tab stops. Use `liftChanges` for reversible insertions and removals, not live filtering. Show a `Notice` instead of an empty list when there are no results. |
 | [DescriptionList](reference/examples/DescriptionList.svelte) | Describe one record with a `label` and `items` containing unique `label` strings and `value` strings or numbers. Set `embedded` inside an existing surface. | A native `dl` adds no tab stops. `layout="paired"` (default) aligns each label with its value; `"stacked"` places the value underneath. |
-| `ReorderableList` | Pass `label` and `bind:items` with stable unique `id` and `label`. Extra fields stay attached. The optional `itemContent(item, index)` snippet replaces the visible label, not the movement controls. | Drag the grip, use Up or Down on it, or activate a move button. Escape cancels a drag. The app persists the reordered array. |
+| `ReorderableList` | Pass `label` and `bind:items` with stable unique `id` and `label`. Extra fields stay attached. The optional `itemContent(item, index)` snippet replaces the visible label, not the movement controls. | Drag the grip with a mouse or touch. The row lifts on pickup and settles into the new slot on release without delaying the reorder. Escape cancels. Up/Down on the grip and the move buttons work without dragging. The app persists the reordered array. |
 | `Tooltip` | [Attach to a control](#attach-a-tooltip-to-an-existing-control) or supply `label` for a standalone button. Keep essential instructions outside the tooltip. | Hover, focus or tap to reveal it. Escape dismisses it without moving focus. |
-| `Button` | Primary by default; use `variant="secondary"` for alternatives. Pass `type="submit"` explicitly. | Native Enter/Space activation. `busy` disables repeat clicks; provide descriptive busy text. |
-| [IconButton](reference/examples/IconButton.svelte) | Supply a required `label` and a decorative icon as children. Secondary by default. Set `showLabel` for visible text and `aria-pressed` for a toggle. For a secondary icon-only action beside text, `class="ob-inline-icon"` centers a 24px hover background and focus ring inside the 44px target. It does not change toggles. | A native button with the same accessible name in both modes. Enter and Space activate it. Attach `Tooltip` to the button to explain an icon on hover or focus. |
+| `Button` | Primary by default; use `variant="secondary"` for alternatives. Pass `type="submit"` explicitly. | Primary buttons press toward the touch point without moving the target. A completed tap, Enter or Space activates the button. Scrolling or cancellation clears the press. `busy` disables repeat clicks; provide descriptive busy text. |
+| [IconButton](reference/examples/IconButton.svelte) | Supply a required `label` and a decorative icon as children. Secondary and icon-only by default. Set `showLabel` when someone needs to identify the action before tapping. Use `aria-pressed` for a toggle. For a secondary icon-only action beside text, `class="ob-inline-icon"` centers a 24px hover background and focus ring inside the 44px target. It does not change toggles. | Both modes keep the same accessible name. A tap, Enter or Space activates the button. A tap clears the hover tint, not a real selection. Attach `Tooltip` for supplemental guidance on hover or focus. |
 | `FeedbackCaption` | Put inside a `Button` with `phase` and a visible `label`. `effect` defaults to `spinner`; `progress` and `label` are alternatives. | `sending` shows progress; `sent` shows a check unless using `label`. The application controls timing, disabled state, status announcements and recovery. |
 | `TabGroup` | Give the group a `label` and pass `tabs` with unique `value`, `label`, `content` snippet and optional `disabled`. Use `bind:value` for the selected tab. | Left and Right wrap between enabled tabs. Home and End jump to the first and last enabled tabs. Inactive panels stay mounted to preserve edits. |
 | `Slider` | Use `label`, numeric `bind:value`, `min`, `max` and `step` for an adjustable range. Add `unit` to clarify the reading. | Native range input with keyboard and touch support. Arrow keys adjust the value. Home and End jump to the limits. |
@@ -374,8 +409,8 @@ For custom triggers, choice labels and accordion summaries, keep the snippet non
 | `TextField` | Pass a visible `label`, `name` and `bind:value`. Use `placeholder="e.g. Alex"` for an example and `hint` for persistent instructions. | Native text controls. Errors replace hints, set `aria-invalid` and are linked to the field. Validate again on the server for real submissions. |
 | `Textarea` | Use `bind:value` for multiline text. Accepts the same `label`, `placeholder`, `hint` and `error` as `TextField`, plus native `rows` and `maxlength`. | Enter adds a new line. The field resizes vertically. |
 | `Checkbox` | For independent choices or explicit confirmation. Use `bind:checked` and optional `bind:indeterminate`. A `content` snippet can illustrate the accessible `label`. | Space toggles the native checkbox. A mixed mark does not change the form value; only checked controls submit. |
-| `RadioGroup` | One selection from unique `{ value, label, disabled?, content? }` options. Give each group a distinct `name`, a `label` and `bind:value`. Use `segmented` for compact choices such as [theme icons](reference/examples/RadioGroup.svelte). | Native fieldset and legend; arrow keys move within the group. `required` and `error` apply to the group. Keep `content` noninteractive and free of IDs: the moving fill uses a decorative copy. |
-| `Switch` | Use a stable `label` and `bind:checked` for a setting that changes immediately. | A binary native checkbox with switch semantics. Space toggles it. The thumb moves even without color; reduced motion removes the transition. |
+| `RadioGroup` | One selection from unique `{ value, label, disabled?, content? }` options. Give each group a distinct `name`, a `label` and `bind:value`. Use `segmented` for compact choices such as [theme icons](reference/examples/RadioGroup.svelte). | Native fieldset and legend; arrow keys move within the group. Drag across segments and release on an enabled option to select it. Escape cancels. `required` and `error` apply to the group. Keep `content` noninteractive and free of IDs: the moving fill uses a decorative copy. |
+| `Switch` | Use a stable `label` and `bind:checked` for a setting that changes immediately. | Tap or press Space to toggle the native checkbox. Drag the thumb to preview the setting, then release to apply or press Escape to cancel. Reduced motion removes the transition. |
 | `Select` | Single string `bind:value` and unique `{ value, label, disabled? }` options. Mix in `{ label, options, disabled? }` groups for native `optgroup` sections. `onchange` receives the native event after the binding updates. Assign the prompt or last accepted value to the binding to reset or reject a choice. | Native keyboard and touch selection. Browsers without customizable selects keep the OS popup. |
 | `SelectableRow` | Controlled `selected` boolean and `onclick`. Supply text or spans, not nested buttons. | In forced colors, an inset selection edge and checkmark stay distinct from the dashed keyboard focus outline without resizing the row. |
 | `ActionMenu` | Short list of `{ label, run, disabled? }` actions with distinct labels. Add `chevron` for a disclosure arrow that animates with Momentum on. | Native buttons, Tab, arrows, Escape and outside dismissal. The menu fits the visible space inside scrolling or clipped containers and scrolls internally when needed. |
