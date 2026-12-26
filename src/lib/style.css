@@ -463,7 +463,7 @@ textarea.ob-control { resize: vertical; min-height: 5rem; line-height: 1.5; }
   outline-offset: 1px;
 }
 .ob-segment-ink { display: none; }
-.ob-segments:where(:not([data-ob-drag=off] *)), .ob-choice input[role=switch]:where(:not([data-ob-drag=off] *)) {
+.ob-segments, .ob-choice input[role=switch] {
   touch-action: pan-y pinch-zoom;
   user-select: none;
 }
@@ -642,12 +642,6 @@ textarea.ob-control { resize: vertical; min-height: 5rem; line-height: 1.5; }
     transform: translateX(calc(var(--ob-thumb-step) * var(--ob-drag-at) + 2px * var(--ob-drag-lead, 0)))
       scale(calc(1 - .25 * var(--ob-drag-swell, 0)), calc(1 + .25 * var(--ob-drag-swell, 0)));
   }
-}
-[data-ob-weight=off] .ob-segments > .ob-segment-ink,
-[data-ob-weight=off] .ob-choice input[role=switch]::before {
-  --stretch: 0;
-  --ob-drag-swell: 0;
-  --ob-drag-lead: 0;
 }
 @media (forced-colors: active) {
   .ob-choice input { appearance: auto; }
@@ -1604,7 +1598,7 @@ select.ob-control > .ob-select-face {
   inherits: true;
   initial-value: 0px;
 }
-.ob-order { --ob-order-motion: var(--ob-momentum); display: grid; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.ob-order { display: grid; gap: 6px; list-style: none; margin: 0; padding: 0; }
 .ob-order > li {
   display: grid;
   grid-template-columns: auto minmax(0,1fr) auto auto;

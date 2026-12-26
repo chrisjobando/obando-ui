@@ -3,7 +3,7 @@ import { motionEnabled, watchMotion } from './motion.js';
 type Choice = HTMLInputElement | HTMLButtonElement;
 const segments = ':scope > label > input[type=radio], :scope > button';
 const disabled = ':disabled, [aria-disabled=true]';
-const optOut = '[data-ob-drag=off], [inert], [aria-disabled=true]';
+const inactive = '[inert], [aria-disabled=true]';
 
 /** Attach to a switch input or the grid containing the native segment controls. */
 export function choiceDrag(track: HTMLElement) {
@@ -43,7 +43,7 @@ export function choiceDrag(track: HTMLElement) {
     consumed = undefined;
     clear();
     if (down.defaultPrevented || !(down.target instanceof Element) || !track.contains(down.target)
-      || down.target.closest(optOut)) return;
+      || down.target.closest(inactive)) return;
     const { target, pointerId, clientX, clientY } = down;
 
     // Options are keyed and can change without remounting the track. Include
@@ -154,7 +154,7 @@ export function choiceDrag(track: HTMLElement) {
       if (down.defaultPrevented) return end(false);
       const up = event.type === 'pointerup';
       if (!event.isPrimary || event.buttons !== (up ? 0 : 1) || (up && event.button !== 0)
-        || !track.isConnected || !track.contains(target) || source.matches(disabled) || track.closest(optOut)) return cancel();
+        || !track.isConnected || !track.contains(target) || source.matches(disabled) || track.closest(inactive)) return cancel();
       if (!dragging) {
         const dx = Math.abs(event.clientX - clientX);
         const dy = Math.abs(event.clientY - clientY);

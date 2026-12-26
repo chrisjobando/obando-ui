@@ -49,7 +49,7 @@
 
 <span id={uid} hidden>Use the up and down arrow keys to move this item.</span>
 <ol class="ob-order" aria-label={label} {@attach node => { list = node; }}
-  use:reorderMotion={{ enabled: true, slow: false, move: moveItem, dragging: (active: boolean) => { suppressFlip = active; } }}>
+  use:reorderMotion={{ move: moveItem, dragging: (active: boolean) => { suppressFlip = active; } }}>
   {#each items as item, i (item.id)}
     <li animate:refinedFlip>
       <button type="button" class="ob-grip" aria-label="Move {item.label}" aria-describedby={uid}

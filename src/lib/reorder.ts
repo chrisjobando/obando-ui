@@ -1,7 +1,6 @@
-import type { Playback } from './momentum.js';
 import { motionEnabled, watchMotion } from './internal/motion.js';
 
-type ReorderSettings = Playback & {
+type ReorderSettings = {
   move: (from: number, to: number) => void;
   dragging: (active: boolean) => void;
 };
@@ -24,9 +23,9 @@ export function reorderMotion(list: HTMLOListElement, settings: ReorderSettings)
   }
 
   function raise(row: HTMLElement) {
-    if (!settings.enabled || !motionEnabled(list)) return;
+    if (!motionEnabled(list)) return;
     const style = getComputedStyle(list);
-    const rate = Number(style.getPropertyValue('--ob-order-motion'));
+    const rate = Number(style.getPropertyValue('--ob-momentum'));
     if (!(rate > 0)) return;
     row.dataset.raised = '';
     const animation = row.animate([{ '--ob-elevation': 0 }, { '--ob-elevation': 1 }], {
@@ -69,13 +68,12 @@ export function reorderMotion(list: HTMLOListElement, settings: ReorderSettings)
       row.removeAttribute('data-held');
     }
     // Suppress FLIP through the DOM update for a previewed drop, never for Escape.
-    const moved = dropped && settings.enabled;
-    if (!moved) settings.dragging(false);
-    if (moved || land) {
+    if (!dropped) settings.dragging(false);
+    if (dropped || land) {
       releaseFrame = requestAnimationFrame(() => {
         releaseFrame = undefined;
         land?.();
-        if (moved) settings.dragging(false);
+        if (dropped) settings.dragging(false);
       });
     }
   }
@@ -102,7 +100,7 @@ export function reorderMotion(list: HTMLOListElement, settings: ReorderSettings)
     list.dataset.dragging = '';
     row.dataset.held = '';
     raise(row);
-    settings.dragging(settings.enabled);
+    settings.dragging(true);
   }, options);
 
   list.addEventListener('pointermove', event => {
@@ -114,7 +112,7 @@ export function reorderMotion(list: HTMLOListElement, settings: ReorderSettings)
     const to = target === -1 ? rows.length - 1 : target;
     drag.to = to;
     rows[from].style.translate = `0 ${offset}px`;
-    if (!settings.enabled || !motionEnabled(list)) return;
+    if (!motionEnabled(list)) return;
     // Measure once at pickup so animated neighbours never affect the drop index.
     const stride = boxes[from].height + (boxes.length > 1 ? boxes[1].top - boxes[0].bottom : 0);
     rows.forEach((item, i) => {

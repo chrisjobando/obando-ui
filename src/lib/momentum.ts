@@ -5,14 +5,14 @@ const canMove = (node: Element) => motionEnabled(node) && typeof KeyframeEffect 
   && 'pseudoElement' in KeyframeEffect.prototype;
 
 // Sample once per movement. The destination and timing stay predictable.
-export const elasticity = () => .9 + Math.random() * .2;
+const elasticity = () => .9 + Math.random() * .2;
 
-export const choiceTargets = `.ob-tabs[role=tablist] [role=tab], .ob-radios .ob-choice, .ob-choice input[role=switch],
+const choiceTargets = `.ob-tabs[role=tablist] [role=tab], .ob-radios .ob-choice, .ob-choice input[role=switch],
   .ob-choice:has(input[type=checkbox]:not([role=switch])), .ob-card, .ob-accordion button[aria-expanded],
   .ob-vertical > :is(a,button), .ob-track > button`;
+const tracks = '.ob-tabs[role=tablist],.ob-radios .ob-cluster,.ob-vertical,.ob-track';
 
-export function attraction(host: HTMLElement, targets = choiceTargets,
-  tracks = '.ob-tabs[role=tablist],.ob-radios .ob-cluster,.ob-vertical,.ob-track', dots = '.ob-carousel,.ob-stepper') {
+export function attraction(host: HTMLElement) {
   const fine = matchMedia(`${motionPreference} and (hover: hover) and (pointer: fine)`);
   const controller = new AbortController();
   const options = { passive: true, signal: controller.signal };
@@ -37,7 +37,7 @@ export function attraction(host: HTMLElement, targets = choiceTargets,
     let distance = reach;
     let nearest: HTMLElement | undefined;
     let bounds: DOMRect | undefined;
-    for (const target of host.querySelectorAll<HTMLElement>(targets)) {
+    for (const target of host.querySelectorAll<HTMLElement>(choiceTargets)) {
       if (target.closest('[inert], [hidden], dialog:not([open])') || !motionEnabled(target)) continue;
       const rect = target.getBoundingClientRect();
       if (!rect.width || !rect.height) continue;
@@ -70,7 +70,7 @@ export function attraction(host: HTMLElement, targets = choiceTargets,
         return;
       }
       const size = from.top !== bounds.top ? bounds.height : bounds.width;
-      const limit = track.matches(dots) ? 1.25 : 5;
+      const limit = track.matches('.ob-carousel,.ob-stepper') ? 1.25 : 5;
       const lean = Math.sign(steps) * Math.min(limit, size * .05) * pull;
       track.style.setProperty('--ob-pull-x', `${lean}px`);
       return;
@@ -132,7 +132,7 @@ function thumbShape(speed: number, direction: number) {
   return points;
 }
 
-export function outline(points: { x: number; y: number }[], width: number, height: number) {
+function outline(points: { x: number; y: number }[], width: number, height: number) {
   return `polygon(${points.map(point =>
     `${(50 + point.x * 100 / width).toFixed(2)}% ${(50 + point.y * 100 / height).toFixed(2)}%`
   ).join(',')})`;
@@ -213,17 +213,14 @@ function travelThumb(target: HTMLInputElement, checked: boolean, slow: boolean) 
   moving.set(target, animation);
 }
 
-export type Playback = { enabled: boolean; slow: boolean };
-export type LineSettings = Playback & { index: number };
-
 // Stretch keeps growing beyond the timing cap, with a limit for very large tab sets.
-export function momentum(distance: number, slow: boolean) {
+function momentum(distance: number, slow: boolean) {
   const extra = Math.min(4, Math.max(0, distance - 1));
   return { extra, stretch: .18 + .14 * extra, duration: (200 + Math.min(2, extra) * 45) * (slow ? 4 : 1) };
 }
 
 // Read the current rate at interaction time, including after hydration.
-function playback(host: HTMLElement): Playback {
+function playback(host: HTMLElement) {
   const rate = Number(getComputedStyle(host).getPropertyValue('--ob-momentum'));
   return { enabled: rate > 0, slow: rate === 4 };
 }
@@ -334,24 +331,12 @@ export function segmentMotion(host: HTMLElement, index: number) {
   };
 }
 
-export function tabMotion(host: HTMLElement, index: number) {
-  const motion = selectionTravel(host, { index, ...playback(host) });
-  const pulse = host.matches('.ob-stepper') ? pulledMarker(host, index, 'pulse') : undefined;
-  return {
-    update(next: number) {
-      const rate = playback(host);
-      motion.update({ index: next, ...rate });
-      pulse?.update(next, rate.slow);
-    },
-    destroy() { motion.destroy(); pulse?.destroy(); }
-  };
-}
-
 // The tab labels use the same stretch as the fill to keep their ink aligned.
-export function selectionTravel(track: HTMLElement, settings: LineSettings) {
+export function tabMotion(track: HTMLElement, index: number) {
   const tabs = track.matches('.ob-tabs[role=tablist]');
   const side = track.matches('.ob-side > .ob-vertical');
-  const weighted = side || track.matches('.ob-pagination, .ob-stepper');
+  const pulse = track.matches('.ob-stepper') ? pulledMarker(track, index, 'pulse') : undefined;
+  const weighted = side || !!pulse || track.matches('.ob-pagination');
   let position: Animation | undefined;
   let stretch: Animation | undefined;
   function cancel() {
@@ -362,15 +347,15 @@ export function selectionTravel(track: HTMLElement, settings: LineSettings) {
   }
   const unwatch = watchMotion(track, cancel);
   return {
-    update(next: LineSettings) {
-      const from = settings.index;
-      const delta = next.index - from;
-      const speedChanged = next.slow !== settings.slow;
-      const hasStops = settings.index >= 0 && next.index >= 0;
-      settings = next;
-      if (!next.enabled || !canMove(track) || !hasStops || (speedChanged && !delta)) return cancel();
+    update(next: number) {
+      const from = index;
+      index = next;
+      const delta = next - from;
       if (!delta) return;
-      const { extra, duration, stretch: amount } = momentum(Math.abs(delta), next.slow);
+      const { enabled, slow } = playback(track);
+      pulse?.update(next, slow);
+      if (!enabled || !canMove(track) || from < 0 || next < 0) return cancel();
+      const { extra, duration, stretch: amount } = momentum(Math.abs(delta), slow);
       const give = elasticity();
       const start = inFlight(stretch) ? getComputedStyle(track).getPropertyValue('--ob-stretch') : '0';
       const { from: origin, velocity } = inFlight(position)
@@ -380,13 +365,13 @@ export function selectionTravel(track: HTMLElement, settings: LineSettings) {
       // A style read can start a CSS transition before the new duration is known.
       // Run both tab properties on the same timeline, including on reversal.
       if (tabs && velocity) {
-        const path = travelPath(origin, next.index, velocity, track.childElementCount - 1, .02);
+        const path = travelPath(origin, next, velocity, track.childElementCount - 1, .02);
         position = track.animate(Array.from({ length: turnSteps + 1 }, (_, i) => ({
           '--ob-tab-position': String(path(i / turnSteps).x)
         })), { duration });
       } else if (tabs) {
         position = track.animate([
-          { '--ob-tab-position': String(origin) }, { '--ob-tab-position': String(next.index) }
+          { '--ob-tab-position': String(origin) }, { '--ob-tab-position': String(next) }
         ], { duration, easing: 'cubic-bezier(.3,.05,.22,1.18)' });
       } else {
         track.style.setProperty('--ob-travel-time', `${duration}ms`);
@@ -397,7 +382,7 @@ export function selectionTravel(track: HTMLElement, settings: LineSettings) {
         { offset: .78, '--ob-stretch': String(-give * (.04 + extra * .015)), easing: 'ease-out' },
         { '--ob-stretch': '0' }
       ], { duration });
-      if (weighted && !track.closest('[data-ob-weight=off]')) {
+      if (weighted) {
         const reverse = !side && track.matches(':dir(rtl)');
         track.dataset.obTravel = (delta < 0) !== reverse ? 'negative' : 'positive';
         const current = stretch;
@@ -408,6 +393,7 @@ export function selectionTravel(track: HTMLElement, settings: LineSettings) {
     },
     destroy() {
       unwatch();
+      pulse?.destroy();
       cancel();
     }
   };
@@ -416,10 +402,9 @@ export function selectionTravel(track: HTMLElement, settings: LineSettings) {
 export function rangeMotion(host: HTMLElement, fill: number) {
   const controller = new AbortController();
   const options = { signal: controller.signal };
-  const pair = host.closest<HTMLElement>('[data-ob-range-group]') ?? host;
   let drag: { pointerId: number; give: number } | undefined;
-  // Either slider drives both samples. Keep the same give even if the thumb pauses.
-  pair.addEventListener('pointerdown', event => {
+  // Keep the same give even if the thumb pauses.
+  host.addEventListener('pointerdown', event => {
     if (event.target instanceof HTMLInputElement && event.target.type === 'range' && playback(host).enabled && canMove(host)) {
       drag = { pointerId: event.pointerId, give: elasticity() };
     }
@@ -457,7 +442,7 @@ export function rangeMotion(host: HTMLElement, fill: number) {
 }
 
 // Hover and travel share the same vertex order, including when interrupted.
-export function lineShape(length: number, weight: number, direction: number, pull = 0, ink = 1) {
+function lineShape(length: number, weight: number, direction: number, pull = 0) {
   const head = 1.5 + 2 * weight;
   const tail = Math.max(.25, 1.5 - .8 * weight);
   const left = -length / 2 + (direction > 0 ? tail + pull : head);
@@ -482,13 +467,13 @@ export function lineShape(length: number, weight: number, direction: number, pul
     const next = points[(i + 1) % points.length];
     return sum + (point.x * next.y - next.x * point.y) / 2;
   }, 0);
-  for (const point of points) point.y *= length * 3 * ink / area;
+  for (const point of points) point.y *= length * 3 / area;
   return points;
 }
 
 // Follow the actual slide, including its settling spring. Reverse through
 // neutral instead of flipping the tip on the first pixel of a reversal.
-export function swipePressure(position: number) {
+function swipePressure(position: number) {
   let direction = 0;
   return (next: number) => {
     direction = Number.isInteger(next) ? 0 : Math.max(-1, Math.min(1, direction + (next - position) * 8));
@@ -542,7 +527,7 @@ function pulledMarker(track: HTMLElement, initial: number, kind: 'dot' | 'pulse'
 
   function tick(now: number) {
     frame = 0;
-    if (!width || !height || !motionEnabled(track) || track.closest('[data-ob-weight=off]')) return clear();
+    if (!width || !height || !motionEnabled(track)) return clear();
     const position = dot ? target * sign : parseFloat(face.translate) / 100;
     if (!Number.isFinite(position)) return clear();
     // Follow the painted position at two rates, retaining both on reversal.
@@ -575,7 +560,7 @@ function pulledMarker(track: HTMLElement, initial: number, kind: 'dot' | 'pulse'
       const previous = target;
       target = next;
       if (previous === target || frame) return;
-      if (!motionEnabled(track) || track.closest('[data-ob-weight=off]')) return clear();
+      if (!motionEnabled(track)) return clear();
       if (!track.style.getPropertyValue('--ob-marker-shape')) {
         measure();
         sign = track.matches(':dir(rtl)') ? -1 : 1;
@@ -596,7 +581,7 @@ export function carouselMotion(track: HTMLElement, position: number) {
   return pulledMarker(track, position, 'dot');
 }
 
-export function lineMotion(nav: HTMLElement, settings: LineSettings) {
+export function lineMotion(nav: HTMLElement, current: number) {
   const pseudoElement = '::after';
   const controller = new AbortController();
   const options = { signal: controller.signal };
@@ -622,16 +607,16 @@ export function lineMotion(nav: HTMLElement, settings: LineSettings) {
     cancel();
     if (from === to) {
       const transform = `translateX(${end}px)`;
-      const { extra } = momentum(Math.abs(lean), settings.slow);
+      const { extra } = momentum(Math.abs(lean), rate.slow);
       moving.set(nav, nav.animate([
         { transform, clipPath: initial ?? rest },
         { transform, clipPath: lean ? shape(.45 + .15 * extra, length * (.18 + .07 * extra)) : rest }
-      ], { pseudoElement, duration: settings.slow ? 560 : 140, easing: 'ease-out', fill: lean ? 'forwards' : 'none' }));
+      ], { pseudoElement, duration: rate.slow ? 560 : 140, easing: 'ease-out', fill: lean ? 'forwards' : 'none' }));
       return;
     }
 
     // A click or reversal starts at the painted position and silhouette.
-    const { extra, duration } = momentum(Math.abs(end - start) / slot, settings.slow || rate.slow);
+    const { extra, duration } = momentum(Math.abs(end - start) / slot, rate.slow);
     const overshoot = direction * Math.min(5, Math.abs(end - start) * .025 * give);
     // Keep the pull on the travel timeline so it cannot outlive a landing
     // and supply a stale shape or position to the next hover.
@@ -665,12 +650,12 @@ export function lineMotion(nav: HTMLElement, settings: LineSettings) {
   function preview(link?: EventTarget | null) {
     destination = link instanceof HTMLElement && link.parentElement === nav ? link : undefined;
     const index = destination ? Array.from(nav.children).indexOf(destination) : -1;
-    const lean = index < 0 ? 0 : index - settings.index;
-    if (lean === leaning || settings.index < 0 || !settings.enabled || !canMove(nav)) return;
+    const lean = index < 0 ? 0 : index - current;
+    if (lean === leaning || current < 0 || !canMove(nav)) return;
     const active = moving.get(nav);
     if (active?.playState === 'running' && active.onfinish) return;
     leaning = lean;
-    draw(settings.index, settings.index, lean);
+    draw(current, current, lean);
   }
   nav.addEventListener('pointerover', event => {
     if (event.pointerType === 'mouse' && matchMedia('(hover: hover) and (pointer: fine)').matches) {
@@ -693,15 +678,14 @@ export function lineMotion(nav: HTMLElement, settings: LineSettings) {
   window.addEventListener('resize', clear, options);
   const unwatch = watchMotion(nav, clear);
   return {
-    update(next: LineSettings) {
-      const from = settings.index;
-      if (next.slow !== settings.slow) clear();
-      settings = next;
-      if (from < 0 || next.index < 0 || !next.enabled || !canMove(nav)) return clear();
-      if (from === next.index) return;
+    update(next: number) {
+      const from = current;
+      current = next;
+      if (from < 0 || next < 0 || !canMove(nav)) return clear();
+      if (from === next) return;
       leaning = 0;
       destination = undefined;
-      draw(from, next.index, 0);
+      draw(from, next, 0);
     },
     destroy() { controller.abort(); unwatch(); cancel(); }
   };

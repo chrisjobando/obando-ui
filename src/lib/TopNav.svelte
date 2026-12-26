@@ -47,6 +47,6 @@
 {/snippet}
 
 <nav class="ob-links" aria-label={label} style:--ob-current={index}
-  use:lineMotion={{ index, enabled: true, slow: false }}>
+  use:lineMotion={index}>
   {@render navigationLinks(items, index, onNavigate)}
 </nav>
