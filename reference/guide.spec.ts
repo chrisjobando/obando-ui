@@ -53,6 +53,29 @@ async function touchInput(page: Page) {
     input.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
 }
 
+async function touchSwipe(page: Page, from: { x: number; y: number }, to: { x: number; y: number }, steps = 8) {
+  const touch = await touchInput(page);
+  await touch('touchStart', from);
+  for (let i = 1; i <= steps; i++) {
+    await touch('touchMove', { x: from.x + (to.x - from.x) * i / steps, y: from.y + (to.y - from.y) * i / steps });
+  }
+  await touch('touchEnd');
+}
+
+async function addSlideButtons(slider: Locator) {
+  await slider.evaluate(el => {
+    el.dataset.presses = '0';
+    for (const caption of el.querySelectorAll<HTMLElement>('.ob-caption')) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = `Borrow ${caption.firstChild!.textContent}`;
+      button.addEventListener('click', () => el.dataset.presses = String(Number(el.dataset.presses) + 1));
+      caption.append(button);
+    }
+  });
+  return () => slider.evaluate(el => Number(el.dataset.presses));
+}
+
 async function pauseTravel(track: Locator) {
   await track.evaluate(async el => {
     for (const animation of el.getAnimations({ subtree: true })) {
@@ -158,8 +181,8 @@ test('fresh guide exposes every destination, keeps component links and falls bac
   await expectAtTop(page, 'Button');
   await expect(page.locator('.guide-entry')).toHaveCount(1);
   await expect(entry(page, 'Button').locator('.source pre')).toBeVisible();
-  await expect(page.locator('.index a')).toHaveCount(46);
-  await expect(page.locator('.index a:visible')).toHaveCount(46);
+  await expect(page.locator('.index a')).toHaveCount(48);
+  await expect(page.locator('.index a:visible')).toHaveCount(48);
   const nav = page.getByRole('navigation', { name: 'Reference sections' });
   await expect(nav).toHaveClass('ob-links');
   for (const name of ['Button', 'TooltipGroup', 'Foundations', 'unknown-destination']) {
@@ -423,6 +446,63 @@ test.describe('touch paging', () => {
   });
 });
 
+test.describe('tablet touch', () => {
+  test.use({ viewport: { width: 768, height: 1024 }, isMobile: true, hasTouch: true });
+
+  test('a fresh swipe at the end of an example pages to the next one', async ({ page }) => {
+    await page.goto(url + '#TextField');
+    await page.evaluate(() => document.fonts.ready);
+    const x = await entry(page, 'TextField').evaluate(el => {
+      const { left, width } = el.getBoundingClientRect();
+      return Math.round(left + width / 2);
+    });
+    await page.evaluate(() => new Promise<void>(resolve => {
+      const done = () => scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
+      if (done()) return resolve();
+      window.addEventListener('scrollend', function check() {
+        if (!done()) return;
+        window.removeEventListener('scrollend', check);
+        resolve();
+      });
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    }));
+    await touchSwipe(page, { x, y: 870 }, { x, y: 560 });
+    await expect(page).toHaveURL(url + '#UndoAction');
+    await expectAtTop(page, 'UndoAction');
+  });
+
+  test('carousels page in both directions and a vertical swipe keeps the guide in place', async ({ page }) => {
+    await page.goto(url + '#Carousel');
+    const carousel = entry(page, 'Carousel').locator('.example');
+    const active = carousel.getByRole('group', { name: 'Featured books', exact: true }).getByRole('button', { pressed: true });
+    let box = (await carousel.getByRole('group', { name: 'Featured books slides' }).boundingBox())!;
+    await touchSwipe(page, { x: box.x + box.width * .8, y: box.y + box.height / 2 }, { x: box.x + box.width * .2, y: box.y + box.height / 2 });
+    await expect(active).toHaveAccessibleName(/Treasure Island/);
+
+    await page.goto(url + '#GestureCarousel');
+    const demo = entry(page, 'GestureCarousel').locator('.example');
+    await demo.getByRole('switch', { name: 'Vertical slides' }).tap();
+    const slider = demo.getByRole('slider', { name: 'Featured books' });
+    await slider.scrollIntoViewIfNeeded();
+    box = (await slider.boundingBox())!;
+    const x = box.x + box.width / 2;
+    await touchSwipe(page, { x, y: box.y + box.height * .85 }, { x, y: box.y + box.height * .15 });
+    await expect(demo.getByRole('status')).toHaveText('2 / 3');
+    await expect(page).toHaveURL(url + '#GestureCarousel');
+  });
+
+  test('the reorder grip drags a row to the end', async ({ page }) => {
+    await page.goto(url + '#ReorderableList');
+    const list = entry(page, 'ReorderableList').getByRole('list', { name: 'Reading order' });
+    const rows = list.getByRole('listitem');
+    const box = (await list.getByRole('button', { name: 'Move The Secret Garden', exact: true }).boundingBox())!;
+    const target = (await rows.last().boundingBox())!;
+    const x = box.x + box.width / 2;
+    await touchSwipe(page, { x, y: box.y + box.height / 2 }, { x, y: target.y + target.height / 2 });
+    await expect(rows.last()).toContainText('The Secret Garden');
+  });
+});
+
 test('keyboard paging keeps moving on a rapid retarget and stops immediately for reduced motion', async ({ page }) => {
   await pauseGuide(page, 'TextField');
   const carousel = page.getByRole('group', { name: 'Components', exact: true });
@@ -615,15 +695,14 @@ test('Patterns use their own index and link back to the components behind each e
     await expect(article.locator('.source pre')).toBeVisible();
   }
   await patterns.getByRole('link', { name: 'Edit in place or open a dialog' }).click();
-  await entry(page, 'Patterns/editing').getByRole('link', { name: 'Dialog', exact: true }).click();
+  const builtWith = entry(page, 'Patterns/editing').getByRole('group', { name: 'Related components' });
+  await expect(builtWith.getByRole('link', { name: 'Dialog', exact: true })).toHaveClass(/\bob-link\b/);
+  await builtWith.getByRole('link', { name: 'Dialog', exact: true }).click();
   await expectAtTop(page, 'Dialog');
   await expect(search).toHaveValue('');
-  const backlinks = entry(page, 'Dialog').getByRole('group', { name: 'Related patterns' });
-  await backlinks.getByRole('link', { name: 'Edit in place or open a dialog' }).click();
-  await expectAtTop(page, 'Patterns/editing');
+  await expect(entry(page, 'Dialog').locator('.pattern-related')).toHaveCount(0);
   await page.goBack();
-  await expect(entry(page, 'Dialog')).toBeFocused();
-  await expectAtTop(page, 'Dialog');
+  await expectAtTop(page, 'Patterns/editing');
 });
 
 test('mobile pattern deep links show both choices and keep the example usable', async ({ page }) => {
@@ -767,8 +846,50 @@ test('touch presses the button face before activation and gives hover back to a 
   await page.mouse.up();
 });
 
+test('a touch tap on a selectable row leaves no hover tint on a hybrid device', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`${url}#SelectableRow`);
+  const rows = entry(page, 'SelectableRow').locator('.example .ob-row');
+  const row = rows.nth(await rows.evaluateAll(all => all.findIndex(el => el.getAttribute('aria-pressed') === 'false')));
+  const border = () => row.evaluate(el => getComputedStyle(el).borderColor);
+  const resting = await border();
+  const touch = await touchInput(page);
+  const box = (await row.boundingBox())!;
+  const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  for (let i = 0; i < 2; i++) {
+    await touch('touchStart', center);
+    await touch('touchEnd');
+  }
+  await expect(row).toHaveAttribute('aria-pressed', 'false');
+  // Chromium holds :active briefly after a tap; the hover rule only matches once it clears.
+  await expect.poll(() => row.evaluate(el => el.matches(':active'))).toBe(false);
+  await row.evaluate(() => new Promise(requestAnimationFrame));
+  expect(await border()).toBe(resting);
+  await row.hover();
+  await expect.poll(border).not.toBe(resting);
+});
+
 test.describe('touch controls', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test('cards press on touch contact and release when the browser cancels the touch', async ({ page }) => {
+    for (const [component, role] of [['SelectableCard', 'button'], ['LinkCard', 'link']] as const) {
+      await page.goto(`${url}#${component}`);
+      const card = entry(page, component).locator('.example').getByRole(role, { name: /Little Women/ });
+      await card.scrollIntoViewIfNeeded();
+      const box = (await card.boundingBox())!;
+      const scale = () => card.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el.firstElementChild!).transform).a);
+      const touch = await touchInput(page);
+      await touch('touchStart', { x: box.x + 24, y: box.y + 24 });
+      await expect.poll(scale).toBeLessThan(1);
+      await touch('touchCancel');
+      await expect.poll(scale).toBe(1);
+    }
+    const card = entry(page, 'LinkCard').locator('.example').getByRole('link', { name: /Little Women/ });
+    await card.tap();
+    await expect(entry(page, 'LinkCard').getByText('Last opened: Little Women')).toBeVisible();
+    await expect(card.locator('svg')).toHaveCSS('translate', 'none');
+  });
 
   test('a real selection outlasts a touch, while an unselected icon returns to rest', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -863,6 +984,68 @@ test.describe('touch controls', () => {
     await touch('touchEnd');
     await expect(light).toBeChecked();
     await expect.poll(width).toBeCloseTo(1, 2);
+  });
+
+  test('a tap that wobbles before release still toggles a Switch', async ({ page }) => {
+    await page.goto(url + '#Switch');
+    await page.evaluate(() => document.fonts.ready);
+    const touch = await touchInput(page);
+    const toggle = entry(page, 'Switch').locator('.example').getByRole('switch', { name: 'Show summary' });
+    const box = (await toggle.boundingBox())!;
+    const y = box.y + box.height / 2;
+    async function tap(from: { x: number; y: number }, to: { x: number; y: number }) {
+      await touch('touchStart', from);
+      await touch('touchMove', to);
+      await touch('touchEnd');
+    }
+    await expect(toggle).toBeChecked();
+    // A vertical wobble hands the tap back to the browser instead of cancelling it.
+    await tap({ x: box.x + box.width / 2, y }, { x: box.x + box.width / 2, y: y + 7 });
+    await expect(toggle).not.toBeChecked();
+    // A short sideways wobble that stays on the thumb's side is still a tap.
+    await tap({ x: box.x + 8, y }, { x: box.x + 14, y });
+    await expect(toggle).toBeChecked();
+  });
+
+  test('a tap that wobbles vertically still selects a segment', async ({ page }) => {
+    await page.goto(url + '#RadioGroup');
+    await page.evaluate(() => document.fonts.ready);
+    const touch = await touchInput(page);
+    const theme = entry(page, 'RadioGroup').getByRole('group', { name: 'Theme preference' });
+    const light = theme.getByRole('radio', { name: 'Light' });
+    const target = (await light.boundingBox())!;
+    const center = { x: target.x + target.width / 2, y: target.y + target.height / 2 };
+    await expect(light).not.toBeChecked();
+    await touch('touchStart', center);
+    await touch('touchMove', { x: center.x, y: center.y + 7 });
+    await touch('touchEnd');
+    await expect(light).toBeChecked();
+  });
+
+  test('a swipe from a button in a GestureCarousel slide pages, while a wobbling tap still presses', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(url + '#GestureCarousel');
+    await page.evaluate(() => document.fonts.ready);
+    const demo = entry(page, 'GestureCarousel').locator('.example');
+    const slider = demo.getByRole('slider', { name: 'Featured books' });
+    await slider.scrollIntoViewIfNeeded();
+    const presses = await addSlideButtons(slider);
+    const button = slider.locator('.ob-gesture-slide:not([inert]) button');
+    const touch = await touchInput(page);
+    const swipe = async (dx: number, steps: number) => {
+      const box = (await button.boundingBox())!;
+      const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await touch('touchStart', from);
+      for (let i = 1; i <= steps; i++) await touch('touchMove', { x: from.x + dx * i / steps, y: from.y });
+      await touch('touchEnd');
+    };
+    await swipe(-6, 2);
+    await expect.poll(presses).toBe(1);
+    await expect(demo.getByRole('status')).toHaveText('1 / 3');
+    await swipe(-(await slider.boundingBox())!.width / 2, 8);
+    await expect(demo.getByRole('status')).toHaveText('2 / 3');
+    await expect(button).toHaveText('Borrow Treasure Island');
+    expect(await presses()).toBe(1);
   });
 
   test('the Carousel dot reverses its rounded trail without bending or selecting early', async ({ page }) => {
@@ -1550,6 +1733,31 @@ test('GestureCarousel drops an uncommitted drag when the pointer leaves before c
   await expect(slider).toHaveAttribute('aria-valuenow', '2');
 });
 
+test('GestureCarousel pages from a dragged slide button and cancels its click', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(url + '#GestureCarousel');
+  const demo = entry(page, 'GestureCarousel').locator('.example');
+  const slider = demo.getByRole('slider', { name: 'Featured books' });
+  const presses = await addSlideButtons(slider);
+  const button = slider.locator('.ob-gesture-slide:not([inert]) button');
+  const box = (await button.boundingBox())!;
+  const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x - 6, from.y);
+  await page.mouse.up();
+  expect(await presses()).toBe(1);
+  await page.mouse.down();
+  await page.mouse.move(from.x - 200, from.y, { steps: 8 });
+  await page.mouse.up();
+  await expect(demo.getByRole('status')).toHaveText('2 / 3');
+  expect(await presses()).toBe(1);
+  await expect(slider).toBeFocused();
+  await expect(slider).not.toHaveCSS('outline-style', 'solid');
+  await button.click();
+  expect(await presses()).toBe(2);
+});
+
 test('GestureCarousel preserves edge resistance on re-grab and speed across quick selections', async ({ page }) => {
   await pauseGuide(page, 'GestureCarousel');
   const demo = entry(page, 'GestureCarousel').locator('.example');
@@ -1786,6 +1994,41 @@ test('SideNav and Pagination stretch toward the destination without moving the t
     expect(highlight.scale).toBeGreaterThan(1);
     expect(highlight.pivot).toBeLessThan(.5);
   }
+});
+
+test('Link and LinkCard stay underlined or tiled, follow with Enter and mark hover on a fine pointer', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${url}#Link`);
+  const links = entry(page, 'Link').locator('.example');
+  const inline = links.getByRole('link', { name: 'renew it once' });
+  await expect(inline).toHaveCSS('text-decoration-line', 'underline');
+  await expect(inline).toHaveCSS('text-decoration-thickness', '1px');
+  await inline.hover();
+  await expect(inline).toHaveCSS('text-decoration-thickness', '2px');
+  const standalone = links.getByRole('link', { name: 'View all loans' });
+  expect((await standalone.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await standalone.press('Enter');
+  await expect(links.getByText('Last opened: View all loans')).toBeVisible();
+
+  await page.goto(`${url}#LinkCard`);
+  const cards = entry(page, 'LinkCard').locator('.example');
+  const card = cards.getByRole('link', { name: 'Jane Eyre Due back Friday' });
+  const arrow = card.locator('svg');
+  await expect(card).toHaveCSS('text-decoration-line', 'none');
+  await expect(arrow).toHaveCSS('translate', 'none');
+  await card.hover();
+  await expect(arrow).toHaveCSS('translate', '3px');
+  const focus = await arrow.evaluate(el => getComputedStyle(el).color);
+  await expect(card.locator('> span')).toHaveCSS('border-color', focus);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(arrow).toHaveCSS('translate', 'none');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.mouse.move(0, 0);
+  await card.focus();
+  await expect(card).toHaveCSS('outline-style', 'solid');
+  await card.press('Enter');
+  await expect(cards.getByText('Last opened: Jane Eyre')).toBeVisible();
+  await expect(page).toHaveURL(/#LinkCard$/);
 });
 
 test('page, step, slide and card selections expose the chosen item immediately', async ({ page }) => {
@@ -2635,7 +2878,7 @@ test('segmented radios keep native selection and align the moving copy with the 
   expect(icons).toHaveLength(6);
   expect(icons.slice(3)).toEqual(icons.slice(0, 3));
   const ink = theme.locator('.ob-segment-ink');
-  await expect(ink).toHaveCSS('transition-duration', '0.31s, 0.25s, 0.1s');
+  await expect(ink).toHaveCSS('transition-duration', '0.28s, 0.22s, 0.1s');
   await page.emulateMedia({ forcedColors: 'active' });
   await expect(ink).toBeHidden();
   await expect(theme.locator('label:has(:checked)')).toHaveCSS('border-top-width', '2px');

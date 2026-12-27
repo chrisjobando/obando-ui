@@ -6,7 +6,12 @@
     "strict": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "@chrisjobando/obando-ui/svelte": ["./src/lib/index.ts"],
+      "@chrisjobando/obando-ui/preview": ["./src/lib/preview/index.ts"]
+    }
   },
-  "include": ["src/**/*", "reference/**/*.svelte", "reference/client.ts", "reference/catalog.ts"]
+  "include": ["src/**/*", "reference/**/*.svelte", "reference/client.ts", "reference/catalog.ts", "playground/**/*.svelte", "playground/*.ts"],
+  "exclude": ["playground/*.local.*"]
 }

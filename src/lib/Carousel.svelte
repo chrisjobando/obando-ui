@@ -1,12 +1,18 @@
-<script lang="ts">
+<script module lang="ts">
   import type { Snippet } from 'svelte';
+
+  export type CarouselSlide = { label: string; content: Snippet };
+</script>
+
+<script lang="ts">
   import GestureCarousel from './GestureCarousel.svelte';
+  import { touchPress } from './interactions.js';
   import { carouselMotion } from './momentum.js';
 
   type Props = {
     label: string;
     slidesLabel?: string;
-    slides: readonly { label: string; content: Snippet }[];
+    slides: readonly CarouselSlide[];
     index?: number;
   };
   const uid = $props.id();
@@ -42,7 +48,7 @@
     use:carouselMotion={position} style:--ob-current={position}>
     {#each items as slide, i (slide.id)}
       <button type="button" aria-label="Slide {i + 1}: {slide.label}" aria-controls="{uid}-slide"
-        aria-pressed={index === i} onclick={() => selected = i}></button>
+        aria-pressed={index === i} onclick={() => selected = i} {@attach touchPress}></button>
     {/each}
   </div>
 {/if}

@@ -52,12 +52,12 @@
         {@const { name, badge } = itemDetails(item)}
         <button type="button" aria-current={i === index ? 'page' : undefined}
           aria-label={name} title={name} disabled={item.disabled}
-          onclick={event => props.onCommand(item, event)}>
+          onclick={event => (props.oncommand ?? props.onCommand)?.(item, event)}>
           {@render itemContent(item, badge)}
         </button>
       {/each}
     {:else}
-      {@const navigate = props.onNavigate}
+      {@const navigate = props.onnavigate ?? props.onNavigate}
       {#each props.items as item, i (item.href)}
         {@const { name, badge } = itemDetails(item)}
         <a href={item.href} aria-current={i === index ? 'page' : undefined}

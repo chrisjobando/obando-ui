@@ -1,6 +1,7 @@
 <script lang="ts">
   import { on } from 'svelte/events';
   import { PreviewShell } from '@chrisjobando/obando-ui/preview';
+  import { Link } from '@chrisjobando/obando-ui/svelte';
   import { version } from '../../package.json';
 
   const guidePath = '/guide.html';
@@ -33,20 +34,14 @@
 <PreviewShell>
   {#snippet tools()}
     <span>Obando UI guide · v{version}</span>
-    <a href={guidePath + hash} target="_blank" rel="noreferrer">Open standalone guide</a>
+    <Link class="open-guide" href={guidePath + hash} target="_blank" rel="noreferrer" standalone>Open standalone guide</Link>
   {/snippet}
   <iframe title="Obando UI guide" src={initialSrc} data-ob-guide-preview {@attach bridge}></iframe>
 </PreviewShell>
 
 <style>
   :global(body) { margin: 0; }
-  a {
-    margin-inline-start: auto;
-    padding-block: var(--ob-space-2);
-    color: var(--ob-focus);
-    text-underline-offset: 3px;
-    font: 500 1rem/1.5 var(--ob-body);
-  }
-  a:focus-visible { outline: 2px solid var(--ob-focus); outline-offset: 2px; }
+  /* Link is a child component, so its class needs :global. */
+  :global(.open-guide) { margin-inline-start: auto; font: 550 1rem/1.5 var(--ob-body); }
   span { font: 500 1rem/1.5 var(--ob-body); }
 </style>

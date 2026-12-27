@@ -29,7 +29,7 @@ export function reorderMotion(list: HTMLOListElement, settings: ReorderSettings)
     if (!(rate > 0)) return;
     row.dataset.raised = '';
     const animation = row.animate([{ '--ob-elevation': 0 }, { '--ob-elevation': 1 }], {
-      duration: 140 * rate, easing: style.getPropertyValue('--ob-ease'), fill: 'both'
+      duration: 160 * rate, easing: style.getPropertyValue('--ob-ease'), fill: 'both'
     });
     lift = { row, rate, animation };
   }
@@ -51,7 +51,7 @@ export function reorderMotion(list: HTMLOListElement, settings: ReorderSettings)
       flight.animation = row.animate([
         { '--ob-elevation': elevation, '--ob-landing-y': `${offset}px` },
         { '--ob-elevation': 0, '--ob-landing-y': '0px' }
-      ], { duration: 180 * rate, easing: 'cubic-bezier(.34, 0, .25, 1)', fill: 'both' });
+      ], { duration: 160 * rate, easing: 'cubic-bezier(.34, 0, .25, 1)', fill: 'both' });
       flight.animation.onfinish = () => { if (lift === flight) clearLift(); };
     };
   }

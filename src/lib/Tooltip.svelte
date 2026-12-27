@@ -3,6 +3,7 @@
   import type { Attachment } from 'svelte/attachments';
   import type { ClassValue, HTMLButtonAttributes } from 'svelte/elements';
   import { getTooltipGroup } from './TooltipGroup.svelte';
+  import { touchPress } from './interactions.js';
 
   type Shortcut = {
     trigger?: never;
@@ -97,7 +98,8 @@
   {#if trigger}
     {@render trigger(describe)}
   {:else}
-    <button type="button" aria-label={content ? label : undefined} aria-pressed={pressed} aria-describedby={uid} {onclick}>
+    <button type="button" aria-label={content ? label : undefined} aria-pressed={pressed} aria-describedby={uid} {onclick}
+      {@attach touchPress}>
       {#if content}{@render content()}{:else}{label}{/if}
     </button>
   {/if}
@@ -117,7 +119,7 @@
       animation: var(--ob-still, hint-in var(--ob-menu) var(--ob-ease));
     }
     .ob-tooltip > span[role=tooltip]:not([hidden])[data-reveal=handoff] {
-      animation: var(--ob-still, hint-fade 80ms var(--ob-ease));
+      animation: var(--ob-still, hint-fade 60ms var(--ob-ease));
     }
   }
 

@@ -1,7 +1,11 @@
+<script module lang="ts">
+  export type MenuAction = { label: string; run: () => void; disabled?: boolean };
+</script>
+
 <script lang="ts">
   import Disclosure from './internal/Disclosure.svelte';
 
-  type Action = { label: string; run: () => void; disabled?: boolean };
+  type Action = MenuAction;
   let { label, actions, chevron = false }: {
     label: string;
     actions: readonly Action[];

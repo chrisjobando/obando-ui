@@ -1,8 +1,12 @@
+<script module lang="ts">
+  export type DescriptionListItem = { label: string; value: string | number };
+</script>
+
 <script lang="ts">
   let { label, items, layout = 'paired', embedded = false }: {
     label: string;
     /** Labels must be unique within this list. */
-    items: readonly { label: string; value: string | number }[];
+    items: readonly DescriptionListItem[];
     layout?: 'paired' | 'stacked';
     embedded?: boolean;
   } = $props();

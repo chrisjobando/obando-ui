@@ -1,16 +1,21 @@
-<script lang="ts">
+<script module lang="ts">
   import type { Snippet } from 'svelte';
-  import type { HTMLFieldsetAttributes } from 'svelte/elements';
-  import { choiceDrag } from './internal/choice-drag.js';
-  import { radioMotion, segmentMotion } from './momentum.js';
 
-  type Option = {
+  export type RadioOption = {
     value: string;
     label: string;
     disabled?: boolean;
     /** Noninteractive, ID-free markup without actions. Segments render it twice; label names the radio. */
     content?: Snippet;
   };
+</script>
+
+<script lang="ts">
+  import type { HTMLFieldsetAttributes } from 'svelte/elements';
+  import { choiceDrag } from './internal/choice-drag.js';
+  import { radioMotion, segmentMotion } from './momentum.js';
+
+  type Option = RadioOption;
   type Props = Omit<HTMLFieldsetAttributes, 'children' | 'name'> & {
     label: string;
     name: string;

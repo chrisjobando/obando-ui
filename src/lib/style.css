@@ -80,10 +80,10 @@
     --ob-still: initial;
     --ob-momentum: 1;
     --ob-press: 100ms;
-    --ob-select: 140ms;
+    --ob-select: 160ms;
     --ob-menu: 160ms;
     --ob-drawer: 220ms;
-    --ob-tab-time: 190ms;
+    --ob-tab-time: 160ms;
     --ob-meter-time: 220ms;
     --ob-press-time: 60ms;
   }
@@ -178,9 +178,14 @@
   .ob-split { grid-template-columns: minmax(0,1fr) 18rem; align-items: start; }
 }
 
-:is(.ob-button,.ob-control,.ob-row,.ob-menu button,.ob-slider-input,.ob-tab-panel):focus-visible {
+:is(.ob-button,.ob-control,.ob-row,.ob-menu button,.ob-slider-input,.ob-tab-panel,.ob-link):focus-visible {
   outline: 2px solid var(--ob-focus);
   outline-offset: 2px;
+}
+/* These controls paint their own press and selection feedback on touch. */
+:where(.ob-button,.ob-row,.ob-card,.ob-choice,.ob-segments,.ob-tabs,.ob-track,.ob-accordion,.ob-menu,.ob-order,
+  .ob-tooltip,.ob-gesture,.ob-links,.ob-bottom,.ob-vertical) {
+  -webkit-tap-highlight-color: transparent;
 }
 :is(.ob-button,.ob-row,.ob-surface,.ob-menu,.ob-dialog) {
   isolation: isolate;
@@ -339,7 +344,7 @@
 }
 .ob-row:enabled:is(:active,[aria-pressed=true]) { box-shadow: var(--ob-recess); }
 @media (hover:hover) and (pointer:fine) {
-  .ob-row:enabled:hover:not(:active,[aria-pressed=true]) {
+  .ob-row:enabled:hover:not(:active,[aria-pressed=true]):where(:not([data-ob-touch])) {
     border-color: var(--ob-focus);
     box-shadow: calc(-.35 * var(--ob-pull-x, 0px)) 1px var(--ob-edge);
   }
@@ -700,7 +705,7 @@ select.ob-control:enabled:is(:active,:open):not([aria-invalid=true]) {
   background-color: color-mix(in srgb, var(--ob-accent) 16%, var(--ob-surface));
 }
 @media (hover: hover) and (pointer: fine) {
-  .ob-menu button:enabled:hover { background-color: color-mix(in srgb, var(--ob-accent) 16%, var(--ob-surface)); }
+  .ob-menu button:enabled:hover:where(:not([data-ob-touch])) { background-color: color-mix(in srgb, var(--ob-accent) 16%, var(--ob-surface)); }
 }
 .ob-menu button:enabled:active { box-shadow: var(--ob-recess); transition: none; }
 @supports (appearance: base-select) {
@@ -866,7 +871,7 @@ select.ob-control > .ob-select-face {
   --ob-position: calc(var(--ob-tab-position) * 100% + var(--ob-lean));
   --ob-tab-scale: calc(1 + var(--ob-stretch));
   overflow: clip;
-  transition: var(--ob-still, --ob-lean 110ms ease-out);
+  transition: var(--ob-still, --ob-lean var(--ob-press) ease-out);
   &::before {
     translate: var(--ob-position) 0;
     transform: scale(var(--ob-tab-scale), calc(1 / sqrt(var(--ob-tab-scale))));
@@ -1069,7 +1074,7 @@ select.ob-control > .ob-select-face {
   .ob-tabs [role=tab] > span[aria-hidden=true] { display: none; }
   .ob-meter-track { border: 1px solid CanvasText; }
   .ob-meter-fill { background: Highlight; forced-color-adjust: none; }
-  .ob-control:focus-visible,.ob-button:focus-visible,.ob-row:focus-visible { outline-color: Highlight; }
+  .ob-control:focus-visible,.ob-button:focus-visible,.ob-row:focus-visible,.ob-link:focus-visible { outline-color: Highlight; }
 }
 
 :where(.ob-links,.ob-bottom,.ob-vertical,.ob-side,.ob-drawer-layer,.ob-track,.ob-order,.ob-card,.ob-accordion,.ob-tooltip),
@@ -1170,7 +1175,7 @@ select.ob-control > .ob-select-face {
   --ob-travel-scale: calc(1 + min(0, var(--ob-stretch)) + var(--ob-gain, 1) * max(0, var(--ob-stretch)));
   --ob-squeeze: calc(1 / sqrt(var(--ob-travel-scale)));
   --ob-ease: cubic-bezier(.3,.05,.22,1.18);
-  transition: var(--ob-still, --ob-lean 110ms ease-out);
+  transition: var(--ob-still, --ob-lean var(--ob-press) ease-out);
 }
 .ob-vertical:has([aria-current=page])::before {
   content: '';
@@ -1318,7 +1323,7 @@ select.ob-control > .ob-select-face {
   .ob-drawer-shade { transition: var(--ob-still, opacity var(--panel-time)); }
   .ob-drawer-panel { transition: var(--ob-still, transform var(--panel-time) cubic-bezier(.3,.05,.22,1)); }
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   :is(.ob-links,.ob-bottom) a:not([aria-current]):hover { color: var(--ob-text); }
   :is(.ob-collapse,.ob-nav-trigger,.ob-vertical > :is(a,button:enabled):not([aria-current])):hover {
     background: color-mix(in srgb, var(--ob-accent) 14%, transparent);
@@ -1378,8 +1383,8 @@ select.ob-control > .ob-select-face {
   cursor: pointer;
 }
 @media (hover: hover) and (pointer: fine) {
-  :where(.ob-track,.ob-accordion,.ob-tooltip:not([data-attached])) button:enabled:hover:not([aria-disabled=true],[aria-pressed=true],[aria-current]),
-  :where(.ob-order > li) > button:enabled:hover:not([aria-disabled=true],[aria-pressed=true],[aria-current]) {
+  :where(.ob-track,.ob-accordion,.ob-tooltip:not([data-attached])) button:enabled:hover:not([aria-disabled=true],[aria-pressed=true],[aria-current]):where(:not([data-ob-touch])),
+  :where(.ob-order > li) > button:enabled:hover:not([aria-disabled=true],[aria-pressed=true],[aria-current]):where(:not([data-ob-touch])) {
     background-color: color-mix(in srgb, var(--ob-accent) 14%, transparent);
   }
 }
@@ -1416,7 +1421,7 @@ select.ob-control > .ob-select-face {
   outline-offset: 3px;
 }
 @media (hover: hover) and (pointer: fine) {
-  .ob-carousel button:hover::after { outline: 2px solid var(--ob-focus); outline-offset: 3px; }
+  .ob-carousel button:hover:where(:not([data-ob-touch]))::after { outline: 2px solid var(--ob-focus); outline-offset: 3px; }
 }
 /* Paint the fill inside one stationary rail. Scaling a layer behind the
    buttons can move the whole row onto a differently rounded pixel grid. */
@@ -1574,9 +1579,9 @@ select.ob-control > .ob-select-face {
   transition: var(--ob-still, transform var(--ob-menu) var(--ob-ease), box-shadow var(--ob-menu));
 }
 @media (hover: hover) and (pointer: fine) {
-  .ob-card:enabled:hover > span { border-color: var(--ob-focus); }
+  .ob-card:is(:enabled,:any-link):hover:where(:not([data-ob-touch])) > span { border-color: var(--ob-focus); }
 }
-.ob-card:enabled:not([aria-pressed=true],:active) > span {
+.ob-card:is(:enabled,:any-link):not([aria-pressed=true],:active,[data-ob-touch=down]) > span {
   transform: translateY(calc(-1px * var(--ob-proximity,0)));
   box-shadow: 0 calc(1.5px * var(--ob-proximity,0)) 0 var(--ob-edge);
 }
@@ -1586,8 +1591,42 @@ select.ob-control > .ob-select-face {
   box-shadow: var(--ob-recess, inset 0 2px var(--ob-focus));
   transform: scale(.99);
 }
-.ob-card:enabled:active > span { transform: scale(.98); transition-duration: var(--ob-press); }
+.ob-card:is(:enabled,:any-link):is(:active,[data-ob-touch=down]) > span { transform: scale(.98); transition-duration: var(--ob-press); }
 .ob-card[aria-pressed=true] strong { color: var(--ob-focus); }
+/* LinkCard: the card tile as a link, with an arrow that signals navigation rather than selection. */
+.ob-link-card { display: block; text-decoration: none; }
+.ob-link-card > span { grid-template-columns: minmax(0,1fr) auto; align-items: center; column-gap: var(--ob-space-3); }
+.ob-link-card > span > span { display: grid; gap: 4px; min-width: 0; }
+.ob-link-card-arrow {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--ob-muted);
+  scale: var(--ob-inline-sign) 1;
+  transition: var(--ob-still, translate var(--ob-select) var(--ob-ease), color var(--ob-select));
+}
+@media (hover: hover) and (pointer: fine) {
+  .ob-link-card:hover:where(:not([data-ob-touch])) .ob-link-card-arrow {
+    color: var(--ob-focus);
+    translate: var(--ob-still, calc(var(--ob-inline-sign) * 3px) 0);
+  }
+}
+/* Link: always underlined, so a link never relies on color alone. */
+.ob-link {
+  color: var(--ob-focus);
+  text-decoration: underline 1px;
+  text-underline-offset: 3px;
+  border-radius: 2px;
+  transition: var(--ob-still, text-decoration-thickness var(--ob-press) var(--ob-ease));
+}
+.ob-link[data-standalone] { display: inline-flex; align-items: center; width: fit-content; min-height: 44px; font-weight: 550; }
+@media (hover: hover) and (pointer: fine) {
+  .ob-link:hover { text-decoration-thickness: 2px; }
+}
 @property --ob-elevation {
   syntax: '<number>';
   inherits: true;
@@ -1650,7 +1689,7 @@ select.ob-control > .ob-select-face {
 .ob-reveal { animation: var(--ob-still, ob-reveal var(--ob-select) ease-out); }
 @media (hover: hover) and (pointer: fine) {
   .ob-cover { transition: var(--ob-still, transform var(--ob-select) var(--ob-ease)); }
-  .ob-row:enabled:hover:not(:active,[aria-pressed=true]) .ob-cover {
+  .ob-row:enabled:hover:not(:active,[aria-pressed=true]):where(:not([data-ob-touch])) .ob-cover {
     transform: var(--ob-still, translateY(-1px));
   }
 }

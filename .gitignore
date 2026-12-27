@@ -5,3 +5,4 @@ dist/
 guide.html
 test-results/
 playwright-report/
+playground/*.local.*

@@ -1,10 +1,15 @@
+<script module lang="ts">
+  export type SelectOption = { value: string; label: string; disabled?: boolean };
+  export type SelectOptionGroup = { label: string; options: readonly SelectOption[]; disabled?: boolean };
+</script>
+
 <script lang="ts">
   import { flushSync } from 'svelte';
   import type { HTMLSelectAttributes } from 'svelte/elements';
   import { on } from 'svelte/events';
 
-  type Option = { value: string; label: string; disabled?: boolean };
-  type OptionGroup = { label: string; options: readonly Option[]; disabled?: boolean };
+  type Option = SelectOption;
+  type OptionGroup = SelectOptionGroup;
   type Props = Omit<HTMLSelectAttributes, 'value' | 'multiple' | 'children' | 'size'> & {
     label: string;
     value?: string;

@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onDestroy, tick, type Snippet } from 'svelte';
-  import { Button, Switch, Tooltip } from '@chrisjobando/obando-ui/svelte';
+  import { Button, Link, Switch, Tooltip } from '@chrisjobando/obando-ui/svelte';
   import { refinedHybrid } from '@chrisjobando/obando-ui/refined';
-  import { patterns, type GuideEntry } from './catalog';
+  import type { GuideEntry } from './catalog';
 
   type Props = {
     entry: GuideEntry;
@@ -14,11 +14,7 @@
   let { entry, momentum = $bindable(), motionReason, navigation, continuation }: Props = $props();
   const uid = $props.id();
   const example = $derived('example' in entry ? entry.example : entry);
-  const related = $derived.by(() => {
-    if ('components' in entry) return entry.components.map(label => ({ label, href: `#${label}` }));
-    const { name } = entry;
-    return patterns.filter(pattern => pattern.components.includes(name));
-  });
+  const builtWith = $derived('components' in entry ? entry.components : []);
   const motionDisabled = $derived(!!motionReason);
   const effectiveMomentum = $derived(momentum && !motionDisabled);
   let reset = $state(0);
@@ -112,12 +108,11 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1m4 0h.1m4 0h.1m4 0h.1M6 12h.1m4 0h.1m4 0h.1m4 0h.1M8 15h8"/></svg>
     <p><strong>Keyboard</strong> {example.keyboard}</p>
   </div>
-  {#if related.length}
-    {@const isPattern = 'components' in entry}
-    <div role="group" class="pattern-related ob-cluster" aria-label={isPattern ? 'Related components' : 'Related patterns'}>
-      <strong>{isPattern ? 'Built with' : 'Related patterns'}</strong>
-      {#each related as item (item.href)}
-        <a href={item.href}>{item.label}</a>
+  {#if builtWith.length}
+    <div role="group" class="pattern-related ob-cluster" aria-label="Related components">
+      <strong>Built with</strong>
+      {#each builtWith as name (name)}
+        <Link href="#{name}" standalone>{name}</Link>
       {/each}
     </div>
   {/if}

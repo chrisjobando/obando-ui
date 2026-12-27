@@ -9,10 +9,10 @@
   ];
   let current = $state(items[0].href);
 
-  function onNavigate(item: { href: string }, event: MouseEvent) {
+  function onnavigate(item: { href: string }, event: MouseEvent) {
     event.preventDefault();
     current = item.href;
   }
 </script>
 
-<BottomNav label="Reading Room footer" {items} {current} {onNavigate} />
+<BottomNav label="Reading Room footer" {items} {current} {onnavigate} />

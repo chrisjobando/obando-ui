@@ -1,8 +1,14 @@
-<script lang="ts">
+<script module lang="ts">
   import type { Snippet } from 'svelte';
 
+  export type AccordionItem = { id: string; label: string; summary?: Snippet; content: Snippet };
+</script>
+
+<script lang="ts">
+  import { touchPress } from './interactions.js';
+
   type Props = {
-    items: readonly { id: string; label: string; summary?: Snippet; content: Snippet }[];
+    items: readonly AccordionItem[];
     open?: string;
   };
   const uid = $props.id();
@@ -14,7 +20,7 @@
     {@const expanded = open === item.id}
     <button type="button" id="{uid}-trigger-{i}" aria-expanded={expanded}
       aria-label={item.summary ? item.label : undefined} aria-controls="{uid}-panel-{i}"
-      onclick={() => open = expanded ? undefined : item.id}>
+      onclick={() => open = expanded ? undefined : item.id} {@attach touchPress}>
       {#if item.summary}
         <span class="ob-summary">{@render item.summary()}</span>
       {:else}

@@ -1,7 +1,11 @@
+<script module lang="ts">
+  export type ListItem = { id: string | number; label: string; detail?: string; meta?: string };
+</script>
+
 <script lang="ts">
   import { lift } from './lift.js';
 
-  type Item = { id: string | number; label: string; detail?: string; meta?: string };
+  type Item = ListItem;
 
   let { label, items, embedded = false, liftChanges = false }: {
     label: string;
