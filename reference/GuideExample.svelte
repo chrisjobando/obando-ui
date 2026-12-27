@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, tick, type Snippet } from 'svelte';
-  import { Button, Link, Switch, Tooltip } from '@chrisjobando/obando-ui/svelte';
+  import { Button, Link, SelectableCard, Switch, Tooltip } from '@chrisjobando/obando-ui/svelte';
   import { refinedHybrid } from '@chrisjobando/obando-ui/refined';
   import type { GuideEntry } from './catalog';
 
@@ -13,8 +13,11 @@
   };
   let { entry, momentum = $bindable(), motionReason, navigation, continuation }: Props = $props();
   const uid = $props.id();
-  const example = $derived('example' in entry ? entry.example : entry);
-  const builtWith = $derived('components' in entry ? entry.components : []);
+  const pattern = $derived('choices' in entry ? entry : undefined);
+  const example = $derived('choices' in entry ? entry.example : entry);
+  const builtWith = $derived(pattern ? pattern.components : []);
+  // The chosen approach drives the pattern's live example.
+  let choice = $derived(pattern?.choices[0].value ?? '');
   const motionDisabled = $derived(!!motionReason);
   const effectiveMomentum = $derived(momentum && !motionDisabled);
   let reset = $state(0);
@@ -57,20 +60,20 @@
 <article class="guide-entry" id={entry.href.slice(1)} tabindex="-1" aria-labelledby="{uid}-heading">
   <div class="heading">
     <h2 id="{uid}-heading" class="entry-title">{entry.label}</h2>
-    {#if 'group' in entry}<span>{entry.group}</span>{/if}
+    <span>{pattern ? pattern.decision : 'group' in entry ? entry.group : ''}</span>
     {@render navigation?.()}
   </div>
-  {#if 'example' in entry}
-    <dl class="pattern-choices">
-      {#each entry.choices as [heading, explanation] (heading)}
-        <div>
-          <dt>{heading}</dt>
-          <dd>{explanation}</dd>
-        </div>
+  {#if pattern}
+    <p class="description">{pattern.summary}</p>
+    <div class="pattern-choices" role="group" aria-label={pattern.prompt}>
+      {#each pattern.choices as option (option.value)}
+        <SelectableCard selected={choice === option.value} onclick={() => choice = option.value}>
+          <strong>{option.label}</strong> {option.detail}
+        </SelectableCard>
       {/each}
-    </dl>
-    <p class="pattern-try"><strong>Try it</strong> {entry.tryIt}</p>
-  {:else}
+    </div>
+    <p class="pattern-try"><strong>Try it</strong> {pattern.tryIt}</p>
+  {:else if 'description' in entry}
     <p class="description">{entry.description}</p>
   {/if}
 
@@ -100,7 +103,9 @@
     </div>
     <div class="play ob-honeycomb" use:refinedHybrid data-ob-motion={effectiveMomentum ? 'on' : 'off'}>
       <div class="example">
-        {#key reset}<example.demo />{/key}
+        {#key reset}
+          {#if 'choices' in entry}<entry.example.demo {choice} />{:else}<entry.demo />{/if}
+        {/key}
       </div>
     </div>
   </section>

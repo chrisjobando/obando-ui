@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { List, NavDrawer, Notice, SearchField, SideNav, Switch } from '@chrisjobando/obando-ui/svelte';
+  import { List, NavDrawer, Notice, SearchField, SideNav } from '@chrisjobando/obando-ui/svelte';
 
+  let { choice }: { choice: string } = $props();
   const items = [
     { label: 'Library', href: '#library', icon: 'M4 4v16M8 4v16M12 6v14M16 5l4 15' },
     { label: 'Favorites', href: '#favorites', icon: 'M12 3l2.8 5.7 6.3.9-4.6 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2-4.6-4.4 6.3-.9Z' }
@@ -12,9 +13,9 @@
   ];
 
   let wide = $state(false);
-  let compact = $state(false);
-  let open = $state(false);
-  const sidebar = $derived(wide && !compact);
+  // Changing the layout closes the drawer but keeps the destination and search.
+  let open = $derived.by(() => { void choice; return false; });
+  const sidebar = $derived(wide && choice === 'sidebar');
   let current = $state(items[0].href);
   let query = $state('');
   const destination = $derived(items.find(item => item.href === current)!);
@@ -28,7 +29,6 @@
     const hasRoom = width >= 560;
     if (wide === hasRoom) return;
     wide = hasRoom;
-    compact = false;
     open = false;
   }
 
@@ -39,8 +39,8 @@
 </script>
 
 <div class="responsive-navigation ob-stack" bind:clientWidth={null, resize}>
-  {#if wide}
-    <Switch label="Compact view" bind:checked={compact} onchange={() => open = false} />
+  {#if choice === 'sidebar' && !wide}
+    <p class="hint">There isn’t room for a sidebar here, so the links move behind Menu.</p>
   {/if}
   <div class={['room ob-surface', { sidebar }]}>
     {#if sidebar}
@@ -48,7 +48,7 @@
     {:else}
       <header class="ob-cluster">
         <strong inert={open}>Reading Room</strong>
-        <NavDrawer label="Books" {items} {current} {onnavigate} bind:open />
+        <NavDrawer label="Books" {items} {current} {onnavigate} bind:open={() => open, value => open = value} />
       </header>
     {/if}
     <section class="ob-stack" aria-label={destination.label} inert={open}>
@@ -71,4 +71,5 @@
   header { justify-content: space-between; padding: var(--ob-space-2) var(--ob-space-4); border-bottom: 1px solid var(--ob-surface-line); }
   section { flex: 1; align-content: start; padding: var(--ob-space-4); }
   h3 { margin: 0; font: 650 1.25rem/1.25 var(--ob-heading); }
+  .hint { margin: 0; color: var(--ob-muted); font-size: .875rem; text-wrap: pretty; }
 </style>

@@ -1,22 +1,19 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { Button, RadioGroup, TextField } from '@chrisjobando/obando-ui/svelte';
+  import { Button, TextField } from '@chrisjobando/obando-ui/svelte';
 
+  let { choice }: { choice: string } = $props();
   const uid = $props.id();
-  const options = [
-    { value: 'typing', label: 'As you type' },
-    { value: 'submit', label: 'On submit' }
-  ];
-  let mode = $state('typing');
   let name = $state('');
   let edited = $state(false);
-  let failed = $state(false);
+  // Changing when errors appear clears a previous failed submit.
+  let failed = $derived.by(() => { void choice; return false; });
   let saved = $state('');
 
   const trimmed = $derived(name.trim());
   const problem = $derived(!trimmed ? 'Enter a list name.' :
     trimmed.length < 3 ? 'Use at least 3 characters.' : '');
-  const error = $derived(failed || (mode === 'typing' && edited) ? problem : '');
+  const error = $derived(failed || (choice === 'typing' && edited) ? problem : '');
 
   function edit(next: string) {
     name = next;
@@ -38,8 +35,6 @@
 </script>
 
 <form class="ob-stack" novalidate onsubmit={save}>
-  <RadioGroup label="Show errors" name="{uid}-timing" {options} bind:value={mode}
-    onchange={() => failed = false} />
   <TextField label="List name" id="{uid}-name" name="listName" required minlength={3}
     hint="Required. Use 3 or more characters." bind:value={() => name, edit} {error} />
   <div class="ob-cluster">

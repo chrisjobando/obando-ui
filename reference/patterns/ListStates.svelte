@@ -1,19 +1,23 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
-  import { Button, List, Notice, SearchField, Switch } from '@chrisjobando/obando-ui/svelte';
+  import { Button, List, Notice, SearchField } from '@chrisjobando/obando-ui/svelte';
 
+  let { choice }: { choice: string } = $props();
   const id = $props.id();
   const books = [
     { id: 'garden', label: 'The Secret Garden', detail: 'Frances Hodgson Burnett' },
     { id: 'island', label: 'Treasure Island', detail: 'Robert Louis Stevenson' },
     { id: 'women', label: 'Little Women', detail: 'Louisa May Alcott' }
   ];
-  let query = $state('');
-  let submitted = $state('');
-  let failNext = $state(false);
-  let phase = $state<'ready' | 'loading' | 'error'>('ready');
+  // Each state starts from a search that produces it.
+  const searches: Record<string, string> = { loading: 'Garden', empty: 'Dune', error: 'Garden' };
+  let query = $derived(searches[choice] ?? '');
+  let submitted = $derived(searches[choice] ?? '');
+  let phase = $derived<'ready' | 'loading' | 'error'>(choice === 'loading' ? 'loading' : choice === 'error' ? 'error' : 'ready');
   let timer: ReturnType<typeof setTimeout> | undefined;
-  onDestroy(() => clearTimeout(timer));
+  $effect(() => {
+    void choice;
+    return () => clearTimeout(timer);
+  });
 
   const results = $derived(books.filter(book => book.label.toLowerCase().includes(submitted.toLowerCase())));
   const kind = $derived(phase !== 'ready' ? phase : results.length ? 'info' : 'empty');
@@ -35,11 +39,9 @@
   function search(value: string) {
     if (phase === 'loading') return;
     submitted = value.trim();
-    const fail = failNext;
-    failNext = false;
     phase = 'loading';
     document.getElementById(id)?.focus();
-    timer = setTimeout(() => phase = fail ? 'error' : 'ready', 800);
+    timer = setTimeout(() => phase = 'ready', 800);
   }
 </script>
 
@@ -48,7 +50,6 @@
     bind:value={() => query, edit} />
   <div class="ob-cluster">
     <Button type="submit" busy={phase === 'loading'}>Search</Button>
-    <Switch label="Fail next search" bind:checked={failNext} disabled={phase === 'loading'} />
   </div>
   <Notice {kind}>{messages[kind]}</Notice>
   {#if kind === 'error'}
