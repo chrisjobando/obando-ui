@@ -10,23 +10,37 @@
   import { trackGuide } from './guide-scroll';
   import Foundations from './Foundations.svelte';
   import GuideExample from './GuideExample.svelte';
+  import GuideOverview from './GuideOverview.svelte';
   import { version } from '../package.json';
 
   const uid = $props.id();
+  const componentOverview = { label: 'Overview', href: '#Components' };
+  const patternOverview = { label: 'Overview', href: '#Patterns' };
   const componentSection = {
-    label: 'Components', href: '#Button', indexLabel: 'Component index', prompt: 'Explore', links: null
+    label: 'Components', href: componentOverview.href, indexLabel: 'Component index', prompt: 'Explore', links: null
   };
   const foundationSection = {
     label: 'Foundations', href: '#Foundations', indexLabel: 'Foundation topics', prompt: 'Topic', links: foundationSections
   };
   const patternSection = {
-    label: 'Patterns', href: '#Patterns', indexLabel: 'Interaction patterns', prompt: 'Pattern', links: patterns
+    label: 'Patterns', href: patternOverview.href, indexLabel: 'Interaction patterns', prompt: 'Pattern',
+    links: [patternOverview, ...patterns]
   };
   const sections = [componentSection, foundationSection, patternSection];
-  const componentOptions = groups.map(label => ({
-    label, options: catalog.filter(item => item.group === label).map(({ name }) => ({ value: name, label: name }))
+  const componentOptions = [
+    { value: componentOverview.href.slice(1), label: componentOverview.label },
+    ...groups.map(label => ({
+      label, options: catalog.filter(item => item.group === label).map(({ name }) => ({ value: name, label: name }))
+    }))
+  ];
+  const componentCards = groups.map(heading => ({
+    heading,
+    cards: catalog.filter(item => item.group === heading).map(({ href, name, summary }) => ({ href, title: name, text: summary }))
   }));
-  const destinations = new Set([...catalog, ...patterns, ...foundationSections].map(item => item.href));
+  const patternCards = [{ cards: patterns.map(({ href, label, decision }) => ({ href, title: label, text: decision })) }];
+  const destinations = new Set([
+    componentOverview.href, patternOverview.href, ...[...catalog, ...patterns, ...foundationSections].map(item => item.href)
+  ]);
   const system = matchMedia('(prefers-color-scheme: dark)');
   const forcedColors = new MediaQuery('(forced-colors: active)');
   const initialTheme = document.documentElement.dataset.theme;
@@ -45,7 +59,8 @@
   let hash = $state(destination(location.hash));
   const pattern = $derived(patterns.find(item => item.href === hash));
   const foundation = $derived(foundationSections.find(item => item.href === hash));
-  const section = $derived(pattern ? patternSection : foundation ? foundationSection : componentSection);
+  const overview = $derived(hash === componentOverview.href || hash === patternOverview.href);
+  const section = $derived(pattern || hash === patternOverview.href ? patternSection : foundation ? foundationSection : componentSection);
   const name = $derived(hash.slice(1));
   const options = $derived(section.links?.map(({ href, label }) => ({ value: href.slice(1), label })) ?? componentOptions);
   type Slide = { id: string; label: string; entry: GuideEntry };
@@ -128,6 +143,13 @@
   }
   onMount(() => {
     const main = document.getElementById(`${uid}-main`)!;
+    const root = document.documentElement;
+    // Destination headings only show focus after keyboard input, not on load, a click or Back.
+    const input = (event: Event) => {
+      root.dataset.guideInput = event.type === 'keydown' ? 'keyboard' : 'pointer';
+    };
+    window.addEventListener('keydown', input, true);
+    window.addEventListener('pointerdown', input, true);
     scroller = trackGuide(main, followScroll, () => momentum && !motionReason && !main.closest('[data-ob-motion="off"]'));
     const initial = hash;
     scroller.go(foundation?.href, false, false);
@@ -145,6 +167,8 @@
     system.addEventListener('change', follow);
     return () => {
       system.removeEventListener('change', follow);
+      window.removeEventListener('keydown', input, true);
+      window.removeEventListener('pointerdown', input, true);
       scroller.destroy();
     };
   });
@@ -167,7 +191,7 @@
 <div class="book">
   <aside class="index" aria-label={section.indexLabel} use:refinedHybrid>
     <div class="index-search">
-      <div class="index-title">{section.label} <span>{section.links?.length ?? catalog.length}</span></div>
+      <div class="index-title">{section.label} <span>{section === patternSection ? patterns.length : section.links?.length ?? catalog.length}</span></div>
       {#if section === componentSection}
         <SearchField id="{uid}-search" label="Find a component" bind:value={() => query, updateSearch}
           count={term ? matches.length : undefined} resultLabel={matches.length === 1 ? 'component' : 'components'} />
@@ -179,6 +203,11 @@
           <SideNav label={section.indexLabel} collapsible={false} items={section.links} current={hash} onnavigate={followLink} />
         </div>
       {:else}
+        {#if !term}
+          <div class="index-group">
+            <SideNav label="Components overview" collapsible={false} items={[componentOverview]} current={hash} onnavigate={followLink} />
+          </div>
+        {/if}
         {#each groups as group, index (group)}
           {@const items = matches.filter(item => item.group === group)}
           {#if items.length}
@@ -198,9 +227,15 @@
     <Select id="explore" label={section.prompt} {options} value={name} {@attach selectionMotion}
       onchange={event => navigate(`#${event.currentTarget.value}`, true)} />
   </nav>
-  <main id="{uid}-main" class={{ paged: !foundation }}>
+  <main id="{uid}-main" class={{ paged: !foundation && !overview }}>
     {#if foundation}
       <Foundations />
+    {:else if hash === componentOverview.href}
+      <GuideOverview id="Components" title="Components" groups={componentCards}
+        description="Every component page has a live example, keyboard guidance and Svelte source you can copy. Pick one to start, then scroll or use Next to keep reading." />
+    {:else if overview}
+      <GuideOverview id="Patterns" title="Patterns" groups={patternCards}
+        description="Each pattern starts with a common situation and compares ways to handle it. Choose an approach on the page and the live example switches to match." />
     {:else}
       <h1 class="guide-title">{section.label}</h1>
       {#key section}

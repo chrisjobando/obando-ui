@@ -77,32 +77,42 @@ const groupFor = {
   Overlays: groups[3]
 } as const;
 
+const summaries: Partial<Record<string, string>> = {
+  Button: 'Trigger an action. Reserve the filled style for the primary one.',
+  GestureCarousel: 'Page through full-size slides with a drag, swipe or arrow keys.',
+  ReorderableList: 'Change the order of rows by dragging a grip or with the keyboard.',
+  Preview: 'Resize an example between desktop, tablet and mobile widths.',
+  Link: 'Go to another page from running text or from a line of its own.',
+  Carousel: 'Browse a row of items one at a time.',
+  FilterBar: 'Show filters as chips that fit one row or wrap.',
+  Switch: 'Turn a setting on or off right away.'
+};
+
 export const catalog = entries.map(([name, category, description, keyboard]) => {
   if (!(name in library)) throw new Error(`Missing component: ${name}`);
   return {
     name, label: name, href: `#${name}`, group: groupFor[category], category, description,
+    summary: summaries[name] ?? description.split(/(?<=\.)\s/)[0],
     ...example('examples', name, keyboard)
   };
 }).sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group) || a.name.localeCompare(b.name, 'en'));
 
 type ComponentEntry = (typeof catalog)[number];
 type ComponentName = ComponentEntry['name'];
+type Choice = { value: string; label: string; detail: string };
 type Pattern = {
   href: string;
   label: string;
-  choices: [string, string][];
+  decision: string;
+  summary: string;
+  prompt: string;
+  choices: Choice[];
   tryIt: string;
-  example: Pick<ComponentEntry, 'demo' | 'keyboard' | 'source'> & { name: string };
+  example: { name: string; demo: Component<{ choice: string }>; keyboard: string; source: string };
   components: ComponentName[];
 };
 
 export type GuideEntry = ComponentEntry | Pattern;
-
-function exampleFor(name: ComponentName) {
-  const example = catalog.find(item => item.name === name);
-  if (!example) throw new Error(`Missing pattern example: ${name}`);
-  return example;
-}
 
 function patternExample(name: string, keyboard: string) {
   return { name, ...example('patterns', name, keyboard) };
@@ -110,82 +120,103 @@ function patternExample(name: string, keyboard: string) {
 
 export const patterns: Pattern[] = [
   {
-    href: '#Patterns',
-    label: 'Undo or confirm',
+    href: '#Patterns/undo',
+    label: 'Removing an item',
+    decision: 'Undo or confirm',
+    summary: 'Someone removes a book they might want back. Act right away and offer undo, or ask before anything changes.',
+    prompt: 'Approach',
     choices: [
-      ['Offer undo', 'If you can restore the item, act now and show the undo deadline.'],
-      ['Confirm first', 'For a hard-to-reverse change, name the item and explain what will happen.']
+      { value: 'undo', label: 'Offer undo', detail: 'If you can restore the item, act now and show the undo deadline.' },
+      { value: 'confirm', label: 'Confirm first', detail: 'For a hard-to-reverse change, name the item and explain what will happen.' }
     ],
-    tryIt: 'Remove a book, choose Undo, then try again with Confirm first on.',
-    example: exampleFor('UndoAction'),
-    components: ['UndoAction', 'List', 'Notice', 'Switch', 'Dialog']
+    tryIt: 'Remove a book and choose Undo. Then choose Confirm first and remove it again.',
+    example: patternExample('UndoOrConfirm', 'Use Enter or Space to remove and undo. Escape dismisses a confirmation without removing the item.'),
+    components: ['UndoAction', 'List', 'Notice', 'Dialog']
   },
   {
     href: '#Patterns/recovery',
-    label: 'Retry or check status',
+    label: 'Recovering from a failure',
+    decision: 'Retry or check status',
+    summary: 'A request to place a hold doesn’t succeed. What you offer depends on whether you know nothing changed.',
+    prompt: 'Approach',
     choices: [
-      ['Retry', 'If the service confirms nothing changed, keep the input and offer another attempt.'],
-      ['Check status', 'A lost reply can hide a success. Look up the original request before sending another.']
+      { value: 'retry', label: 'Retry', detail: 'If the service confirms nothing changed, keep the input and offer another attempt.' },
+      { value: 'check', label: 'Check status', detail: 'A lost reply can hide a success. Look up the original request before sending another.' }
     ],
-    tryIt: 'Place a hold in each scenario. Retry adds an attempt. Check status should leave the count at one.',
-    example: exampleFor('RecoveryAction'),
-    components: ['RecoveryAction', 'Button', 'FeedbackCaption', 'Notice']
+    tryIt: 'Place a hold with each approach. Retry adds an attempt. Check status should leave the count at one.',
+    example: patternExample('RetryOrCheck', 'Enter activates the available action. While waiting, use Cancel if the app can stop the request.'),
+    components: ['RecoveryAction', 'FeedbackCaption', 'Notice']
   },
   {
     href: '#Patterns/editing',
-    label: 'Edit in place or open a dialog',
+    label: 'Editing a setting',
+    decision: 'Edit in place or open a dialog',
+    summary: 'Someone changes the reminder for a book. Decide whether the rest of the page stays in view while they edit.',
+    prompt: 'Approach',
     choices: [
-      ['Edit in place', 'Keep a quick edit next to the item when the surrounding page helps.'],
-      ['Open a dialog', 'For a focused task, pause the rest of the page. Return focus when the dialog closes.']
+      { value: 'in-place', label: 'Edit in place', detail: 'Keep a quick edit next to the item when the surrounding page helps.' },
+      { value: 'dialog', label: 'Open a dialog', detail: 'For a focused task, pause the rest of the page. Return focus when the dialog closes.' }
     ],
-    tryIt: 'Change the reminder and cancel. Switch to Dialog, check the original time, then save a new one.',
-    example: exampleFor('InPlace'),
+    tryIt: 'Change the reminder and cancel. Then save a new time with each approach and notice where focus returns.',
+    example: patternExample('EditInPlaceOrDialog', 'Open the editor with Enter. Tab through its controls. Cancel or Escape returns to the original view.'),
     components: ['InPlace', 'Dialog', 'Accordion', 'RadioGroup', 'Switch', 'Button']
   },
   {
     href: '#Patterns/menus',
-    label: 'Action menu or dropdown',
+    label: 'Sorting and filtering',
+    decision: 'Action menu or dropdown',
+    summary: 'A reading list can be sorted and filtered. A single command can run at once; several changes need somewhere to wait.',
+    prompt: 'Approach',
     choices: [
-      ['Action menu', 'Run a single command as soon as the user chooses it, then close the menu.'],
-      ['Dropdown', 'Keep the panel open while the user combines filters. Apply them together or discard the draft.']
+      { value: 'menu', label: 'Action menu', detail: 'Run a single command as soon as the user chooses it, then close the menu.' },
+      { value: 'dropdown', label: 'Dropdown', detail: 'Keep the panel open while the user combines filters. Apply them together or discard the draft.' }
     ],
-    tryIt: 'Sort alphabetically. In Filters, check Available and Favorites. Compare Escape with Apply.',
+    tryIt: 'With Action menu, sort alphabetically. With Dropdown, check Available and Favorites, then compare Escape with Apply.',
     example: patternExample('MenuOrDropdown', 'Use arrows and Enter to sort. Tab through filters, Space to check a box and Escape to discard changes.'),
     components: ['ActionMenu', 'Dropdown', 'Checkbox', 'Button', 'List']
   },
   {
     href: '#Patterns/navigation',
-    label: 'Sidebar or drawer',
+    label: 'Moving between sections',
+    decision: 'Sidebar or drawer',
+    summary: 'A reading app has a few destinations. Keep them beside the content when there’s room, or tuck them behind a menu.',
+    prompt: 'Approach',
     choices: [
-      ['Sidebar', 'Keep frequent destinations visible when there is room beside the content.'],
-      ['Drawer', 'On narrow screens, tuck the same links behind Menu. Keep the current destination and search.']
+      { value: 'sidebar', label: 'Sidebar', detail: 'Keep frequent destinations visible when there is room beside the content.' },
+      { value: 'drawer', label: 'Drawer', detail: 'On narrow screens, tuck the same links behind Menu. Keep the current destination and search.' }
     ],
-    tryIt: 'Choose Favorites and search for Garden. Resize the preview or use Compact view on a wide screen.',
+    tryIt: 'Choose Favorites and search for Garden. Switch to Drawer and open Menu: the destination and search stay.',
     example: patternExample('ResponsiveNavigation', 'Tab to a destination and press Enter. In the drawer, Escape closes navigation and returns focus to Menu.'),
-    components: ['SideNav', 'NavDrawer', 'SearchField', 'Switch', 'List', 'Notice']
+    components: ['SideNav', 'NavDrawer', 'SearchField', 'List', 'Notice']
   },
   {
     href: '#Patterns/validation',
-    label: 'Validate as you type or on submit',
+    label: 'Checking form input',
+    decision: 'Validate as you type or on submit',
+    summary: 'Someone names a new reading list. Decide when to point out a problem with what they typed.',
+    prompt: 'Approach',
     choices: [
-      ['As you type', 'Give immediate feedback for a simple rule the user can check while editing. Leave untouched fields alone.'],
-      ['On submit', 'Let people finish before showing errors. Focus the first invalid field and keep their input.']
+      { value: 'typing', label: 'As you type', detail: 'Give immediate feedback for a simple rule the user can check while editing. Leave untouched fields alone.' },
+      { value: 'submit', label: 'On submit', detail: 'Let people finish before showing errors. Focus the first invalid field and keep their input.' }
     ],
     tryIt: 'Enter two characters. Switch to On submit, save the list, then correct the name.',
-    example: patternExample('ValidationTiming', 'Use arrows to change when errors appear. Enter submits the form and focuses an invalid field.'),
-    components: ['TextField', 'RadioGroup', 'Button']
+    example: patternExample('ValidationTiming', 'Enter submits the form and focuses an invalid field.'),
+    components: ['TextField', 'Button']
   },
   {
     href: '#Patterns/states',
-    label: 'Loading, empty or error',
+    label: 'Waiting for results',
+    decision: 'Loading, empty or error',
+    summary: 'Every search can be in progress, find nothing or fail. Each state needs its own message and a way forward.',
+    prompt: 'State',
     choices: [
-      ['Loading', 'Say what is in progress and prevent a duplicate request.'],
-      ['Empty', 'Explain that the search succeeded but found nothing. Offer a way to clear it.'],
-      ['Error', 'Keep the search term and offer a retry when the request fails.']
+      { value: 'loading', label: 'Loading', detail: 'Say what is in progress and prevent a duplicate request.' },
+      { value: 'empty', label: 'Empty', detail: 'Explain that the search succeeded but found nothing. Offer a way to clear it.' },
+      { value: 'error', label: 'Error', detail: 'Keep the search term and offer a retry when the request fails.' }
     ],
-    tryIt: 'Search for Dune, then clear the search. Turn on Fail next search, look for Garden and retry.',
+    tryIt: 'Choose each state. From Empty, clear the search. From Error, retry.',
     example: patternExample('ListStates', 'Press Enter to search. Tab to Clear search or Retry and press Enter to recover.'),
-    components: ['Notice', 'SearchField', 'List', 'Switch', 'Button']
+    components: ['Notice', 'SearchField', 'List', 'Button']
   }
 ];
 

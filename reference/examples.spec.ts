@@ -64,10 +64,19 @@ for (const [size, viewport] of Object.entries(sizes)) {
       await scan(page, 'Foundations');
     });
 
+    test('Components overview accessibility', async ({ page }) => {
+      await page.goto(`${guide}#Components`);
+      await expect(page.locator('h1')).toHaveText('Components');
+      await page.evaluate(() => document.fonts.ready);
+      await scan(page, 'Components-overview');
+    });
+
     test('Patterns accessibility', async ({ page }) => {
       await page.goto(`${guide}#Patterns`);
       await expect(page.locator('h1')).toHaveText('Patterns');
-      const links = page.locator('.index a');
+      await page.evaluate(() => document.fonts.ready);
+      await scan(page, 'Patterns-overview');
+      const links = page.locator('.index a:not([href="#Patterns"])');
       await expect(links.first()).toBeAttached();
       const routes = await links.evaluateAll(links => links.map(link => link.getAttribute('href')!));
       for (const route of routes) {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ActionMenu, Button, Checkbox, Dropdown, List } from '@chrisjobando/obando-ui/svelte';
 
+  let { choice }: { choice: string } = $props();
   // Newest first. Filtering keeps this order unless the reader changes it.
   const books = [
     { id: 'garden', label: 'The Secret Garden', available: false, favorite: true },
@@ -40,16 +41,19 @@
 
 <div class="ob-stack">
   <div class="ob-cluster">
-    <ActionMenu label="Sort by" {actions} chevron />
-    <Dropdown label="Filters" bind:open={() => open, setOpen}>
-      {#snippet children(close)}
-        <div class="ob-stack">
-          <Checkbox label="Available" bind:checked={pending.available} />
-          <Checkbox label="Favorites" bind:checked={pending.favorites} />
-          <Button onclick={() => apply(close)}>Apply</Button>
-        </div>
-      {/snippet}
-    </Dropdown>
+    {#if choice === 'dropdown'}
+      <Dropdown label="Filters" bind:open={() => open, setOpen}>
+        {#snippet children(close)}
+          <div class="ob-stack">
+            <Checkbox label="Available" bind:checked={pending.available} />
+            <Checkbox label="Favorites" bind:checked={pending.favorites} />
+            <Button onclick={() => apply(close)}>Apply</Button>
+          </div>
+        {/snippet}
+      </Dropdown>
+    {:else}
+      <ActionMenu label="Sort by" {actions} chevron />
+    {/if}
   </div>
   <span role="status">{filters} ({visible.length}) · {sort}</span>
   <List label="Reading list" items={visible} />
