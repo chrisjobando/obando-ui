@@ -18,7 +18,7 @@
   let current = $state('#library');
   let collapsed = $state(false);
 
-  function onNavigate(item: { href: string }, event: MouseEvent) {
+  function onnavigate(item: { href: string }, event: MouseEvent) {
     event.preventDefault();
     current = item.href;
   }
@@ -35,8 +35,8 @@
   </Button>
   {#if useCommands}
     <SideNav mode="commands" label="Reading Room sidebar" items={commands} current={currentCommand}
-      onCommand={(item) => { currentCommand = item.id; }} collapsible={!fixed} bind:collapsed />
+      oncommand={(item) => { currentCommand = item.id; }} collapsible={!fixed} bind:collapsed />
   {:else}
-    <SideNav label="Reading Room sidebar" {items} {current} {onNavigate} collapsible={!fixed} bind:collapsed />
+    <SideNav label="Reading Room sidebar" {items} {current} {onnavigate} collapsible={!fixed} bind:collapsed />
   {/if}
 </div>

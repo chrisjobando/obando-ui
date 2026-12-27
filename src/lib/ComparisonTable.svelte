@@ -1,13 +1,9 @@
 <script lang="ts" generics="Item extends { id: string | number }">
-  import { tick, type Snippet } from 'svelte';
+  import { tick } from 'svelte';
   import IconButton from './IconButton.svelte';
+  import type { ComparisonField } from './table.js';
 
-  type Field = {
-    label: string;
-    value: (item: Item) => string | number;
-    /** Render a custom cell while comparing the underlying value. */
-    cell?: Snippet<[Item]>;
-  };
+  type Field = ComparisonField<Item>;
   let {
     label, items, itemLabel, fields, orientation = 'columns', differencesOnly = false,
     itemHeading = 'Item', fieldHeading = 'Detail', onremove

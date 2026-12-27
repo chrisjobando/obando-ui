@@ -1,10 +1,15 @@
+<script module lang="ts">
+  export type DrillDownLevel = { id: string; label: string };
+</script>
+
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
+  import { touchPress } from './interactions.js';
   import { motionEnabled } from './internal/motion.js';
 
   type Props = {
     label: string;
-    path: readonly { id: string; label: string }[];
+    path: readonly DrillDownLevel[];
     onnavigate: (index: number) => void;
     summary?: Snippet;
     children: Snippet;
@@ -46,7 +51,7 @@
   <div class="header">
     <nav aria-label={label}>
       {#each path.slice(0, -1) as item, index (`${index}:${item.id}`)}
-        <button type="button" onclick={() => onnavigate(index)}>{item.label}</button>
+        <button type="button" onclick={() => onnavigate(index)} {@attach touchPress}>{item.label}</button>
         <span aria-hidden="true">›</span>
       {/each}
       {#if current}
@@ -84,7 +89,7 @@
   :is(button, h3):focus-visible { outline: 2px solid var(--ob-focus); outline-offset: 4px; }
   nav:dir(rtl) span { transform: scaleX(-1); }
   @media (hover: hover) and (pointer: fine) {
-    button:hover { color: var(--ob-focus); }
+    button:hover:not([data-ob-touch]) { color: var(--ob-focus); }
   }
   @media (max-width: 700px) {
     .header { flex-direction: column; align-items: start; gap: 4px; }

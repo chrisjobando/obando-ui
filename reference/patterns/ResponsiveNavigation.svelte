@@ -32,7 +32,7 @@
     open = false;
   }
 
-  function onNavigate(item: { href: string }, event: MouseEvent) {
+  function onnavigate(item: { href: string }, event: MouseEvent) {
     event.preventDefault();
     current = item.href;
   }
@@ -44,11 +44,11 @@
   {/if}
   <div class={['room ob-surface', { sidebar }]}>
     {#if sidebar}
-      <SideNav label="Books" {items} {current} {onNavigate} collapsible={false} />
+      <SideNav label="Books" {items} {current} {onnavigate} collapsible={false} />
     {:else}
       <header class="ob-cluster">
         <strong inert={open}>Reading Room</strong>
-        <NavDrawer label="Books" {items} {current} {onNavigate} bind:open />
+        <NavDrawer label="Books" {items} {current} {onnavigate} bind:open />
       </header>
     {/if}
     <section class="ob-stack" aria-label={destination.label} inert={open}>

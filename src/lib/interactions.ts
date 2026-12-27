@@ -2,7 +2,7 @@ import { motionEnabled, watchMotion } from './internal/motion.js';
 
 // Touch :active may arrive only after release. Paint contact without taking
 // capture, preventing a scroll or replacing the browser's click.
-export function touchPress(button: HTMLButtonElement) {
+export function touchPress(button: HTMLElement) {
   let contact: AbortController | undefined;
 
   function reset() {

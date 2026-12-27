@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import { touchPress } from './interactions.js';
   import { tabMotion } from './momentum.js';
 
   type Props = {
@@ -51,13 +52,13 @@
     use:tabMotion={index} style:--ob-current={index} {@attach preserveFocus}>
     {#if windowed}
       <button type="button" aria-label="Previous page" aria-describedby="{uid}-position"
-        aria-disabled={current === 1} onclick={() => { if (current > 1) page = current - 1; }}>
+        aria-disabled={current === 1} onclick={() => { if (current > 1) page = current - 1; }} {@attach touchPress}>
         <span>‹</span>
       </button>
     {/if}
     {#each pages as number (number)}
       <button type="button" aria-label="Page {number}" aria-current={current === number ? 'page' : undefined}
-        onclick={() => page = number}>
+        onclick={() => page = number} {@attach touchPress}>
         <span>
           {#each String(number).match(/.{1,3}/g) as digits, i (i)}
             {#if i}<wbr />{/if}{digits}
@@ -67,7 +68,7 @@
     {/each}
     {#if windowed}
       <button type="button" aria-label="Next page" aria-describedby="{uid}-position"
-        aria-disabled={current === total} onclick={() => { if (current < total) page = current + 1; }}>
+        aria-disabled={current === total} onclick={() => { if (current < total) page = current + 1; }} {@attach touchPress}>
         <span>›</span>
       </button>
     {/if}

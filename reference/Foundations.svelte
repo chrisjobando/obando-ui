@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Accordion, Button, Checkbox, Meter, RadioGroup, Select, Slider, Switch, Textarea, TextField } from '@chrisjobando/obando-ui/svelte';
+  import { Accordion, Button, Checkbox, Link, Meter, RadioGroup, Select, Slider, Switch, Textarea, TextField } from '@chrisjobando/obando-ui/svelte';
   import { refinedHybrid, selectionMotion } from '@chrisjobando/obando-ui/refined';
   import licenses from '../FONT-LICENSES.txt?raw';
 
@@ -121,8 +121,8 @@
   <section class="ob-surface ob-stack">
     <h2 id="foundation-feedback" tabindex="-1">Feedback</h2>
     <p>Use a status for progress or results. Reserve alerts for errors that need attention.</p>
-    <a href="#FeedbackCaption">Try a button with a progress caption →</a>
-    <a href="#Notice">Try all five notice states →</a>
+    <Link href="#FeedbackCaption" standalone>Try a button with a progress caption →</Link>
+    <Link href="#Notice" standalone>Try all five notice states →</Link>
   </section>
   <section class="ob-surface ob-stack">
     <h2 id="foundation-disabled" tabindex="-1">Unavailable options</h2>
@@ -138,13 +138,13 @@
     <p>Momentum is on by default. Add <code>data-ob-motion="off"</code> to <code>&lt;html&gt;</code> for the whole app or to a container for just that region. Reduced motion and forced colors always take priority.</p>
     <dl class="tokens">
       <dt><code>--ob-press</code></dt><dd>100ms</dd>
-      <dt><code>--ob-select</code></dt><dd>140ms</dd>
+      <dt><code>--ob-select</code></dt><dd>160ms</dd>
       <dt><code>--ob-menu</code></dt><dd>160ms</dd>
       <dt><code>--ob-drawer</code></dt><dd>220ms</dd>
-      <dt><code>--ob-tab-time</code></dt><dd>190ms</dd>
+      <dt><code>--ob-tab-time</code></dt><dd>160ms</dd>
       <dt><code>--ob-meter-time</code></dt><dd>220ms</dd>
     </dl>
-    <p>For <a href="#Select">Select</a>, optionally import <code>selectionMotion</code> from <code>@chrisjobando/obando-ui/refined</code>.
+    <p>For <Link href="#Select">Select</Link>, optionally import <code>selectionMotion</code> from <code>@chrisjobando/obando-ui/refined</code>.
       Add <code>{'{@attach selectionMotion}'}</code> to animate supported native dropdowns. Other pickers stay native.
       Svelte runs the returned cleanup function on removal.</p>
   </section>

@@ -25,7 +25,7 @@
     `${book.label} ${book.detail}`.toLowerCase().includes(query.toLowerCase())
   ));
 
-  function onNavigate(item: { href: string }, event: MouseEvent) {
+  function onnavigate(item: { href: string }, event: MouseEvent) {
     event.preventDefault();
     current = item.href;
   }
@@ -37,7 +37,7 @@
       <strong>Reading Room</strong>
       <span>Your books, at your pace.</span>
     </div>
-    <NavDrawer label="Reading Room" {items} {current} {onNavigate} bind:open />
+    <NavDrawer label="Reading Room" {items} {current} {onnavigate} bind:open />
   </header>
   <section class="room-content ob-stack" inert={open} aria-label={destination.label}>
     <h3 aria-live="polite">{destination.label}</h3>

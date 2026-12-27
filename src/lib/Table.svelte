@@ -1,14 +1,9 @@
 <script lang="ts" generics="Item extends { id: string | number }, Key extends keyof Item & string">
-  import type { Snippet } from 'svelte';
   import Button from './Button.svelte';
+  import type { TableColumn, TableSort } from './table.js';
 
-  type Column = {
-    key: Key;
-    label: string;
-    numeric?: boolean;
-    cell?: Snippet<[Item]>;
-  };
-  type Sort = { key: Key; direction: 'ascending' | 'descending' };
+  type Column = TableColumn<Item, Key>;
+  type Sort = TableSort<Key>;
   let { label, items, columns, sort, onsort }: {
     label: string;
     items: readonly Item[];

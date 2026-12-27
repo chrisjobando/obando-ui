@@ -11,6 +11,8 @@ export type NavigationProps = {
   label: string;
   items: readonly NavigationItem[];
   current: string;
+  onnavigate?: (item: NavigationItem, event: MouseEvent) => void;
+  /** @deprecated Use `onnavigate`. */
   onNavigate?: (item: NavigationItem, event: MouseEvent) => void;
 };
 
@@ -23,7 +25,9 @@ export type NavigationCommand = {
   count?: number;
 };
 
-type SideNavLink = NavigationItem & { count?: number };
+export type SideNavLink = NavigationItem & { count?: number };
+
+type CommandHandler = (item: NavigationCommand, event: MouseEvent) => void;
 
 export type SideNavProps = (
   | {
@@ -31,15 +35,19 @@ export type SideNavProps = (
       label: string;
       items: readonly SideNavLink[];
       current: string;
+      onnavigate?: (item: SideNavLink, event: MouseEvent) => void;
+      /** @deprecated Use `onnavigate`. */
       onNavigate?: (item: SideNavLink, event: MouseEvent) => void;
     }
-  | {
+  | ({
       mode: 'commands';
       label: string;
       items: readonly NavigationCommand[];
       current: string;
-      onCommand: (item: NavigationCommand, event: MouseEvent) => void;
-    }
+    } & (
+      | { oncommand: CommandHandler; /** @deprecated Use `oncommand`. */ onCommand?: CommandHandler }
+      | { oncommand?: CommandHandler; /** @deprecated Use `oncommand`. */ onCommand: CommandHandler }
+    ))
 ) & { collapsed?: boolean; collapsible?: boolean };
 
 export function isNavigationClick(event: MouseEvent) {

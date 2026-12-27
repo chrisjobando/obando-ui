@@ -1,15 +1,19 @@
-<script lang="ts">
-  import IconButton from './IconButton.svelte';
-  import TextField from './TextField.svelte';
-  import { trackActionMenu } from './action-menu.js';
-
-  type Option = {
+<script module lang="ts">
+  export type ComboboxOption = {
     value: string;
     label: string;
     detail?: string;
     keywords?: string;
     disabled?: boolean;
   };
+</script>
+
+<script lang="ts">
+  import IconButton from './IconButton.svelte';
+  import TextField from './TextField.svelte';
+  import { trackActionMenu } from './action-menu.js';
+
+  type Option = ComboboxOption;
   type Props = {
     id?: string;
     label: string;

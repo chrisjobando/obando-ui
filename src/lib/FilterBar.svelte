@@ -1,10 +1,14 @@
+<script module lang="ts">
+  export type FilterOption = { value: string; label: string };
+</script>
+
 <script lang="ts">
   import { tick } from 'svelte';
   import Button from './Button.svelte';
   import Checkbox from './Checkbox.svelte';
   import Dropdown from './Dropdown.svelte';
 
-  type Option = { value: string; label: string };
+  type Option = FilterOption;
   let {
     label, options, selected = $bindable([]), mode = 'chips', collapseAfter = 3, fitOneRow = true,
     menuLabel, clearLabel = 'Clear filters'

@@ -18,7 +18,7 @@ Use the header to switch sections. Each has its own index:
 
 - **Components** groups the controls under **Inputs & actions**, **Navigation**, **Content & layout** and **Feedback & overlays**. Search the sidebar by component or group. The previous category names (Actions, Forms, Data display, Utilities, Feedback and Overlays) still work.
 - **Foundations** links directly to the color, type, spacing, surface and motion specimens and the working form. Try `#foundation-form` or `#foundation-motion`.
-- **Patterns** compares seven decisions: undo or confirm (`#Patterns`), retry or check status (`#Patterns/recovery`), in-place or dialog editing (`#Patterns/editing`), action menus or dropdowns (`#Patterns/menus`), sidebars or drawers (`#Patterns/navigation`), validation timing (`#Patterns/validation`) and loading, empty or error states (`#Patterns/states`). **Built with** links to the components in each example. **Related patterns** takes you back from a component to its uses.
+- **Patterns** compares seven decisions: undo or confirm (`#Patterns`), retry or check status (`#Patterns/recovery`), in-place or dialog editing (`#Patterns/editing`), action menus or dropdowns (`#Patterns/menus`), sidebars or drawers (`#Patterns/navigation`), validation timing (`#Patterns/validation`) and loading, empty or error states (`#Patterns/states`). **Built with** links to the components in each example.
 
 ## Build from source
 
@@ -64,17 +64,17 @@ Copy `style.css`, `ibm-plex-sans.woff2` and `outfit.woff2` from `dist/` into a d
 
 ### Local package archive
 
-Obando UI isn't published to npm. [Download and verify a release archive](docs/releasing.md#verify-and-install-the-archive) or run these commands in the **library** checkout after installing dependencies. Use the version from [package.json](package.json) (shown for `0.7.1`):
+Obando UI isn't published to npm. [Download and verify a release archive](docs/releasing.md#verify-and-install-the-archive) or run these commands in the **library** checkout after installing dependencies. Use the version from [package.json](package.json) (shown for `0.7.2`):
 
 ```sh
-pnpm pack --out obando-ui-0.7.1.tgz
-pnpm verify:pack obando-ui-0.7.1.tgz
+pnpm pack --out obando-ui-0.7.2.tgz
+pnpm verify:pack obando-ui-0.7.2.tgz
 ```
 
 Packing rebuilds `dist/` but doesn't include `guide.html`. If you already have the matching `.tgz` from [project-starter](https://github.com/chrisjobando/project-starter/tree/main/vendor), skip packing. Copy the archive into your **app's** `vendor/` directory and run this from the app root:
 
 ```sh
-pnpm add ./vendor/obando-ui-0.7.1.tgz
+pnpm add ./vendor/obando-ui-0.7.2.tgz
 ```
 
 Keep the archive with the app so other checkouts can install it. Import the stylesheet once in your root layout or bundler entry:
@@ -160,6 +160,21 @@ The viewport selector changes layout, not input. To try touch gestures, open the
 
 After library changes, rerun `pnpm build` to refresh both the shell and the guide. For guide-only edits, run `pnpm build:guide`.
 
+### Playground
+
+For a quick side-by-side comparison, run `pnpm dev` and open **http://127.0.0.1:4187/playground/**. Copy `playground/Template.svelte` to `playground/Playground.local.svelte` and edit the copy. The page loads it instead of the template. Components come from `src/lib`, so library edits reload without a build.
+
+The playground uses `PreviewShell`. The experiment runs in an iframe, so **Mobile**, **Tablet** and **Desktop** change its real viewport and media queries. The stage loads `reference/reference.css` and reuses the guide entry's markup, so it reads like a page of the guide without the masthead, index or code. It shows a title, a description and one Live example card per variant, stacked, each with a honeycomb play area. The Demo tools apply to the whole experiment:
+
+- **Dark mode**: follows the system until you use the switch, like the guide's.
+- **Motion**: off sets `data-ob-motion="off"`, like the library's own opt-out.
+- **Slow motion**: plays the live motion tokens and `--ob-momentum` at a quarter of normal speed.
+- **Replay**: remounts the variants.
+
+Every control comes from the library. Experiments should use library components too. Hand-build a control only when it is the thing being compared, then consider adding it to the library.
+
+Git ignores `playground/*.local.*`, so experiments never reach a commit. Change the committed template, frame or host only when the playground itself needs to change.
+
 ## Component contracts
 
 ### Search, filter and compare in 0.7
@@ -172,14 +187,16 @@ Import these controls from `@chrisjobando/obando-ui/svelte` with `style.css` loa
 - [ComparisonTable](reference/examples/ComparisonTable.svelte) takes a `label`, `items` with stable, unique `id` values, an `itemLabel(item)` function and `fields` with unique labels and `value(item)` functions. An optional field `cell(item)` snippet can render a meter or other content; `differencesOnly` still compares the string or number returned by `value`. Set `orientation="columns"` (default) or `"rows"`. `itemHeading` and `fieldHeading` name the corner cell. Focus the table region and use arrow keys to scroll larger comparisons. Pass `onremove(item)` to show remove buttons. Tab and Shift+Tab bring each button into view with its column label when space allows.
 - [Table](reference/examples/Table.svelte) shows one record per row, with the first cell as its row header. Supply `label`, `items` with stable, unique `id` values and `columns` with distinct field `key` values and short `label` strings. Use `numeric: true` for end-aligned numbers or a `cell(item)` snippet to format a value. Pass `onsort` to make the headers buttons. Enter or Space requests `{ key, direction }`, starting with `'ascending'` and toggling to `'descending'`. The app orders the records and passes the current `sort` back to the table. In the guide, switching to `List` preserves that order.
 
+To type arrays you build outside the markup, import the matching item or option type from `@chrisjobando/obando-ui/svelte`: `SelectOption`, `SelectOptionGroup`, `ComboboxOption`, `RadioOption`, `FilterOption`, `MenuAction`, `ListItem`, `DescriptionListItem`, `AccordionItem`, `CarouselSlide`, `DrillDownLevel`, `NavigationItem`, `NavigationCommand`, `SideNavLink`, `TableColumn<Item>`, `TableSort` and `ComparisonField<Item>`.
+
 ### Opt-in interactions in 0.6.0
 
 Import these components from `@chrisjobando/obando-ui/svelte` with `style.css` loaded. Existing `Button`, `Carousel`, standalone `Tooltip` and `Dialog` usages do not need to change. The linked examples run in the locally built `guide.html` and use simulated data.
 
 - [RecoveryAction](reference/examples/RecoveryAction.svelte): supply `phase`, `label`, `onaction`, `oncheck` and the status message as children. Set `pending` or `checking` immediately when starting work. After a known rejection, `rejected` offers **Retry** via `onaction`. If delivery is uncertain, use `unconfirmed`: **Check status** invokes only `oncheck`. Keep the request identity in your app. Offer `oncancel` only when the operation can be stopped; report `cancelled` only once cancellation is effective. Use `success` for confirmed completion.
-- [UndoAction](reference/examples/UndoAction.svelte): supply `phase`, `deadline` (Unix milliseconds), `onremove`, `onundo`, `onexpire` and `onaddback`. Move from `ready` to `grace` with a future deadline only when you can reverse the operation. Recheck the deadline before restoring. Expiry notifies the app, not a server; use `expired` to offer adding the item back. For confirmation instead, provide a `confirmation` snippet and set `confirmed` after removal. `restored` makes removal available again. Use `transition:lift` on keyed rows for the reversible 240 ms movement. In 0.7, `List` applies it for you with `liftChanges`.
-- [GestureCarousel](reference/examples/GestureCarousel.svelte): supply `label`, `slides` with unique `id` and `label`, a `slide(item, index)` snippet and zero-based `bind:index`. `momentum` and `resistance` both default to `true` on this component. Provide non-drag controls. Keep the default group role for interactive slides, or use `role="slider"` for purely visual content.
-- [TooltipGroup](reference/examples/TooltipGroup.svelte): wrap related `Tooltip` controls in one group. The first hover waits 500 ms. For 350 ms after leaving a visible hint the next hover starts an 80 ms fade without another delay. Set `warmDelay` in milliseconds to add a pause. Focus and tap are immediate. For an icon, supply a noninteractive `content` snippet and an accessible `label`; pass `onclick` and `pressed` for toggle actions.
+- [UndoAction](reference/examples/UndoAction.svelte): supply `phase`, `deadline` (Unix milliseconds), `onremove`, `onundo`, `onexpire` and `onaddback`. Move from `ready` to `grace` with a future deadline only when you can reverse the operation. Recheck the deadline before restoring. Expiry notifies the app, not a server; use `expired` to offer adding the item back. For confirmation instead, provide a `confirmation` snippet and set `confirmed` after removal. `restored` makes removal available again. Use `transition:lift` on keyed rows for the reversible 220 ms movement. In 0.7, `List` applies it for you with `liftChanges`.
+- [GestureCarousel](reference/examples/GestureCarousel.svelte): supply `label`, `slides` with unique `id` and `label`, a `slide(item, index)` snippet and zero-based `bind:index`. `momentum` and `resistance` both default to `true` on this component. Provide non-drag controls. Keep the default group role for interactive slides, or use `role="slider"` for purely visual content. A horizontal drag that starts on a link or button in a slide pages the carousel once it travels 10px and cancels that click; shorter movement still activates the control. Fields, menus, sliders, controls with their own drag and other focusable elements keep their input.
+- [TooltipGroup](reference/examples/TooltipGroup.svelte): wrap related `Tooltip` controls in one group. The first hover waits 500 ms. For 350 ms after leaving a visible hint the next hover starts a 60 ms fade without another delay. Set `warmDelay` in milliseconds to add a pause. Focus and tap are immediate. For an icon, supply a noninteractive `content` snippet and an accessible `label`; pass `onclick` and `pressed` for toggle actions.
 - [InPlace](reference/examples/InPlace.svelte): use `bind:open`, a `list(show)` snippet and an `editor(close)` snippet. Pass `event.currentTarget` to `show` for focus return. Keep a draft in your app and apply it only on save. For an overlay instead, use `<Dialog placement="adaptive" closeIcon>`: a centered modal becomes a bottom sheet at 40rem and below. `closeIcon` retains the accessible name **Close**. Use `ob-dialog-actions` for right-aligned Cancel and Save buttons.
 - [DrillDown](reference/examples/DrillDown.svelte): pass a breadcrumb `label`, a nonempty `path` of `{ id, label }` entries from root to current level, and `onnavigate(index)` to truncate the path. Mark each child trigger with `data-drill-id={child.id}` so returning to a parent restores focus. The application renders the current level and owns the hierarchy. Use links instead when each level needs a URL.
 
@@ -205,7 +222,7 @@ See the [working example](reference/examples/Tooltip.svelte) and [grouped contro
 
 ### Choose navigation by purpose
 
-Use a link when the destination has its own URL, `TabGroup` for local panels, `Stepper` for stages, `Pagination` for results, and `Carousel` for slides. `TopNav`, `BottomNav`, `SideNav` and `NavDrawer` take a navigation `label`, `items` with unique `{ label, href, icon? }` destinations and the `current` href. An optional `icon` is SVG path data in a 24 × 24 view box.
+Use `Link` or `LinkCard` when the destination has its own URL, `TabGroup` for local panels, `Stepper` for stages, `Pagination` for results, and `Carousel` for slides. `TopNav`, `BottomNav`, `SideNav` and `NavDrawer` take a navigation `label`, `items` with unique `{ label, href, icon? }` destinations and the `current` href. An optional `icon` is SVG path data in a 24 × 24 view box.
 
 ```svelte
 <script lang="ts">
@@ -221,9 +238,9 @@ Use a link when the destination has its own URL, `TabGroup` for local panels, `S
 <TopNav label="Reading room" {items} {current} />
 ```
 
-Pass the current route from your app, including on Back and Forward. Links navigate natively. If your router handles navigation, use `onNavigate(item, event)` and call `event.preventDefault()` only when taking over the navigation. Modified clicks keep the browser's normal behavior. Open the matching example in `guide.html` to copy a complete implementation.
+Pass the current route from your app, including on Back and Forward. Links navigate natively. If your router handles navigation, use `onnavigate(item, event)` and call `event.preventDefault()` only when taking over the navigation. The earlier `onNavigate` name still works but is deprecated. Modified clicks keep the browser's normal behavior. Open the matching example in `guide.html` to copy a complete implementation.
 
-For desktop views that must not change the URL, use [SideNav in command mode](reference/examples/SideNav.svelte). Set `mode="commands"`, supply unique `{ id, label, icon?, disabled? }` items and the current ID, and update the view in `onCommand(item, event)`. The sidebar renders native buttons; existing link-based navigation is unchanged.
+For desktop views that must not change the URL, use [SideNav in command mode](reference/examples/SideNav.svelte). Set `mode="commands"`, supply unique `{ id, label, icon?, disabled? }` items and the current ID, and update the view in `oncommand(item, event)` (formerly `onCommand`, still accepted). The sidebar renders native buttons; existing link-based navigation is unchanged.
 
 For a fixed rail or a sidebar inside a drawer, set `collapsible={false}`. This hides the toggle and keeps labels visible without overwriting `bind:collapsed`. Both links and commands accept an optional numeric `count`. Omit it to hide the badge. The circle stays the same size for zero, two digits and `99+`. Above 99, the accessible name and tooltip retain the full number. Try **Large count** in the SideNav example.
 
@@ -251,9 +268,11 @@ For custom triggers, choice labels and accordion summaries, keep the snippet non
 | `NavDrawer` | Place the trigger inside a `position: relative` container with room for the panel. Use `bind:open` and make covered siblings inert while open. | Close, Escape, the shade or selecting a destination dismisses the panel. The surrounding page stays available. |
 | `Pagination` | Pass `label`, `count` and one-based `bind:page`. Update the result set in your app. | A small window of pages and previous/next controls keeps large lists manageable. |
 | `Stepper` | Pass `label`, string `steps` and zero-based `bind:index`. | Each step is a button. The fill and pulse move along a fixed rail while the labels stay in place. The app controls the content for that stage. |
-| [Carousel](reference/examples/Carousel.svelte) | Provide `label` for the dots, `slides` with `label` and `content` snippets, and zero-based `bind:index`. Optional `slidesLabel` names the slide area. | Drag horizontally or pick a dot. The dot follows the drag; release to select or press Escape to cancel. Focus the slides for Left, Right, Home and End. Only the selected content stays mounted at rest. Nothing advances automatically. |
+| [Carousel](reference/examples/Carousel.svelte) | Provide `label` for the dots, `slides` with `label` and `content` snippets, and zero-based `bind:index`. Optional `slidesLabel` names the slide area. | Drag horizontally, including from a link or button in a slide, or pick a dot. The dot follows the drag; release to select or press Escape to cancel. Focus the slides for Left, Right, Home and End. Only the selected content stays mounted at rest. Nothing advances automatically. |
 | `Accordion` | Pass `items` with unique `id`, `label` and `content` snippet. An optional noninteractive `summary` snippet can show a count or icon. `bind:open` holds the open ID or `undefined`. | Enter or Space toggles a single section. Closed sections stay mounted but inert. |
 | `SelectableCard` | Pass `selected`, `onclick` and noninteractive children. | Enter or Space activates the button; the pressed state reflects `selected`. |
+| [Link](reference/examples/Link.svelte) | Pass `href` and text. Set `standalone` for a link on its own line, which gets a 44px target. In plain HTML, use `<a class="ob-link">` and add `data-standalone`. | A native link that Enter follows. It is always underlined, and the line thickens on hover with a mouse. |
+| [LinkCard](reference/examples/LinkCard.svelte) | Pass `href` and noninteractive children, such as a `<strong>` title and a detail. Use it to open a destination; use `SelectableCard` to make a choice. | A native link: Enter opens it and Space scrolls the page. The tile presses on touch contact, and the arrow nudges toward the destination on hover with a mouse. |
 | [List](reference/examples/List.svelte) | Give a read-only list an accessible `label` and `items` with a stable, unique `id` (string or number), `label`, optional `detail` and optional trailing `meta`. Set `embedded` inside an existing surface. | Native list items add no tab stops. Use `liftChanges` for reversible insertions and removals, not live filtering. Show a `Notice` instead of an empty list when there are no results. |
 | [DescriptionList](reference/examples/DescriptionList.svelte) | Describe one record with a `label` and `items` containing unique `label` strings and `value` strings or numbers. Set `embedded` inside an existing surface. | A native `dl` adds no tab stops. `layout="paired"` (default) aligns each label with its value; `"stacked"` places the value underneath. |
 | `ReorderableList` | Pass `label` and `bind:items` with stable unique `id` and `label`. Extra fields stay attached. The optional `itemContent(item, index)` snippet replaces the visible label, not the movement controls. | Drag the grip with a mouse or touch. The row lifts on pickup and settles into the new slot on release without delaying the reorder. Escape cancels. Up/Down on the grip and the move buttons work without dragging. The app persists the reordered array. |
@@ -292,9 +311,9 @@ For custom triggers, choice labels and accordion summaries, keep the snippet non
 | CSS custom property | Default | Use |
 | --- | --- | --- |
 | `--ob-press`, `--ob-press-time` | 100ms, 60ms | General press feedback and the shorter button-face press |
-| `--ob-select`, `--ob-shift` | 140ms, 2px | Selection feedback and label travel |
+| `--ob-select`, `--ob-shift` | 160ms, 2px | Selection feedback and label travel |
 | `--ob-menu`, `--ob-menu-travel` | 160ms, 3px | Menu and center dialog entrance in the guide |
-| `--ob-tab-time`, `--ob-drawer` | 190ms, 220ms | Sliding tab and drawer |
+| `--ob-tab-time`, `--ob-drawer` | 160ms, 220ms | Sliding tab and drawer |
 | `--ob-press-depth`, `--ob-choice-depth` | 2px, 1px | Crisp pressed controls and smaller checked controls |
 | `--ob-backdrop-blur` | 2px | Modal backdrop in the guide |
 | `--ob-meter-time` | 220ms | Change in meter fill |

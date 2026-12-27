@@ -159,7 +159,7 @@
     Obando UI <small>v{version}</small>
   </div>
   <div class="header-tools ob-cluster">
-    <TopNav label="Reference sections" items={sections} current={section.href} onNavigate={followLink} />
+    <TopNav label="Reference sections" items={sections} current={section.href} onnavigate={followLink} />
     <Switch label="Dark mode" bind:checked={() => dark, changeTheme} />
   </div>
 </header>
@@ -176,7 +176,7 @@
     <div class="index-groups" id="{uid}-groups">
       {#if section.links}
         <div class="index-group">
-          <SideNav label={section.indexLabel} collapsible={false} items={section.links} current={hash} onNavigate={followLink} />
+          <SideNav label={section.indexLabel} collapsible={false} items={section.links} current={hash} onnavigate={followLink} />
         </div>
       {:else}
         {#each groups as group, index (group)}
@@ -184,7 +184,7 @@
           {#if items.length}
             <section class="index-group" aria-labelledby="{uid}-group-{index}">
               <h2 id="{uid}-group-{index}">{group} <span class="index-count">{items.length}</span></h2>
-              <SideNav label={group} collapsible={false} {items} current={hash} onNavigate={followLink} />
+              <SideNav label={group} collapsible={false} {items} current={hash} onnavigate={followLink} />
             </section>
           {/if}
         {/each}

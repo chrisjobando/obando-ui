@@ -1,6 +1,7 @@
 <script lang="ts" generics="Item extends { id: string | number; label: string }">
   import { tick, type Snippet } from 'svelte';
   import { flip } from 'svelte/animate';
+  import { touchPress } from './interactions.js';
   import { motionTransition } from './internal/transition.js';
   import { reorderMotion } from './reorder.js';
 
@@ -17,7 +18,7 @@
   function refinedFlip(node: Element, bounds: Parameters<typeof flip>[1]) {
     if (suppressFlip) return { duration: 0 };
     const rate = Number(getComputedStyle(node).getPropertyValue('--ob-momentum'));
-    return rate > 0 ? motionTransition(node, flip(node, bounds, { duration: 180 * rate })) : { duration: 0 };
+    return rate > 0 ? motionTransition(node, flip(node, bounds, { duration: 160 * rate })) : { duration: 0 };
   }
 
   async function moveItem(from: number, to: number) {
@@ -53,7 +54,7 @@
   {#each items as item, i (item.id)}
     <li animate:refinedFlip>
       <button type="button" class="ob-grip" aria-label="Move {item.label}" aria-describedby={uid}
-        onkeydown={event => moveByKey(event, i)}>
+        onkeydown={event => moveByKey(event, i)} {@attach touchPress}>
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
           <circle cx="6" cy="4" r="1.5" /><circle cx="12" cy="4" r="1.5" />
           <circle cx="6" cy="9" r="1.5" /><circle cx="12" cy="9" r="1.5" />
@@ -66,9 +67,9 @@
         <span>{item.label}</span>
       {/if}
       <button type="button" aria-label="Move {item.label} up" aria-disabled={i === 0}
-        onclick={() => moveItem(i, i - 1)}><span aria-hidden="true">↑</span></button>
+        onclick={() => moveItem(i, i - 1)} {@attach touchPress}><span aria-hidden="true">↑</span></button>
       <button type="button" aria-label="Move {item.label} down" aria-disabled={i === items.length - 1}
-        onclick={() => moveItem(i, i + 1)}><span aria-hidden="true">↓</span></button>
+        onclick={() => moveItem(i, i + 1)} {@attach touchPress}><span aria-hidden="true">↓</span></button>
     </li>
   {/each}
 </ol>

@@ -5,7 +5,7 @@
   import { navigationLinks } from './TopNav.svelte';
 
   const uid = $props.id();
-  let { label, items, current, onNavigate, open = $bindable(false) }:
+  let { label, items, current, onnavigate, onNavigate, open = $bindable(false) }:
     NavigationProps & { open?: boolean } = $props();
   const index = $derived(items.findIndex(item => item.href === current));
 
@@ -25,7 +25,7 @@
 
   function navigate(item: NavigationItem, event: MouseEvent) {
     dismiss();
-    onNavigate?.(item, event);
+    (onnavigate ?? onNavigate)?.(item, event);
   }
 
   function escape(event: KeyboardEvent) {

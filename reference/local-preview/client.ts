@@ -9,5 +9,7 @@ if (import.meta.env.DEV) {
   updateLink();
   window.addEventListener('hashchange', updateLink);
   link.textContent = 'Open standalone guide';
+  link.className = 'ob-link';
+  link.dataset.standalone = '';
   document.getElementById('app')!.append(link);
 }

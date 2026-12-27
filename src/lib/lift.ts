@@ -6,7 +6,7 @@ import { motionTransition } from './internal/transition.js';
 export function lift(node: HTMLElement, { slow = false }: { slow?: boolean } = {}): TransitionConfig {
   const slideCss = slide(node).css!;
   return motionTransition(node, {
-    duration: slow ? 960 : 240,
+    duration: slow ? 880 : 220,
     easing: quadInOut,
     css(t, u) {
       return `${slideCss(t, u)}; transform: translateY(${-8 * u}px); opacity: ${t};`;

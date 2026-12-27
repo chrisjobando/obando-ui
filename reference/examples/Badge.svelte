@@ -13,7 +13,7 @@
     { value: 'holds', label: 'Holds', badge: { count: 2 }, content: holds }
   ];
 
-  function onNavigate(item: { href: string }, event: MouseEvent) {
+  function onnavigate(item: { href: string }, event: MouseEvent) {
     event.preventDefault();
     current = item.href;
   }
@@ -59,5 +59,5 @@
   {/if}
   <Accordion items={[{ id: 'renewal', label: 'Auto-renewal New', summary, content: renewal }]} />
   <TabGroup label="My books" {tabs} />
-  <BottomNav label="Reading Room notifications" {items} {current} {onNavigate} />
+  <BottomNav label="Reading Room notifications" {items} {current} {onnavigate} />
 </div>

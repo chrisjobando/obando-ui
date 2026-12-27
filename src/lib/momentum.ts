@@ -611,7 +611,7 @@ export function lineMotion(nav: HTMLElement, current: number) {
       moving.set(nav, nav.animate([
         { transform, clipPath: initial ?? rest },
         { transform, clipPath: lean ? shape(.45 + .15 * extra, length * (.18 + .07 * extra)) : rest }
-      ], { pseudoElement, duration: rate.slow ? 560 : 140, easing: 'ease-out', fill: lean ? 'forwards' : 'none' }));
+      ], { pseudoElement, duration: rate.slow ? 640 : 160, easing: 'ease-out', fill: lean ? 'forwards' : 'none' }));
       return;
     }
 

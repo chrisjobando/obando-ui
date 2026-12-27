@@ -31,7 +31,7 @@
     unconfirmed: 'Check status', checking: 'Checking…', success: successLabel
   }[phase]);
   function recoveryFade(node: Element) {
-    return motionTransition(node, fade(node, { duration: 140 }));
+    return motionTransition(node, fade(node, { duration: 160 }));
   }
 
   async function run(event: MouseEvent) {

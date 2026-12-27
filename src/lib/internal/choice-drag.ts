@@ -4,6 +4,8 @@ type Choice = HTMLInputElement | HTMLButtonElement;
 const segments = ':scope > label > input[type=radio], :scope > button';
 const disabled = ':disabled, [aria-disabled=true]';
 const inactive = '[inert], [aria-disabled=true]';
+// Matches the carousel: shorter horizontal travel back to the start is a tap.
+const tapSlop = 10;
 
 /** Attach to a switch input or the grid containing the native segment controls. */
 export function choiceDrag(track: HTMLElement) {
@@ -75,6 +77,7 @@ export function choiceDrag(track: HTMLElement) {
     let direction = 0;
     let time = down.timeStamp;
     let speed = 0;
+    let reach = 0;
 
     function end(blockClick: boolean) {
       contact.abort();
@@ -85,6 +88,12 @@ export function choiceDrag(track: HTMLElement) {
 
     function cancel() {
       end(true);
+      clear();
+    }
+
+    // The browser decides whether a scroll or a wobbling tap still clicks.
+    function handBack() {
+      end(false);
       clear();
     }
 
@@ -111,8 +120,10 @@ export function choiceDrag(track: HTMLElement) {
     }
 
     function release(at: number) {
-      end(true);
       const stop = Math.round(at);
+      // A short wobble that ends where it started is still a tap.
+      if (stop === initial && reach < tapSlop) return handBack();
+      end(true);
       const choice = toggle ?? controls[stop];
       if (!toggle) {
         const current = track.querySelectorAll<Choice>(segments);
@@ -138,7 +149,7 @@ export function choiceDrag(track: HTMLElement) {
       function settle(now: number) {
         if (empty || !offset || !motionEnabled(track) || !track.contains(choice) || selected() !== stop) return clear();
         const t = Math.max(0, now - start);
-        if (t >= 180) {
+        if (t >= 160) {
           paint(stop);
           frame = requestAnimationFrame(clear);
           return;
@@ -162,7 +173,7 @@ export function choiceDrag(track: HTMLElement) {
           if (up) end(false);
           return;
         }
-        if (dy >= dx) return cancel();
+        if (dy >= dx) return handBack();
         // Only a live horizontal move needs capture. Leave taps, vertical pans
         // and pinch recognition with the browser.
         if (!up && event.isTrusted) track.setPointerCapture(pointerId);
@@ -176,6 +187,7 @@ export function choiceDrag(track: HTMLElement) {
         contact.signal.addEventListener('abort', watchMotion(track, () => paint(previous)));
       }
       const at = position(event.clientX);
+      reach = Math.max(reach, Math.abs(event.clientX - clientX));
       const elapsed = event.timeStamp - time;
       if (at !== previous) {
         speed = (at - previous) / Math.max(8, elapsed);

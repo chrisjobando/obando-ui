@@ -9,12 +9,12 @@
 <script lang="ts">
   import { lineMotion } from './momentum.js';
 
-  let { label, items, current, onNavigate }: NavigationProps = $props();
+  let { label, items, current, onnavigate, onNavigate }: NavigationProps = $props();
   const index = $derived(items.findIndex(item => item.href === current));
 </script>
 
 {#snippet navigationLinks(links: readonly NavigationItem[], active: number,
-  navigate?: NavigationProps['onNavigate'], collapsed?: boolean, overlayIcons?: boolean)}
+  navigate?: NavigationProps['onnavigate'], collapsed?: boolean, overlayIcons?: boolean)}
   {#each links as item, i (item.href)}
     {@const name = item.badge ? `${item.label} ${badgeName(item.badge)}` : item.label}
     {@const overlay = overlayIcons && item.icon && item.badge?.label === undefined ? item.badge : undefined}
@@ -48,5 +48,5 @@
 
 <nav class="ob-links" aria-label={label} style:--ob-current={index}
   use:lineMotion={index}>
-  {@render navigationLinks(items, index, onNavigate)}
+  {@render navigationLinks(items, index, onnavigate ?? onNavigate)}
 </nav>
