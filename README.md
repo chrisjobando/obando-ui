@@ -18,7 +18,7 @@ Use the header to switch sections. Each has its own index:
 
 - **Components** groups the controls under **Inputs & actions**, **Navigation**, **Content & layout** and **Feedback & overlays**. **Overview** (`#Components`) summarizes each one. Search the sidebar by component or group. The previous category names (Actions, Forms, Data display, Utilities, Feedback and Overlays) still work.
 - **Foundations** links directly to the color, type, spacing, surface and motion specimens and the working form. Try `#foundation-form` or `#foundation-motion`.
-- **Patterns** starts from seven situations and compares ways to handle each: removing an item (`#Patterns/undo`), recovering from a failure (`#Patterns/recovery`), editing a setting (`#Patterns/editing`), sorting and filtering (`#Patterns/menus`), moving between sections (`#Patterns/navigation`), checking form input (`#Patterns/validation`) and waiting for results (`#Patterns/states`). Choose an approach above the live example to switch it. **Built with** links to the components in each example.
+- **Patterns** starts from eight situations: removing an item (`#Patterns/undo`), recovering from a failure (`#Patterns/recovery`), editing a setting (`#Patterns/editing`), sorting and filtering (`#Patterns/menus`), moving between sections (`#Patterns/navigation`), responsive list and detail (`#Patterns/list-detail`), checking form input (`#Patterns/validation`) and waiting for results (`#Patterns/states`). Choose an approach above the live example to switch it. The list and detail recipe keeps its selection across layout changes; on narrow layouts, Back or Escape returns to the list. **Built with** links to the components in each example.
 
 ## Build from source
 
@@ -64,17 +64,17 @@ Copy `style.css`, `ibm-plex-sans.woff2` and `outfit.woff2` from `dist/` into a d
 
 ### Local package archive
 
-Obando UI isn't published to npm. [Download and verify a release archive](docs/releasing.md#verify-and-install-the-archive) or run these commands in the **library** checkout after installing dependencies. Use the version from [package.json](package.json) (shown for `0.7.3`):
+Obando UI isn't published to npm. [Download and verify a release archive](docs/releasing.md#verify-and-install-the-archive) or run these commands in the **library** checkout after installing dependencies. Use the version from [package.json](package.json) (shown for `0.7.4`):
 
 ```sh
-pnpm pack --out obando-ui-0.7.3.tgz
-pnpm verify:pack obando-ui-0.7.3.tgz
+pnpm pack --out obando-ui-0.7.4.tgz
+pnpm verify:pack obando-ui-0.7.4.tgz
 ```
 
 Packing rebuilds `dist/` but doesn't include `guide.html`. If you already have the matching `.tgz` from [project-starter](https://github.com/chrisjobando/project-starter/tree/main/vendor), skip packing. Copy the archive into your **app's** `vendor/` directory and run this from the app root:
 
 ```sh
-pnpm add ./vendor/obando-ui-0.7.3.tgz
+pnpm add ./vendor/obando-ui-0.7.4.tgz
 ```
 
 Keep the archive with the app so other checkouts can install it. Import the stylesheet once in your root layout or bundler entry:
