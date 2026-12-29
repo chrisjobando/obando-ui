@@ -190,6 +190,20 @@ export const patterns: Pattern[] = [
     components: ['SideNav', 'NavDrawer', 'SearchField', 'List', 'Notice']
   },
   {
+    href: '#Patterns/list-detail',
+    label: 'Responsive list and detail',
+    decision: 'Summary or full record',
+    summary: 'Keep one selection as the layout changes. Show a short overview or read the full record beside the list or on its own.',
+    prompt: 'Detail',
+    choices: [
+      { value: 'summary', label: 'Summary', detail: 'Keep the detail pane compact for quick scanning.' },
+      { value: 'full', label: 'Full details', detail: 'Read the longer text in a scrollable detail pane.' }
+    ],
+    tryIt: 'Select a note, switch between Summary and Full details, then narrow the preview. Return with Escape or Back; the note remains selected, and activating it reopens its details. At a wide layout, activate the selected note to clear the detail pane.',
+    example: patternExample('ResponsiveListDetail', 'Tab or use the arrow keys to reach a record. Enter or Space opens it. On a narrow detail view, Escape returns to the selected record; activate it to reopen the details. At wide widths, activate the selected record again to clear it.'),
+    components: ['SelectableRow', 'Button']
+  },
+  {
     href: '#Patterns/validation',
     label: 'Checking form input',
     decision: 'Validate as you type or on submit',

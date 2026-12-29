@@ -109,7 +109,7 @@ main :is(h1,h2)[tabindex]:focus-visible { outline:none; }
 .play { padding:40px 24px;min-height:220px;display:grid;place-items:center;border-radius:0 0 16px 16px;background-color:var(--ob-bg); }
 .example { width:min(100%,480px); }
 :where(#IconButton,#DescriptionList,#Progress,#Skeleton,#Table) .example { width:min(100%,36rem);min-width:0; }
-.example:has(.ob-preview,.responsive-navigation,.ob-comparison,.ob-filter-bar) { width:100%; min-width:0; }
+.example:has(.ob-preview,.responsive-navigation,.responsive-list-detail,.ob-comparison,.ob-filter-bar) { width:100%; min-width:0; }
 .example>.ob-cluster,.example>.ob-actions,.example>.ob-button { display:flex;justify-content:center;margin-inline:auto; }
 .example>.ob-actions,.example>.ob-button { width:fit-content; }
 .example>.ob-actions:has([aria-expanded=true]) { z-index:2; }

@@ -206,7 +206,7 @@ test('overview cards open each entry and headings show focus only after keyboard
   await page.goto(url + '#Patterns');
   const heading = page.locator('h1#Patterns');
   const cards = page.locator('main .overview-cards a');
-  await expect(cards).toHaveCount(7);
+  await expect(cards).toHaveCount(8);
   await expect(cards.first()).toContainText('Removing an item');
   await expect(cards.first()).toContainText('Undo or confirm');
   await expect(page.locator('.index a[aria-current=page]')).toHaveText('Overview');
@@ -698,8 +698,8 @@ test('Patterns use their own index and link back to the components behind each e
   await entry(page, 'Button').getByRole('switch', { name: 'Momentum' }).uncheck();
   await sections.getByRole('link', { name: 'Patterns' }).press('Enter');
   await expect(page.locator('h1')).toHaveText('Patterns');
-  await expect(patterns.getByRole('link')).toHaveCount(8);
-  await expect(page.locator('main .overview-cards a')).toHaveCount(7);
+  await expect(patterns.getByRole('link')).toHaveCount(9);
+  await expect(page.locator('main .overview-cards a')).toHaveCount(8);
   await expect(search).toHaveCount(0);
   await patterns.getByRole('link', { name: 'Removing an item' }).click();
   await expect(page.locator('.guide-entry')).toHaveCount(1);
@@ -720,7 +720,8 @@ test('Patterns use their own index and link back to the components behind each e
   for (const [id, filename] of [
     ['Patterns/undo', 'patterns/UndoOrConfirm'], ['Patterns/recovery', 'patterns/RetryOrCheck'],
     ['Patterns/editing', 'patterns/EditInPlaceOrDialog'], ['Patterns/menus', 'patterns/MenuOrDropdown'],
-    ['Patterns/navigation', 'patterns/ResponsiveNavigation'], ['Patterns/validation', 'patterns/ValidationTiming'],
+    ['Patterns/navigation', 'patterns/ResponsiveNavigation'], ['Patterns/list-detail', 'patterns/ResponsiveListDetail'],
+    ['Patterns/validation', 'patterns/ValidationTiming'],
     ['Patterns/states', 'patterns/ListStates']
   ]) {
     const article = entry(page, id);
@@ -755,7 +756,7 @@ test('mobile pattern deep links show both choices and keep the example usable', 
   await page.goto(`${url}#Patterns/recovery`);
   const patterns = page.getByRole('combobox', { name: 'Pattern' });
   await expect(patterns).toHaveValue('Patterns/recovery');
-  await expect(patterns.locator('option')).toHaveCount(8);
+  await expect(patterns.locator('option')).toHaveCount(9);
   await expect(page.getByRole('combobox', { name: 'Explore' })).toHaveCount(0);
   const recovery = entry(page, 'Patterns/recovery');
   const approach = recovery.getByRole('group', { name: 'Approach' }).getByRole('button');
@@ -839,6 +840,86 @@ test('the sidebar and drawer share the destination and search through a resize',
   await page.setViewportSize({ width: 375, height: 812 });
   await expectAtTop(page, 'Patterns/navigation');
   await expect(page).toHaveURL(url + '#Patterns/navigation');
+});
+
+test('list and detail preserves selection and keyboard focus across layouts', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(url + '#Patterns/list-detail');
+  const guide = entry(page, 'Patterns/list-detail');
+  const demo = guide.locator('.example');
+  const first = demo.getByRole('button', { name: /Field notes from the northern coast/ });
+  const second = demo.getByRole('button', { name: /Community garden planting plan/ });
+  const detail = demo.getByRole('region', { name: 'Community garden planting plan' }).first();
+
+  await expect(demo.getByRole('heading', { name: 'Choose a record' })).toBeVisible();
+  const longRow = demo.getByRole('button', { name: /Archive migration: decisions and open questions/ });
+  const title = await longRow.locator('.record-title').boundingBox();
+  const subtitle = await longRow.locator('.record-subtitle').boundingBox();
+  const indicator = await longRow.locator('.ob-indicator').boundingBox();
+  expect(title).not.toBeNull();
+  expect(subtitle).not.toBeNull();
+  expect(indicator).not.toBeNull();
+  expect(title!.y + title!.height).toBeLessThanOrEqual(subtitle!.y);
+  expect(indicator!.x + indicator!.width).toBeLessThanOrEqual(title!.x);
+  await first.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(second).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(second).toHaveAttribute('aria-pressed', 'true');
+  await expect(detail).toBeVisible();
+  await guide.getByRole('group', { name: 'Detail' }).getByRole('button', { name: /^Full details/ }).click();
+  await expect(detail).toContainText('A shared tool shelf');
+  await expect(second).toHaveAttribute('aria-pressed', 'true');
+
+  await second.focus();
+  await page.setViewportSize({ width: 375, height: 812 });
+  const heading = demo.getByRole('heading', { name: 'Community garden planting plan' });
+  await expect(heading).toBeVisible();
+  await expect(heading).toBeFocused();
+  await expect(second).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(second).toBeVisible();
+  await expect(second).toBeFocused();
+  await expect(second).toHaveAttribute('aria-pressed', 'true');
+  await second.press('Space');
+  await expect(heading).toBeFocused();
+  const back = demo.getByRole('button', { name: /Back to list/ });
+  await back.click();
+  await expect(second).toBeFocused();
+  await second.press('Enter');
+  await back.focus();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(second).toBeFocused();
+  await expect(second).toHaveAttribute('aria-pressed', 'true');
+  await expect(detail).toContainText('A shared tool shelf');
+  await second.press('Enter');
+  await expect(demo.getByRole('heading', { name: 'Choose a record' })).toBeVisible();
+  await expect(second).toHaveAttribute('aria-pressed', 'false');
+  await expect(second).toBeFocused();
+  await second.press('Enter');
+  await guide.getByRole('button', { name: 'Reset', exact: true }).click();
+  await expect(demo.getByRole('heading', { name: 'Choose a record' })).toBeVisible();
+  await expect(second).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('list and detail starts on the list at phone width', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
+  await page.goto(url + '#Patterns/list-detail');
+  const demo = entry(page, 'Patterns/list-detail').locator('.example');
+  const first = demo.getByRole('button', { name: /Field notes from the northern coast/ });
+  await expect(first).toBeVisible();
+  await expect(demo.getByRole('button', { name: /Back to list/ })).toBeHidden();
+  await entry(page, 'Patterns/list-detail').getByRole('group', { name: 'Detail' })
+    .getByRole('button', { name: /^Full details/ }).click();
+  await first.press('Enter');
+  await expect(demo.getByRole('heading', { name: 'Field notes from the northern coast' })).toBeFocused();
+  await expect(demo.getByText('The coast changes its shape with every tide.', { exact: false })).toBeVisible();
+  expect(await demo.locator('.detail-panel').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await demo.getByRole('button', { name: /Back to list/ }).click();
+  await expect(first).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
 test('validation timing changes when errors appear without discarding input', async ({ page }) => {
