@@ -257,31 +257,17 @@
 }
 
 
-/* ---- Additions 2026-12-28 ---- */
-
-/* Audiobook artwork is square; use square cards in Audiobooks homepage rows. */
-.verticalSection:has(a.sectionTitleTextButton[href*="topParentId=c0c1444b416777d3fa55d5f13da1ce58"]) .cardPadder-overflowPortrait { padding-bottom: 100%; }
-
 /* Center section chevrons on their headings and size them to match. */
-:root:not(.layout-tv) .sectionTitleTextButton { align-items: center; gap: .1em; }
-:root:not(.layout-tv) .sectionTitleTextButton > .sectionTitle { margin-block: 0; }
-:root:not(.layout-tv) .sectionTitleContainer-cards .sectionTitleTextButton { margin-bottom: .35em !important; }
-:root:not(.layout-tv) .sectionTitleTextButton > .material-icons { margin: 0; padding: 0; font-size: clamp(1.6rem, 1.4rem + .67vw, 2rem); line-height: 1; }
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+  .sectionTitleTextButton { align-items: center; gap: .1em; }
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+  .sectionTitleTextButton > .sectionTitle { margin-block: 0; }
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+  .sectionTitleContainer-cards .sectionTitleTextButton { margin-bottom: .35em !important; }
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+  .sectionTitleTextButton > .material-icons { margin: 0; padding: 0; font-size: clamp(1.6rem, 1.4rem + .67vw, 2rem); line-height: 1; }
 
 /* Replace the page's dotted grain with Obando UI 0.7.3's honeycomb pattern. */
 :root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv) .backgroundContainer:not(.withBackdrop) {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 27.7128'%3E%3Cpath d='M8 0L16 4.6188V13.8564L8 18.4752L0 13.8564V4.6188L8 0M8 18.4752V27.7128' fill='none' stroke='%237d879b' stroke-opacity='.15' stroke-width='.5'/%3E%3C/svg%3E"); background-size: 16px 27.7128px;
 }
-
-/* local: top bar order */
-.MuiAppBar-root .MuiToolbar-root .MuiStack-root > a { order: 3; }
-.MuiAppBar-root .MuiToolbar-root .MuiStack-root > a[href="#/"] { order: 0; }
-.MuiAppBar-root .MuiToolbar-root .MuiStack-root > a[href*="collectionType=movies"] { order: 1; }
-.MuiAppBar-root .MuiToolbar-root .MuiStack-root > a[href*="collectionType=tvshows"] { order: 2; }
-/* local: drawer order */
-.mainDrawer-scrollContainer { display: flex; flex-direction: column; }
-.mainDrawer-scrollContainer > * { order: 4; }
-.mainDrawer-scrollContainer > :first-child, .mainDrawer-scrollContainer > a[href="#/home"] { order: 0; }
-.mainDrawer-scrollContainer > .libraryMenuOptions { order: 1; }
-.mainDrawer-scrollContainer > .customMenuOptions { order: 2; }
-.mainDrawer-scrollContainer > .adminMenuOptions { order: 3; }

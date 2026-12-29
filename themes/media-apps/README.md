@@ -25,5 +25,5 @@ Both scripts read and write next to the scripts, independent of the working dire
 ## Deploy
 
 - **Kavita:** Upload `obando-dark.css` and `obando-light.css` via **Settings > Theme** or the theme API. Each user then selects a theme in their preferences. Keep the filenames unchanged: Kavita matches each filename stem to the theme's `:root .bg-<filename>` selector.
-- **Audiobookshelf:** Copy `obando-abs.css` to `%LOCALAPPDATA%\Programs\Jellyfin\https\obando-theme\` on the Caddy host. Serve the file with Caddy and use its `replace-response` module to insert a stylesheet `<link>` to the served URL immediately before `</head>` in Audiobookshelf's HTML. Verify the stylesheet loads on a fresh page.
-- **Jellyfin:** Paste the contents of `jellyfin-fonts.css` followed by `jellyfin-rules.css` into **Dashboard > General > Custom CSS**, then save. Reload Jellyfin Web to see the changes in its built-in Light or Dark theme.
+- **Audiobookshelf:** Serve `obando-abs.css` at a same-origin URL on your Audiobookshelf site. If you use Caddy with the `replace-response` module, configure it to insert a stylesheet `<link>` to that URL immediately before `</head>` in Audiobookshelf's HTML. Verify the stylesheet loads on a fresh page.
+- **Jellyfin:** Paste the contents of `jellyfin-fonts.css` followed by `jellyfin-rules.css` into **Dashboard > Branding > Custom CSS**, then save. Reload Jellyfin Web to see the changes in its built-in Light or Dark theme.

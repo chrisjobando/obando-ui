@@ -74,7 +74,7 @@ def rules(scope, p):
 
 DARK = PALETTES["dark"]
 LIGHT = PALETTES["light"]
-css = f"""/* Obando UI 0.7.3 look for Audiobookshelf, injected by Caddy at listen.chrisobando.dev.
+css = f"""/* Obando UI 0.7.3 look for Audiobookshelf.
    Outfit (Copyright 2021 The Outfit Project Authors) and IBM Plex Sans
    (Copyright 2019 IBM Corp.) are embedded under the SIL Open Font License 1.1. */
 {FONTS}
