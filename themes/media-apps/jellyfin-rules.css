@@ -1,0 +1,287 @@
+/* Obando UI 0.7.3 for Jellyfin Web 12.4: built-in Light and Dark only.
+   Outfit (Copyright 2021 The Outfit Project Authors) and IBM Plex Sans
+   (Copyright 2019 IBM Corp.) are embedded under the SIL Open Font License 1.1. */
+
+
+
+
+:root[data-theme="light"] {
+  --jf-ob-bg: #f6f6f2;
+  --jf-ob-surface: #fffefa;
+  --jf-ob-text: #242a3b;
+  --jf-ob-line: #868a9a;
+  --jf-ob-surface-line: #d3d5dc;
+  --jf-ob-focus: #60398e;
+  --jf-ob-lift: #694298;
+  --jf-ob-edge: #694298;
+  --jf-ob-grain: rgb(36 42 59 / 4%);
+}
+
+:root[data-theme="dark"] {
+  --jf-ob-bg: #171d2b;
+  --jf-ob-surface: #222b3b;
+  --jf-ob-text: #f0f1f5;
+  --jf-ob-line: #8d99af;
+  --jf-ob-surface-line: #465166;
+  --jf-ob-focus: #d0bbfa;
+  --jf-ob-lift: #b8a0df;
+  --jf-ob-edge: color-mix(in srgb, #b8a0df 65%, #171d2b);
+  --jf-ob-grain: rgb(240 241 245 / 4%);
+}
+
+/* Leave the alternate themes and TV layout native. Jellyfin's Material UI
+   header, menus and dialogs read these palette variables. */
+:root[data-theme="light"]:not(.layout-tv) {
+  --jf-palette-text-primary: #242a3b;
+  --jf-palette-text-primaryChannel: 36 42 59;
+  --jf-palette-text-secondary: #5a6273;
+  --jf-palette-background-default: #f6f6f2;
+  --jf-palette-background-defaultChannel: 246 246 242;
+  --jf-palette-background-paper: #fffefa;
+  --jf-palette-background-paperChannel: 255 254 250;
+  --jf-palette-AppBar-defaultBg: #fffefa;
+  --jf-palette-divider: #d3d5dc;
+}
+
+:root[data-theme="dark"]:not(.layout-tv) {
+  --jf-palette-text-primary: #f0f1f5;
+  --jf-palette-text-primaryChannel: 240 241 245;
+  --jf-palette-text-secondary: #bac3d5;
+  --jf-palette-background-default: #171d2b;
+  --jf-palette-background-defaultChannel: 23 29 43;
+  --jf-palette-background-paper: #222b3b;
+  --jf-palette-background-paperChannel: 34 43 59;
+  --jf-palette-AppBar-defaultBg: #222b3b;
+  --jf-palette-AppBar-transparentBg: rgb(23 29 43 / 40%);
+  --jf-palette-divider: #465166;
+}
+
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv) {
+  --jf-ob-accent: #c6adf7;
+  --jf-ob-on-accent: #261936;
+  --jf-ob-body: "Obando Plex", "IBM Plex Sans", system-ui, sans-serif;
+  --jf-ob-heading: "Obando Outfit", Outfit, system-ui, sans-serif;
+  --jf-palette-primary-main: #c6adf7;
+  --jf-palette-primary-mainChannel: 198 173 247;
+  --jf-palette-primary-dark: #b8a0df;
+  --jf-palette-primary-contrastText: #261936;
+  --jf-palette-secondary-main: #c6adf7;
+  --jf-palette-secondary-contrastText: #261936;
+  --jf-card-borderRadius: 12px;
+  font-family: var(--jf-ob-body);
+}
+
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+  :is(.MuiTypography-root, .MuiButtonBase-root, .MuiInputBase-root, .MuiMenuItem-root) {
+  font-family: var(--jf-ob-body);
+}
+
+/* Lavender is a fill colour; links on light surfaces need the darker accent. */
+:root[data-theme="light"]:not(.layout-tv) :is(.button-link, .button-flat:hover) {
+  color: var(--jf-ob-focus);
+}
+
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+  .backgroundContainer:not(.withBackdrop) {
+  background-color: var(--jf-ob-bg);
+  background-image: radial-gradient(circle, var(--jf-ob-grain) 1px, transparent 1px);
+  background-repeat: repeat;
+  background-size: 5px 5px;
+}
+
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+  .backgroundContainer.withBackdrop {
+  background-color: var(--jf-ob-bg);
+}
+
+/* Header and side menu: a solid surface with a hairline instead of a shadow. */
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+  .MuiAppBar-root.MuiAppBar-colorDefault {
+  background-image: none;
+  box-shadow: 0 1px var(--jf-ob-surface-line);
+}
+
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv) .MuiDrawer-paper {
+  background-image: none;
+  box-shadow: 1px 0 var(--jf-ob-surface-line);
+}
+
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+  .MuiDrawer-paper .MuiListItemButton-root.Mui-selected {
+  background-color: color-mix(in srgb, var(--jf-ob-accent) 19%, var(--jf-ob-surface));
+  box-shadow: inset 0 2px var(--jf-ob-edge);
+}
+
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+  .MuiDrawer-paper .MuiListItemButton-root.Mui-selected::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 1.1em;
+  top: 50%;
+  width: .32em;
+  height: .64em;
+  border: solid var(--jf-ob-focus);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-65%) rotate(45deg);
+}
+
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+  .MuiButtonBase-root:is(.Mui-focusVisible, :focus-visible) {
+  outline: 2px solid var(--jf-ob-focus);
+  outline-offset: -2px;
+}
+
+/* Headings */
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+  :is(.pageTitle, .sectionTitle, .detailPagePrimaryContainer .itemName) {
+  font-family: var(--jf-ob-heading);
+  font-weight: 650;
+}
+
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv) .sectionTitle {
+  font-size: clamp(1.2rem, 1.05rem + .5vw, 1.5rem);
+  letter-spacing: -.015em;
+  color: var(--jf-ob-text);
+}
+
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+  :is(.pageTitle, .detailPagePrimaryContainer .itemName) {
+  letter-spacing: -.025em;
+}
+
+/* Cards */
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv) .cardBox {
+  margin: 6px;
+}
+
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+  .cardBox:not(.visualCardBox) .cardScalable {
+  border-radius: var(--jf-card-borderRadius);
+  box-shadow: 0 0 0 1px var(--jf-ob-surface-line);
+}
+
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+  .cardScalable:has(:focus-visible) {
+  outline: 2px solid var(--jf-ob-focus);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) and (forced-colors: none) {
+  :root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+    .card-hoverable:hover .cardBox:not(.visualCardBox) .cardScalable {
+    box-shadow: 0 0 0 1px var(--jf-ob-line), 2px 2px var(--jf-ob-lift);
+  }
+}
+
+@media (hover: hover) and (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+  :root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+    .cardBox:not(.visualCardBox) .cardScalable {
+    transition: box-shadow 100ms cubic-bezier(.2, .7, .2, 1);
+  }
+}
+
+/* Spacing: 16px insets on phones, 24px from 600px. Item pages keep their native
+   poster offset. */
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv) {
+  --jf-ob-inset: max(env(safe-area-inset-left), env(safe-area-inset-right), 16px);
+}
+
+@media (min-width: 600px) {
+  :root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv) {
+    --jf-ob-inset: max(env(safe-area-inset-left), env(safe-area-inset-right), 24px);
+  }
+}
+
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+  :is(.page:not(#itemDetailPage), .MuiAppBar-root) .padded-left {
+  padding-inline-start: var(--jf-ob-inset);
+}
+
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+  :is(.page:not(#itemDetailPage), .MuiAppBar-root) .padded-right {
+  padding-inline-end: var(--jf-ob-inset);
+}
+
+/* Card rows: subtract the 6px card margin so artwork lines up with headings. */
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+  .page:not(#itemDetailPage) .emby-scroller:not(.programContainer) {
+  padding-inline: calc(var(--jf-ob-inset) - 6px);
+}
+
+/* Buttons. Video player overlays stay native. */
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+  .page:not(#videoOsdPage) .raised:not(.fab):not(:disabled) {
+  background-color: var(--jf-ob-surface);
+  color: var(--jf-ob-text);
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--jf-ob-line);
+  transition-property: background-color, color, box-shadow;
+}
+
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+  .page:not(#videoOsdPage) .raised.button-submit:not(:disabled) {
+  --jf-palette-primary-main: var(--jf-ob-accent);
+  --jf-palette-primary-contrastText: var(--jf-ob-on-accent);
+  --jf-palette-secondary-main: var(--jf-ob-accent);
+  --jf-palette-secondary-contrastText: var(--jf-ob-on-accent);
+  background-color: var(--jf-ob-accent);
+  color: var(--jf-ob-on-accent);
+}
+
+@media (hover: hover) and (forced-colors: none) {
+  :root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+    .page:not(#videoOsdPage) .raised:not(.fab):not(:disabled):hover {
+    box-shadow: inset 0 0 0 1px var(--jf-ob-line), 2px 2px var(--jf-ob-lift);
+  }
+}
+
+/* Keyboard focus stays distinct from selection. */
+@media (forced-colors: none) {
+  :root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+    :is(.mainDrawer, .skinHeader-withBackground, .page:not(#videoOsdPage))
+    :is(.emby-button, .paper-icon-button-light, .emby-input, .emby-select, a):focus-visible {
+    outline: 2px solid var(--jf-ob-focus);
+    outline-offset: 2px;
+  }
+
+  :root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+    .page:not(#videoOsdPage) .raised.button-submit:focus-visible {
+    outline-color: var(--jf-ob-on-accent);
+    outline-offset: -3px;
+  }
+
+  :root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv)
+    .page:not(#videoOsdPage) .cardImageContainer:focus-visible {
+    outline: none;
+  }
+}
+
+
+/* ---- Additions 2026-12-28 ---- */
+
+/* Audiobook artwork is square; use square cards in Audiobooks homepage rows. */
+.verticalSection:has(a.sectionTitleTextButton[href*="topParentId=c0c1444b416777d3fa55d5f13da1ce58"]) .cardPadder-overflowPortrait { padding-bottom: 100%; }
+
+/* Center section chevrons on their headings and size them to match. */
+:root:not(.layout-tv) .sectionTitleTextButton { align-items: center; gap: .1em; }
+:root:not(.layout-tv) .sectionTitleTextButton > .sectionTitle { margin-block: 0; }
+:root:not(.layout-tv) .sectionTitleContainer-cards .sectionTitleTextButton { margin-bottom: .35em !important; }
+:root:not(.layout-tv) .sectionTitleTextButton > .material-icons { margin: 0; padding: 0; font-size: clamp(1.6rem, 1.4rem + .67vw, 2rem); line-height: 1; }
+
+/* Replace the page's dotted grain with Obando UI 0.7.3's honeycomb pattern. */
+:root:is([data-theme="light"], [data-theme="dark"]):not(.layout-tv) .backgroundContainer:not(.withBackdrop) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 27.7128'%3E%3Cpath d='M8 0L16 4.6188V13.8564L8 18.4752L0 13.8564V4.6188L8 0M8 18.4752V27.7128' fill='none' stroke='%237d879b' stroke-opacity='.15' stroke-width='.5'/%3E%3C/svg%3E"); background-size: 16px 27.7128px;
+}
+
+/* local: top bar order */
+.MuiAppBar-root .MuiToolbar-root .MuiStack-root > a { order: 3; }
+.MuiAppBar-root .MuiToolbar-root .MuiStack-root > a[href="#/"] { order: 0; }
+.MuiAppBar-root .MuiToolbar-root .MuiStack-root > a[href*="collectionType=movies"] { order: 1; }
+.MuiAppBar-root .MuiToolbar-root .MuiStack-root > a[href*="collectionType=tvshows"] { order: 2; }
+/* local: drawer order */
+.mainDrawer-scrollContainer { display: flex; flex-direction: column; }
+.mainDrawer-scrollContainer > * { order: 4; }
+.mainDrawer-scrollContainer > :first-child, .mainDrawer-scrollContainer > a[href="#/home"] { order: 0; }
+.mainDrawer-scrollContainer > .libraryMenuOptions { order: 1; }
+.mainDrawer-scrollContainer > .customMenuOptions { order: 2; }
+.mainDrawer-scrollContainer > .adminMenuOptions { order: 3; }

@@ -35,6 +35,8 @@ Open `guide.html` for the offline component reference or run `pnpm dev` for the 
 
 ## Use Obando UI in an app
 
+For self-hosted Jellyfin, Kavita, and Audiobookshelf, see the [standalone media app themes](themes/media-apps/README.md).
+
 ### Open C logos
 
 Import `@chrisjobando/obando-ui/brand/glasses.svg` for the adaptive logo. It follows the embedding page's CSS `color-scheme`. For a fixed background, use one of these SVGs instead:
